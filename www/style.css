@@ -86,15 +86,27 @@ html, body {
 #coin-tag { font-size: 18px; color: var(--amber); font-weight: 900; text-shadow: 2px 2px 0 #000; }
 
 #top-center { display: flex; align-items: center; gap: 10px; }
-.hp-wrap { width: 240px; }
-.hp-name { font-size: 12px; font-weight: 900; margin-bottom: 3px; text-shadow: 1px 1px 0 #000; }
-.hp-track {
-  position: relative; height: 20px; background: var(--ink); border: 2px solid var(--cream);
-  overflow: hidden;
+.hp-wrap { width: min(250px, 30vw); }
+.hp-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px; }
+.hp-name { font-size: 12px; font-weight: 900; text-shadow: 1px 1px 0 #000; }
+.round-orbs { display: flex; gap: 4px; }
+.r-orb {
+  width: 10px; height: 10px; border: 2px solid var(--cream); background: var(--ink);
 }
-.hp-fill { height: 100%; transition: width 0.1s; }
-.hp-fill.p1 { background: var(--rose); }
-.hp-fill.p2 { background: var(--sage); float: right; }
+.r-orb.win { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+.hp-track {
+  position: relative; height: 22px; background: var(--ink); border: 2px solid var(--cream);
+  overflow: hidden; box-shadow: 0 3px 0 rgba(0,0,0,0.6);
+}
+.hp-trail {
+  position: absolute; top: 0; bottom: 0; background: var(--amber);
+  transition: width 0.45s ease-out;
+}
+.hp-trail.p1 { left: 0; }
+.hp-trail.p2 { right: 0; }
+.hp-fill { position: absolute; top: 0; bottom: 0; transition: width 0.08s; }
+.hp-fill.p1 { left: 0; background: linear-gradient(180deg, #E26484 0%, var(--rose) 100%); }
+.hp-fill.p2 { right: 0; background: linear-gradient(180deg, #8CC696 0%, var(--sage) 100%); }
 .seg-notches {
   position: absolute; inset: 0; pointer-events: none;
   background: repeating-linear-gradient(90deg, transparent 0px, transparent 22px, rgba(18,13,24,0.75) 22px, rgba(18,13,24,0.75) 24px);
@@ -188,6 +200,29 @@ html, body {
 .cab-btn.sage { background: var(--sage); }
 .cab-btn.amber { background: var(--wood); }
 .cab-btn.pressed, .cab-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--wood-dark); filter: brightness(1.15); }
+.cab-btn.ult-ready {
+  background: var(--amber); color: var(--ink);
+  box-shadow: 0 0 14px var(--amber), 0 4px 0 var(--wood-dark);
+  animation: ultPulse 0.7s infinite alternate;
+}
+.cab-btn.tut-hl {
+  border-color: var(--amber);
+  box-shadow: 0 0 16px var(--amber), 0 4px 0 var(--wood-dark);
+  animation: ultPulse 0.55s infinite alternate;
+}
+@keyframes ultPulse {
+  from { transform: scale(1); filter: brightness(1); }
+  to { transform: scale(1.09); filter: brightness(1.22); }
+}
+
+@media (max-width: 760px) {
+  #control-deck { padding: 6px 10px; gap: 8px; }
+  .gauge-col { width: 110px; }
+  .cab-btn { width: 40px; height: 40px; font-size: 10px; }
+  #lobby-ui { left: 8px; }
+  #side-menu { width: 144px; }
+  #play-panel { width: min(350px, 68vw); }
+}
 
 /* Center Banner, Combo & VS Overlay */
 #center-banner {
