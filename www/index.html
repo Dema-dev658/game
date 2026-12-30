@@ -45,6 +45,7 @@
     </div>
 
     <div id="top-right">
+      <button class="sq-btn on" id="btn-lang" title="Language (KO/EN/JA/ZH)">KO</button>
       <button class="sq-btn on" id="btn-crt" title="CRT 스캔라인 토글">CRT</button>
       <button class="sq-btn on" id="btn-bgm" title="배경음악 음소거">BGM</button>
       <button class="sq-btn on" id="btn-sfx" title="효과음 음소거">SFX</button>
@@ -55,7 +56,7 @@
   <!-- Lobby Training Dummy Stats -->
   <div id="train-stats" class="px-win">
     <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
-    <div class="px-titlebar"><span>TRAINING STATS</span></div>
+    <div class="px-titlebar"><span id="lbl-train-stats">TRAINING STATS</span></div>
     <div class="ts-body">
       <div id="ts-dmg">콤보 데미지: 0 (최고 0)</div>
       <div id="ts-combo" style="color:var(--muted)">현재 0 HIT · 최대 0 HIT</div>
@@ -66,45 +67,45 @@
   <div id="lobby-ui">
     <div id="side-menu" class="px-win">
       <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
-      <div class="px-titlebar"><span>MENU</span></div>
+      <div class="px-titlebar"><span id="lbl-menu">MENU</span></div>
       <div class="btn-col">
-        <button class="px-btn" id="m-play"><span class="px-icon" style="background-position:0 0"></span><span>플레이</span></button>
-        <button class="px-btn" id="m-shop"><span class="px-icon" style="background-position:-28px -28px"></span><span>상점</span></button>
-        <button class="px-btn" id="m-inv"><span class="px-icon" style="background-position:-56px -28px"></span><span>인벤토리</span></button>
-        <button class="px-btn" id="m-dummy"><span class="px-icon" style="background-position:-84px -28px"></span><span>샌드백</span></button>
+        <button class="px-btn" id="m-play"><span class="px-icon" style="background-position:0 0"></span><span id="lbl-play">플레이</span></button>
+        <button class="px-btn" id="m-shop"><span class="px-icon" style="background-position:-28px -28px"></span><span id="lbl-shop">상점</span></button>
+        <button class="px-btn" id="m-inv"><span class="px-icon" style="background-position:-56px -28px"></span><span id="lbl-inv">인벤토리</span></button>
+        <button class="px-btn" id="m-dummy"><span class="px-icon" style="background-position:-84px -28px"></span><span id="lbl-dummy">샌드백</span></button>
       </div>
     </div>
 
     <div id="play-panel" class="px-win">
       <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
       <div class="px-titlebar">
-        <span>모드 선택 · SELECT MODE</span>
+        <span id="lbl-select-mode">모드 선택 · SELECT MODE</span>
         <button class="px-close" id="close-play">X</button>
       </div>
       <div class="mode-grid">
         <button class="px-btn mode-card story-wide" data-mode="Story">
           <span class="px-icon lg" style="background-position:0 0"></span>
-          <div><div class="mc-title" style="color:var(--amber)">★ 스토리 모드 (3챕터 컷신)</div><div class="mc-sub">황혼 마을 습격 → 라이벌전 → 화염 오니 최종 결전 (+500 C)</div></div>
+          <div><div class="mc-title" id="lbl-mode-story" style="color:var(--amber)">★ 스토리 모드 (3챕터 컷신)</div><div class="mc-sub" id="lbl-mode-story-sub">황혼 마을 습격 → 라이벌전 → 화염 오니 최종 결전 (+500 C)</div></div>
         </button>
         <button class="px-btn mode-card" data-mode="1v1">
           <span class="px-icon lg" style="background-position:-42px 0"></span>
-          <div><div class="mc-title">1:1 대전</div><div class="mc-sub">로컬 2P · 3판 2선승</div></div>
+          <div><div class="mc-title" id="lbl-mode-1v1">1:1 대전</div><div class="mc-sub" id="lbl-mode-1v1-sub">로컬 2P · 3판 2선승</div></div>
         </button>
         <button class="px-btn mode-card" data-mode="2v2">
           <span class="px-icon lg" style="background-position:-84px 0"></span>
-          <div><div class="mc-title">2:2 팀전</div><div class="mc-sub">아군 AI + 적 AI 2명</div></div>
+          <div><div class="mc-title" id="lbl-mode-2v2">2:2 팀전</div><div class="mc-sub" id="lbl-mode-2v2-sub">아군 AI + 적 AI 2명</div></div>
         </button>
         <button class="px-btn mode-card" data-mode="AI">
           <span class="px-icon lg" style="background-position:-126px 0"></span>
-          <div><div class="mc-title">AI 대전</div><div class="mc-sub">즉시 1:1 연습 매치</div></div>
+          <div><div class="mc-title" id="lbl-mode-ai">AI 대전</div><div class="mc-sub" id="lbl-mode-ai-sub">즉시 1:1 연습 매치</div></div>
         </button>
         <button class="px-btn mode-card" data-mode="Wave">
           <span class="px-icon lg" style="background-position:0 -42px"></span>
-          <div><div class="mc-title">웨이브 돌파</div><div class="mc-sub">몬스터 &amp; 오니 보스</div></div>
+          <div><div class="mc-title" id="lbl-mode-wave">웨이브 돌파</div><div class="mc-sub" id="lbl-mode-wave-sub">몬스터 &amp; 오니 보스</div></div>
         </button>
       </div>
       <div class="stage-sec">
-        <div class="stage-hdr">스테이지 선택 (6종)</div>
+        <div class="stage-hdr" id="lbl-stage-hdr">스테이지 선택 (6종)</div>
         <div class="stage-grid" id="stage-grid"></div>
       </div>
     </div>
@@ -144,7 +145,7 @@
         <button class="px-close" id="cs-skip" style="width:auto;padding:0 8px;font-size:11px;">SKIP</button>
       </div>
       <div id="cs-text"></div>
-      <div id="cs-foot"><span id="cs-chap">CHAPTER 1</span><span>[SPACE / 클릭] 다음 ▶</span></div>
+      <div id="cs-foot"><span id="cs-chap">CHAPTER 1</span><span id="cs-next-hint">[SPACE / 클릭] 다음 ▶</span></div>
     </div>
   </div>
 
@@ -191,11 +192,11 @@
     </div>
     <div class="gauge-col">
       <div>
-        <div class="g-lbl"><span>필살기</span><span id="ult-pct">0%</span></div>
+        <div class="g-lbl"><span id="lbl-ult">필살기</span><span id="ult-pct">0%</span></div>
         <div class="g-track"><div class="g-fill" id="ult-fill"></div><div class="seg-notches"></div></div>
       </div>
       <div>
-        <div class="g-lbl"><span>대시</span><span id="dash-txt">준비</span></div>
+        <div class="g-lbl"><span id="lbl-dash">대시</span><span id="dash-txt">준비</span></div>
         <div class="g-track"><div class="g-fill" id="dash-fill"></div><div class="seg-notches"></div></div>
       </div>
     </div>
@@ -214,7 +215,7 @@
     <div id="update-modal" class="px-win">
       <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
       <div class="px-titlebar">
-        <span>★ UPDATE AVAILABLE</span>
+        <span id="upd-title">★ UPDATE AVAILABLE</span>
         <button class="px-close" id="upd-close">X</button>
       </div>
       <div id="upd-body">
@@ -244,6 +245,7 @@
 </div>
 
 <script src="data.js"></script>
+<script src="i18n.js"></script>
 <script src="audio.js"></script>
 <script src="engine.js"></script>
 </body>

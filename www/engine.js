@@ -4,7 +4,10 @@
   const store = window.SAVE_STORE;
   const save = store.get();
   const AUDIO = window.AUDIO;
+  const I18N = window.I18N;
+  const t = k => (I18N ? I18N.t(k) : k);
   AUDIO.init(save);
+  if (I18N) I18N.setLang(save.lang || I18N.detectLang());
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
@@ -587,20 +590,20 @@
     const msgEl = document.getElementById("tut-msg");
     const progEl = document.getElementById("tut-prog");
     if (tutStep === 0) {
-      titleEl.textContent = "TUTORIAL 1 / 4 · 이동 & 덤블링 점프";
-      msgEl.textContent = "[A / D]로 이동하고 [Space]로 360° 덤블링 점프!";
+      titleEl.textContent = t("tut1Title");
+      msgEl.textContent = t("tut1Msg");
       progEl.textContent = `${(tutMoved ? 1 : 0) + (tutJumped ? 1 : 0)} / 2`;
     } else if (tutStep === 1) {
-      titleEl.textContent = "TUTORIAL 2 / 4 · 평타 3연타 콤보";
-      msgEl.textContent = "목인 샌드백 앞에서 [J] 키로 3회 공격!";
+      titleEl.textContent = t("tut2Title");
+      msgEl.textContent = t("tut2Msg");
       progEl.textContent = `${Math.min(3, tutHits)} / 3`;
     } else if (tutStep === 2) {
-      titleEl.textContent = "TUTORIAL 3 / 4 · 강공격 & 무적 대시";
-      msgEl.textContent = "[K] 강공격 어퍼컷 또는 [Shift] 무적 대시 사용!";
+      titleEl.textContent = t("tut3Title");
+      msgEl.textContent = t("tut3Msg");
       progEl.textContent = "0 / 1";
     } else if (tutStep === 3) {
-      titleEl.textContent = "TUTORIAL 4 / 4 · 가드 & 패링 자세";
-      msgEl.textContent = "[F] 키를 눌러 가드(적중 직전 패링) 해보기!";
+      titleEl.textContent = t("tut4Title");
+      msgEl.textContent = t("tut4Msg");
       progEl.textContent = "0 / 1";
     }
     syncTutorialHighlights();
@@ -742,7 +745,7 @@
 
   function updateHUDText() {
     const def = getFighterDef(save.equippedSkin);
-    const mKo = mode === "Lobby" ? "로비" : (mode === "Tutorial" ? "튜토리얼" : (mode === "Story" ? `스토리 CH.${storyIdx + 1}` : (mode === "Wave" ? `웨이브 ${waveNum}` : (mode === "2v2" ? "2:2 팀전" : "1:1 대전"))));
+    const mKo = mode === "Lobby" ? t("modeLobby") : (mode === "Tutorial" ? t("modeTutorial") : (mode === "Story" ? `${t("modeStoryTag")}${storyIdx + 1}` : (mode === "Wave" ? `${t("modeWaveTag")}${waveNum}` : (mode === "2v2" ? t("mode2v2Tag") : t("mode1v1Tag")))));
     document.getElementById("mode-tag").textContent = `${mKo} · ${def.name}`;
     document.getElementById("coin-tag").textContent = `${save.coins} C`;
     document.getElementById("shop-coins").textContent = `${save.coins} C`;
@@ -1666,7 +1669,7 @@
   function openShop(m) {
     shopMode = m; shopTab = "Skins";
     document.getElementById("play-panel").classList.remove("open");
-    document.getElementById("shop-title").textContent = m === "Shop" ? "스킨 상점" : "캐릭터 인벤토리";
+    document.getElementById("shop-title").textContent = m === "Shop" ? t("shopTitle") : t("invTitle");
     document.getElementById("shop-overlay").classList.add("open");
     renderShopTabs(); renderShopList(); selectShopSkin(save.equippedSkin);
   }
@@ -1674,7 +1677,7 @@
 
   function renderShopTabs() {
     const row = document.getElementById("shop-tabs"); row.innerHTML = "";
-    const tabs = shopMode === "Shop" ? [{ id: "Skins", lbl: "스킨" }] : [{ id: "Skins", lbl: "보유 스킨" }, { id: "Titles", lbl: "칭호" }];
+    const tabs = shopMode === "Shop" ? [{ id: "Skins", lbl: t("tabSkins") }] : [{ id: "Skins", lbl: t("tabOwnedSkins") }, { id: "Titles", lbl: t("tabTitles") }];
     for (const t of tabs) {
       const b = document.createElement("button");
       b.className = "tab-btn" + (shopTab === t.id ? " active" : "");
@@ -1787,7 +1790,20 @@
     document.getElementById("btn-bgm").classList.toggle("on", !AUDIO.isBGMMuted());
     document.getElementById("btn-sfx").classList.toggle("on", !AUDIO.isSFXMuted());
   }
-  crtBtn.onclick = () => { AUDIO.sfx("Click"); save.crtEnabled = !save.crtEnabled; store.save(); syncToggles(); };
+  document.getElementById("btn-crt").onclick = () => { AUDIO.sfx("Click"); save.crtEnabled = !save.crtEnabled; store.save(); syncToggles(); };
+  document.getElementById("btn-lang").onclick = () => {
+    AUDIO.sfx("Click");
+    if (I18N) {
+      save.lang = I18N.nextLang();
+      store.save();
+      updateHUDText();
+      if (tutActive) updateTutorialUI();
+      if (document.getElementById("shop-overlay").classList.contains("open")) {
+        document.getElementById("shop-title").textContent = shopMode === "Shop" ? t("shopTitle") : t("invTitle");
+        renderShopTabs(); renderShopList(); selectShopSkin(selectedSkin);
+      }
+    }
+  };
   document.getElementById("btn-bgm").onclick = () => { save.bgmMuted = AUDIO.toggleBGM(); store.save(); syncToggles(); };
   document.getElementById("btn-sfx").onclick = () => { save.sfxMuted = AUDIO.toggleSFX(); store.save(); syncToggles(); };
   syncToggles();

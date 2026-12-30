@@ -1,0 +1,392 @@
+// 2D ARCADE FIGHT — Multi-Language Pack (KO / EN / JA / ZH)
+window.I18N = (() => {
+  const ORDER = ["ko", "en", "ja", "zh"];
+  const LABELS = { ko: "KO", en: "EN", ja: "JA", zh: "ZH" };
+
+  const DICT = {
+    ko: {
+      menu: "MENU",
+      play: "플레이",
+      shop: "상점",
+      inv: "인벤토리",
+      dummy: "샌드백",
+      selectMode: "모드 선택 · SELECT MODE",
+      modeStory: "★ 스토리 모드 (3챕터 컷신)",
+      modeStorySub: "황혼 마을 습격 → 라이벌전 → 화염 오니 최종 결전 (+500 C)",
+      mode1v1: "1:1 대전",
+      mode1v1Sub: "로컬 2P · 3판 2선승",
+      mode2v2: "2:2 팀전",
+      mode2v2Sub: "아군 AI + 적 AI 2명",
+      modeAI: "AI 대전",
+      modeAISub: "즉시 1:1 연습 매치",
+      modeWave: "웨이브 돌파",
+      modeWaveSub: "몬스터 & 오니 보스",
+      stageHeader: "스테이지 선택 (6종)",
+      lobbyBtn: "로비",
+      shopTitle: "스킨 상점",
+      invTitle: "캐릭터 인벤토리",
+      tabSkins: "스킨",
+      tabOwnedSkins: "보유 스킨",
+      tabTitles: "칭호",
+      equipped: "장착중",
+      owned: "보유함",
+      equip: "장착하기",
+      buy: "구매",
+      unlock: "해제",
+      locked: "잠김",
+      ultLabel: "필살기",
+      dashLabel: "대시",
+      dashReady: "준비",
+      btnLeft: "◀",
+      btnRight: "▶",
+      btnLight: "평타",
+      btnHeavy: "강공",
+      btnUlt: "필살",
+      btnGuard: "가드",
+      btnDash: "대시",
+      btnJump: "점프",
+      skip: "건너뛰기",
+      tutNext: "[SPACE / 클릭] 다음 ▶",
+      tut1Title: "TUTORIAL 1 / 4 · 이동 & 덤블링 점프",
+      tut1Msg: "[A / D]로 이동하고 [Space]로 360° 덤블링 점프!",
+      tut2Title: "TUTORIAL 2 / 4 · 평타 3연타 콤보",
+      tut2Msg: "목인 샌드백 앞에서 [J] 키로 3회 공격!",
+      tut3Title: "TUTORIAL 3 / 4 · 강공격 & 무적 대시",
+      tut3Msg: "[K] 강공격 어퍼컷 또는 [Shift] 무적 대시 사용!",
+      tut4Title: "TUTORIAL 4 / 4 · 가드 & 패링 자세",
+      tut4Msg: "[F] 키를 눌러 가드(적중 직전 패링) 해보기!",
+      trainStats: "TRAINING STATS",
+      loading: "16비트 스프라이트 불러오는 중...",
+      loadDone: "준비 완료!",
+      updTitle: "★ UPDATE AVAILABLE",
+      updBtn: "최신 버전 다운로드",
+      updLater: "나중에",
+      updDefaultNotes: "새로운 버그 수정 및 콘텐츠가 업데이트되었습니다.",
+      modeLobby: "로비",
+      modeTutorial: "튜토리얼",
+      modeStoryTag: "스토리 CH.",
+      modeWaveTag: "웨이브 ",
+      mode2v2Tag: "2:2 팀전",
+      mode1v1Tag: "1:1 대전",
+      winBanner: "VICTORY!",
+      loseBanner: "DEFEAT",
+      timeOverWin: "TIME OVER · VICTORY!",
+      timeOverLose: "TIME OVER · DEFEAT",
+      rewardCoin: "보상",
+      noCoins: "코인 부족",
+      needCoins: "필요",
+      achUnlock: "업적 달성!",
+      titleUnlocked: "칭호 해금!",
+      welcomeSub: "좌측 메뉴에서 모드를 선택하세요!",
+      tutStartSub: "기본 기술을 익혀 보세요!",
+      trainSub: "J/K/E/F 로 목인 샌드백을 타격하세요!"
+    },
+    en: {
+      menu: "MENU",
+      play: "Play",
+      shop: "Shop",
+      inv: "Inventory",
+      dummy: "Dummy",
+      selectMode: "SELECT MODE",
+      modeStory: "★ Story Mode (3 Chapters)",
+      modeStorySub: "Twilight Raid → Rooftop Rival → Oni Boss (+500 C)",
+      mode1v1: "1v1 Versus",
+      mode1v1Sub: "Local 2P · Best of 3",
+      mode2v2: "2v2 Team",
+      mode2v2Sub: "Ally AI + 2 Enemy AIs",
+      modeAI: "AI Duel",
+      modeAISub: "Instant 1v1 Match",
+      modeWave: "Wave Rush",
+      modeWaveSub: "Monsters & Oni Boss",
+      stageHeader: "SELECT STAGE (6)",
+      lobbyBtn: "Lobby",
+      shopTitle: "Fighter Shop",
+      invTitle: "Inventory",
+      tabSkins: "Skins",
+      tabOwnedSkins: "Owned",
+      tabTitles: "Titles",
+      equipped: "Equipped",
+      owned: "Owned",
+      equip: "Equip",
+      buy: "Buy",
+      unlock: "Unequip",
+      locked: "Locked",
+      ultLabel: "SUPER",
+      dashLabel: "DASH",
+      dashReady: "READY",
+      btnLeft: "◀",
+      btnRight: "▶",
+      btnLight: "HIT",
+      btnHeavy: "HVY",
+      btnUlt: "ULT",
+      btnGuard: "GRD",
+      btnDash: "DSH",
+      btnJump: "JMP",
+      skip: "Skip",
+      tutNext: "[SPACE / Click] Next ▶",
+      tut1Title: "TUTORIAL 1 / 4 · Move & Flip Jump",
+      tut1Msg: "Move with [A / D] and press [Space] to somersault jump!",
+      tut2Title: "TUTORIAL 2 / 4 · 3-Hit Combo",
+      tut2Msg: "Hit the Training Dummy 3 times with [J]!",
+      tut3Title: "TUTORIAL 3 / 4 · Heavy & Invuln Dash",
+      tut3Msg: "Use [K] Heavy Uppercut or [Shift] Invincible Dash!",
+      tut4Title: "TUTORIAL 4 / 4 · Guard & Parry",
+      tut4Msg: "Hold [F] to Guard (time it right for Perfect Parry)!",
+      trainStats: "TRAINING STATS",
+      loading: "Loading 16-bit sprites...",
+      loadDone: "Ready!",
+      updTitle: "★ UPDATE AVAILABLE",
+      updBtn: "Download Latest",
+      updLater: "Later",
+      updDefaultNotes: "New bug fixes and content updates are available.",
+      modeLobby: "Lobby",
+      modeTutorial: "Tutorial",
+      modeStoryTag: "Story CH.",
+      modeWaveTag: "Wave ",
+      mode2v2Tag: "2v2 Team",
+      mode1v1Tag: "1v1 Versus",
+      winBanner: "VICTORY!",
+      loseBanner: "DEFEAT",
+      timeOverWin: "TIME OVER · VICTORY!",
+      timeOverLose: "TIME OVER · DEFEAT",
+      rewardCoin: "Reward",
+      noCoins: "Not enough coins",
+      needCoins: "Need",
+      achUnlock: "ACHIEVEMENT!",
+      titleUnlocked: "Title Unlocked!",
+      welcomeSub: "Pick a mode from the left menu!",
+      tutStartSub: "Learn the basic controls!",
+      trainSub: "Hit the dummy with J / K / E / F!"
+    },
+    ja: {
+      menu: "メニュー",
+      play: "プレイ",
+      shop: "ショップ",
+      inv: "インベントリ",
+      dummy: "サンドバッグ",
+      selectMode: "モード選択 · SELECT MODE",
+      modeStory: "★ ストーリーモード (3章)",
+      modeStorySub: "黄昏の村襲撃 → 屋上ライバル → 炎鬼最終決戦 (+500 C)",
+      mode1v1: "1:1 対戦",
+      mode1v1Sub: "ローカル2P · 2本先取",
+      mode2v2: "2:2 チーム戦",
+      mode2v2Sub: "味方AI + 敵AI 2体",
+      modeAI: "AI 対戦",
+      modeAISub: "即席1:1バトル",
+      modeWave: "ウェーブ突破",
+      modeWaveSub: "モンスター & 炎鬼ボス",
+      stageHeader: "ステージ選択 (6種)",
+      lobbyBtn: "ロビー",
+      shopTitle: "スキンショップ",
+      invTitle: "インベントリ",
+      tabSkins: "スキン",
+      tabOwnedSkins: "所持スキン",
+      tabTitles: "称号",
+      equipped: "装備中",
+      owned: "所持済",
+      equip: "装備する",
+      buy: "購入",
+      unlock: "外す",
+      locked: "未解放",
+      ultLabel: "必殺技",
+      dashLabel: "ダッシュ",
+      dashReady: "準備OK",
+      btnLeft: "◀",
+      btnRight: "▶",
+      btnLight: "弱撃",
+      btnHeavy: "強撃",
+      btnUlt: "必殺",
+      btnGuard: "防御",
+      btnDash: "回避",
+      btnJump: "跳躍",
+      skip: "スキップ",
+      tutNext: "[SPACE / クリック] 次へ ▶",
+      tut1Title: "TUTORIAL 1 / 4 · 移動 & 宙返りジャンプ",
+      tut1Msg: "[A / D]で移動し、[Space]で360°宙返りジャンプ！",
+      tut2Title: "TUTORIAL 2 / 4 · 3連コンボ",
+      tut2Msg: "サンドバッグの前で[J]を3回押して攻撃！",
+      tut3Title: "TUTORIAL 3 / 4 · 強攻撃 & 無敵ダッシュ",
+      tut3Msg: "[K]強攻撃または[Shift]無敵ダッシュを使おう！",
+      tut4Title: "TUTORIAL 4 / 4 · ガード & パリィ",
+      tut4Msg: "[F]キーでガード(直前でジャストパリィ)！",
+      trainStats: "TRAINING STATS",
+      loading: "16ビットスプライト読込中...",
+      loadDone: "準備完了！",
+      updTitle: "★ UPDATE AVAILABLE",
+      updBtn: "最新版をダウンロード",
+      updLater: "あとで",
+      updDefaultNotes: "新しいバグ修正とコンテンツが追加されました。",
+      modeLobby: "ロビー",
+      modeTutorial: "チュートリアル",
+      modeStoryTag: "ストーリー CH.",
+      modeWaveTag: "ウェーブ ",
+      mode2v2Tag: "2:2 チーム戦",
+      mode1v1Tag: "1:1 対戦",
+      winBanner: "VICTORY!",
+      loseBanner: "DEFEAT",
+      timeOverWin: "TIME OVER · VICTORY!",
+      timeOverLose: "TIME OVER · DEFEAT",
+      rewardCoin: "報酬",
+      noCoins: "コイン不足",
+      needCoins: "必要",
+      achUnlock: "実績達成！",
+      titleUnlocked: "称号解放！",
+      welcomeSub: "左メニューからモードを選んでください！",
+      tutStartSub: "基本操作を覚えましょう！",
+      trainSub: "J / K / E / F でサンドバッグを攻撃！"
+    },
+    zh: {
+      menu: "菜单",
+      play: "开始游戏",
+      shop: "商店",
+      inv: "背包",
+      dummy: "木人桩",
+      selectMode: "选择模式 · SELECT MODE",
+      modeStory: "★ 剧情模式 (3章过场)",
+      modeStorySub: "黄昏村袭击 → 雨夜屋顶 → 炎鬼最终决战 (+500 C)",
+      mode1v1: "1v1 对战",
+      mode1v1Sub: "本地2P · 三局两胜",
+      mode2v2: "2v2 组队",
+      mode2v2Sub: "友军AI + 2名敌军AI",
+      modeAI: "AI 对战",
+      modeAISub: "快速1v1练习",
+      modeWave: "波次挑战",
+      modeWaveSub: "怪物 & 炎鬼Boss",
+      stageHeader: "选择场景 (6种)",
+      lobbyBtn: "大厅",
+      shopTitle: "皮肤商店",
+      invTitle: "角色背包",
+      tabSkins: "皮肤",
+      tabOwnedSkins: "已拥有",
+      tabTitles: "称号",
+      equipped: "已装备",
+      owned: "已拥有",
+      equip: "装备",
+      buy: "购买",
+      unlock: "卸下",
+      locked: "未解锁",
+      ultLabel: "必杀技",
+      dashLabel: "冲刺",
+      dashReady: "就绪",
+      btnLeft: "◀",
+      btnRight: "▶",
+      btnLight: "轻击",
+      btnHeavy: "重击",
+      btnUlt: "必杀",
+      btnGuard: "格挡",
+      btnDash: "冲刺",
+      btnJump: "跳跃",
+      skip: "跳过",
+      tutNext: "[SPACE / 点击] 下一句 ▶",
+      tut1Title: "TUTORIAL 1 / 4 · 移动与空翻跳",
+      tut1Msg: "按 [A / D] 移动，按 [Space] 进行360°空翻跳！",
+      tut2Title: "TUTORIAL 2 / 4 · 轻击3连招",
+      tut2Msg: "在木人桩前按 [J] 攻击3次！",
+      tut3Title: "TUTORIAL 3 / 4 · 重击与无敌冲刺",
+      tut3Msg: "使用 [K] 重击或 [Shift] 无敌冲刺！",
+      tut4Title: "TUTORIAL 4 / 4 · 格挡与弹反",
+      tut4Msg: "按住 [F] 格挡（命中瞬间可完美弹反）！",
+      trainStats: "TRAINING STATS",
+      loading: "正在加载16位像素素材...",
+      loadDone: "准备就绪！",
+      updTitle: "★ UPDATE AVAILABLE",
+      updBtn: "下载最新版本",
+      updLater: "稍后",
+      updDefaultNotes: "已发布新的Bug修复与内容更新。",
+      modeLobby: "大厅",
+      modeTutorial: "教程",
+      modeStoryTag: "剧情 CH.",
+      modeWaveTag: "波次 ",
+      mode2v2Tag: "2v2 组队",
+      mode1v1Tag: "1v1 对战",
+      winBanner: "VICTORY!",
+      loseBanner: "DEFEAT",
+      timeOverWin: "TIME OVER · VICTORY!",
+      timeOverLose: "TIME OVER · DEFEAT",
+      rewardCoin: "奖励",
+      noCoins: "金币不足",
+      needCoins: "需要",
+      achUnlock: "成就达成！",
+      titleUnlocked: "解锁称号！",
+      welcomeSub: "请从左侧菜单选择模式！",
+      tutStartSub: "先掌握基础操作吧！",
+      trainSub: "按 J / K / E / F 攻击木人桩！"
+    }
+  };
+
+  function detectLang() {
+    const nav = (navigator.language || "ko").toLowerCase();
+    if (nav.startsWith("ja")) return "ja";
+    if (nav.startsWith("zh")) return "zh";
+    if (nav.startsWith("en")) return "en";
+    return "ko";
+  }
+
+  let cur = detectLang();
+  function setLang(code) {
+    if (DICT[code]) cur = code;
+    applyDOM();
+    return cur;
+  }
+  function getLang() { return cur; }
+  function nextLang() {
+    const idx = ORDER.indexOf(cur);
+    cur = ORDER[(idx + 1) % ORDER.length];
+    applyDOM();
+    return cur;
+  }
+  function t(key) {
+    return (DICT[cur] && DICT[cur][key]) || (DICT.ko && DICT.ko[key]) || key;
+  }
+
+  function applyDOM() {
+    const setText = (id, key) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = t(key);
+    };
+    const langBtn = document.getElementById("btn-lang");
+    if (langBtn) langBtn.textContent = LABELS[cur] || "KO";
+
+    setText("lbl-menu", "menu");
+    setText("lbl-play", "play");
+    setText("lbl-shop", "shop");
+    setText("lbl-inv", "inv");
+    setText("lbl-dummy", "dummy");
+    setText("lbl-select-mode", "selectMode");
+    setText("lbl-mode-story", "modeStory");
+    setText("lbl-mode-story-sub", "modeStorySub");
+    setText("lbl-mode-1v1", "mode1v1");
+    setText("lbl-mode-1v1-sub", "mode1v1Sub");
+    setText("lbl-mode-2v2", "mode2v2");
+    setText("lbl-mode-2v2-sub", "mode2v2Sub");
+    setText("lbl-mode-ai", "modeAI");
+    setText("lbl-mode-ai-sub", "modeAISub");
+    setText("lbl-mode-wave", "modeWave");
+    setText("lbl-mode-wave-sub", "modeWaveSub");
+    setText("lbl-stage-hdr", "stageHeader");
+    setText("btn-lobby", "lobbyBtn");
+    setText("lbl-ult", "ultLabel");
+    setText("lbl-dash", "dashLabel");
+    setText("tut-skip", "skip");
+    setText("cs-next-hint", "tutNext");
+    setText("lbl-train-stats", "trainStats");
+    setText("upd-title", "updTitle");
+    setText("upd-download", "updBtn");
+    setText("upd-later", "updLater");
+
+    const setBtn = (id, labelKey, keyTxt) => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = `${t(labelKey)}<br>${keyTxt}`;
+    };
+    setBtn("btn-left", "btnLeft", "A");
+    setBtn("btn-right", "btnRight", "D");
+    setBtn("btn-j", "btnLight", "J");
+    setBtn("btn-k", "btnHeavy", "K");
+    setBtn("btn-e", "btnUlt", "E");
+    setBtn("btn-f", "btnGuard", "F");
+    setBtn("btn-sh", "btnDash", "Sh");
+    setBtn("btn-sp", "btnJump", "Sp");
+  }
+
+  return { ORDER, LABELS, DICT, detectLang, setLang, getLang, nextLang, t, applyDOM };
+})();
