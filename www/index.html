@@ -209,6 +209,25 @@
     </div>
   </div>
 
+  <!-- Update Available Modal -->
+  <div id="update-overlay">
+    <div id="update-modal" class="px-win">
+      <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
+      <div class="px-titlebar">
+        <span>★ UPDATE AVAILABLE</span>
+        <button class="px-close" id="upd-close">X</button>
+      </div>
+      <div id="upd-body">
+        <div id="upd-ver" style="font-size:18px;font-weight:900;color:var(--amber);">새 버전이 출시되었습니다!</div>
+        <div id="upd-notes" style="font-size:13px;color:var(--text);line-height:1.5;max-height:140px;overflow-y:auto;"></div>
+        <div style="display:flex;gap:10px;width:100%;">
+          <button class="px-btn active" id="upd-download" style="flex:1;justify-content:center;">최신 버전 다운로드</button>
+          <button class="px-btn" id="upd-later" style="justify-content:center;">나중에</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Boot Loading Screen -->
   <div id="loading-screen">
     <div id="load-card" class="px-win">

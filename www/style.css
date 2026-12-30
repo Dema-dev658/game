@@ -253,6 +253,15 @@ html, body {
 .vs-card canvas { width: 150px; height: 150px; image-rendering: pixelated; }
 .vs-emblem { font-size: 48px; font-weight: 900; color: var(--amber); background: var(--ink); border: 3px solid var(--cream); padding: 10px 22px; }
 
+/* Update Available Modal */
+#update-overlay {
+  position: absolute; inset: 0; z-index: 80; background: rgba(8, 5, 12, 0.76);
+  display: none; align-items: center; justify-content: center;
+}
+#update-overlay.open { display: flex; }
+#update-modal { width: min(440px, 92vw); }
+#upd-body { padding: 16px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+
 /* Boot Loading Screen */
 #loading-screen {
   position: absolute; inset: 0; z-index: 90; background: var(--ink);

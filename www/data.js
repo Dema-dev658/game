@@ -1,5 +1,8 @@
 // 2D ARCADE FIGHT — Data, Story Cutscenes & Persistent Save
 window.GAME_DATA = {
+  APP_VERSION: "2.0.0",
+  GITHUB_REPO: "Dema-dev658/game",
+  RELEASES_URL: "https://github.com/Dema-dev658/game/releases/latest",
   FIGHTERS: [
     { id: "Default", name: "기본 파이터", rarity: "일반", price: 0, ultStyle: "파동 충격파", vfx: "#F4EFE6", desc: "균형 잡힌 정권 스트레이트 파이터", sheet: "assets/fighters/sheet_default.png", type: "8frame" },
     { id: "InkRonin", name: "먹물 로닌", rarity: "희귀", price: 300, ultStyle: "돌진 참격", vfx: "#D4DCF0", desc: "날카로운 발도술(이아이) 참격 검객", sheet: "assets/fighters/sheet_inkronin.png", type: "8frame" },

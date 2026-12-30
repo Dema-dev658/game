@@ -793,6 +793,9 @@
     touchActs.left = touchActs.right = touchActs.guard = false;
     const p1 = fighters.find(f => f.isPlayer);
     if (p1) p1.guarding = false;
+    document.getElementById("btn-f")?.classList.remove("pressed");
+    document.getElementById("btn-left")?.classList.remove("pressed");
+    document.getElementById("btn-right")?.classList.remove("pressed");
   });
 
   function pulseBtn(id) {
@@ -1796,6 +1799,50 @@
   }
   window.addEventListener("resize", resize); resize();
 
+  // Auto Update Check (GitHub Releases latest)
+  function compareSemver(a, b) {
+    const pa = String(a || "0").replace(/^v/i, "").split(".").map(n => parseInt(n, 10) || 0);
+    const pb = String(b || "0").replace(/^v/i, "").split(".").map(n => parseInt(n, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+    }
+    return 0;
+  }
+  function checkForUpdates() {
+    const curVer = window.GAME_DATA.APP_VERSION || "1.0.0";
+    const repo = window.GAME_DATA.GITHUB_REPO;
+    const fallbackUrl = window.GAME_DATA.RELEASES_URL;
+    if (!repo || !window.fetch) return;
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
+    fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+      headers: { Accept: "application/vnd.github+json" },
+      signal: ctrl ? ctrl.signal : undefined
+    })
+      .then(r => (r.ok ? r.json() : null))
+      .then(rel => {
+        if (timer) clearTimeout(timer);
+        if (!rel || !rel.tag_name) return;
+        const latestVer = String(rel.tag_name).replace(/^v/i, "");
+        if (compareSemver(latestVer, curVer) <= 0) return;
+        const ov = document.getElementById("update-overlay");
+        const verEl = document.getElementById("upd-ver");
+        const notesEl = document.getElementById("upd-notes");
+        const dlBtn = document.getElementById("upd-download");
+        const closeFn = () => ov.classList.remove("open");
+        verEl.textContent = `업데이트 필요! v${curVer} → v${latestVer}`;
+        notesEl.textContent = (rel.body || "새로운 버그 수정 및 콘텐츠가 업데이트되었습니다.").slice(0, 320);
+        dlBtn.onclick = () => {
+          AUDIO.sfx("Click");
+          window.open(rel.html_url || fallbackUrl, "_blank", "noopener,noreferrer");
+        };
+        document.getElementById("upd-close").onclick = closeFn;
+        document.getElementById("upd-later").onclick = closeFn;
+        ov.classList.add("open");
+      })
+      .catch(() => { if (timer) clearTimeout(timer); });
+  }
+
   let loaded = 0, booted = false;
   function finishBoot() {
     if (booted) return;
@@ -1806,6 +1853,7 @@
     if (!save.tutorialDone) startOpeningStoryTutorial();
     else startLobby();
     setTimeout(() => document.getElementById("loading-screen").classList.add("hide"), 350);
+    setTimeout(checkForUpdates, 1200);
   }
   function onAssetLoad() {
     loaded += 1;
