@@ -619,15 +619,6 @@
   });
   window.addEventListener("keyup", e => {
     keys[e.code] = false;
-    if (csActive) {
-      if (e.code === "Space" || e.code === "Enter" || e.code === "KeyJ") advanceCutscene();
-      if (e.code === "Escape") finishCutscene();
-      return;
-    }
-    if (document.getElementById("shop-overlay").classList.contains("open")) {
-      if (e.code === "Escape") closeShop();
-      return;
-    }
     const p1 = fighters.find(f => f.isPlayer);
     if (e.code === "KeyF" && p1) { p1.guarding = false; document.getElementById("btn-f").classList.remove("pressed"); }
   });
@@ -648,16 +639,8 @@
     const act = btn.dataset.act;
     const down = ev => {
       ev.preventDefault(); AUDIO.unlockAndPlayBGM();
-      if (csActive) {
-      if (e.code === "Space" || e.code === "Enter" || e.code === "KeyJ") advanceCutscene();
-      if (e.code === "Escape") finishCutscene();
-      return;
-    }
-    if (document.getElementById("shop-overlay").classList.contains("open")) {
-      if (e.code === "Escape") closeShop();
-      return;
-    }
-    const p1 = fighters.find(f => f.isPlayer); if (!p1) return;
+      if (csActive) { advanceCutscene(); return; }
+      const p1 = fighters.find(f => f.isPlayer); if (!p1) return;
       if (act === "left" || act === "right") touchActs[act] = true;
       else if (act === "guard") { touchActs.guard = true; p1.guarding = true; p1.guardStart = performance.now() / 1000; if (tutActive && tutStep === 3) nextTutorialStep(); }
       else if (act === "light") performAttack(p1, "light");
@@ -667,16 +650,7 @@
       else if (act === "jump") doJump(p1);
     };
     const up = () => {
-      if (csActive) {
-      if (e.code === "Space" || e.code === "Enter" || e.code === "KeyJ") advanceCutscene();
-      if (e.code === "Escape") finishCutscene();
-      return;
-    }
-    if (document.getElementById("shop-overlay").classList.contains("open")) {
-      if (e.code === "Escape") closeShop();
-      return;
-    }
-    const p1 = fighters.find(f => f.isPlayer);
+      const p1 = fighters.find(f => f.isPlayer);
       if (act === "left" || act === "right") touchActs[act] = false;
       if (act === "guard") { touchActs.guard = false; if (p1) p1.guarding = false; }
     };
@@ -735,15 +709,6 @@
     }
 
     // Update Actors (Pass-Through Physics — Fighters NEVER block each other!)
-    if (csActive) {
-      if (e.code === "Space" || e.code === "Enter" || e.code === "KeyJ") advanceCutscene();
-      if (e.code === "Escape") finishCutscene();
-      return;
-    }
-    if (document.getElementById("shop-overlay").classList.contains("open")) {
-      if (e.code === "Escape") closeShop();
-      return;
-    }
     const p1 = fighters.find(f => f.isPlayer);
     for (const a of fighters) {
       a.stateTime += simDt; a.breath += simDt * 3.2;
@@ -802,8 +767,14 @@
       }
 
       if (a.y <= GROUND_Y) {
-        if (a.jumpsUsed > 0) { a.squashX = 1.22; a.squashY = 0.78; }
+        if (a.jumpsUsed > 0) {
+          a.squashX = 1.24; a.squashY = 0.76;
+          spawnParticles(a.x, 4, "#E4F0DC", 7, 130);
+        }
         a.y = GROUND_Y; a.vy = 0; a.jumpsUsed = 0; a.somersault = 0;
+        if (Math.abs(a.vx) > 220 && Math.random() < 0.25) {
+          particles.push({ x: a.x - a.facing * 18, y: 6, vx: -a.facing * 45, vy: 28, life: 0.22, max: 0.22, color: "rgba(236,244,228,0.55)", sz: 6 });
+        }
       }
 
       // State Machine
@@ -1011,36 +982,82 @@
     ctx.translate(W * 0.5 + sx, floorY + sy);
     ctx.scale(camZoom, camZoom);
 
-    // 2) Sun / Moon
+    // 2) Twinkling Pixel Stars, Drifting Clouds & Glowing Sun / Moon
+    const nowSec = performance.now() / 1000;
+    for (let i = 0; i < 24; i++) {
+      const stX = ((i * 197) % 1400) - 700 - camX * 0.04;
+      const stY = -H * 0.72 + ((i * 73) % Math.max(120, Math.floor(H * 0.36)));
+      const tw = 0.35 + 0.55 * Math.abs(Math.sin(nowSec * 1.8 + i));
+      ctx.fillStyle = `rgba(244,239,230,${tw.toFixed(2)})`;
+      ctx.fillRect(stX, stY, i % 3 === 0 ? 4 : 2, i % 3 === 0 ? 4 : 2);
+    }
+    // Sun / Moon with soft pixel aura
+    const sunX = -camX * 0.08, sunY = -H * 0.44;
+    ctx.fillStyle = "rgba(255, 217, 120, 0.14)";
+    ctx.beginPath(); ctx.arc(sunX, sunY, 108, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = st.sun;
-    ctx.beginPath(); ctx.arc(-camX * 0.08, -H * 0.44, 72, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(sunX, sunY, 72, 0, Math.PI * 2); ctx.fill();
     if (st.sunRim) { ctx.strokeStyle = st.sunRim; ctx.lineWidth = 5; ctx.stroke(); }
 
-    // 3) Parallax Far Mountains / Skyline
+    // 3) Parallax Far Mountains & Temple Pagoda Silhouettes
     ctx.fillStyle = st.far;
     for (let i = -5; i <= 5; i++) {
       const bx = i * 240 - camX * 0.20;
-      ctx.fillRect(bx, -230 - (Math.abs(i * 37) % 90), 200, 240);
+      const bh = 190 + (Math.abs(i * 37) % 90);
+      ctx.fillRect(bx, -bh, 210, bh + 10);
+      // Pagoda roof eaves
+      ctx.fillRect(bx - 16, -bh - 14, 242, 16);
+      ctx.fillRect(bx + 24, -bh - 34, 162, 20);
     }
 
-    // 4) Parallax Mid Buildings / Pillars
-    ctx.fillStyle = st.mid;
+    // 4) Parallax Mid Buildings + Swaying Glowing Paper Lanterns + Cheering Pixel Crowd
     for (let i = -6; i <= 6; i++) {
       const bx = i * 190 - camX * 0.45;
-      const bh = 120 + (Math.abs(i * 53) % 85);
-      ctx.fillRect(bx, -bh, 130, bh);
-      ctx.fillStyle = st.accent;
-      ctx.fillRect(bx + 18, -bh + 20, 24, 14);
+      const bh = 126 + (Math.abs(i * 53) % 80);
       ctx.fillStyle = st.mid;
+      ctx.fillRect(bx, -bh, 136, bh);
+      // Roof trim
+      ctx.fillStyle = st.plank;
+      ctx.fillRect(bx - 10, -bh - 10, 156, 12);
+      // Warm lit window
+      ctx.fillStyle = st.accent;
+      ctx.fillRect(bx + 22, -bh + 24, 28, 18);
+      // Swaying glowing paper lantern hanging under eaves
+      const sway = Math.sin(nowSec * 2.4 + i) * 4;
+      const lx = bx + 114 + sway, ly = -bh + 32;
+      ctx.fillStyle = "rgba(255, 190, 92, 0.22)";
+      ctx.beginPath(); ctx.arc(lx, ly, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#FF8C42";
+      ctx.fillRect(lx - 8, ly - 10, 16, 20);
+      ctx.fillStyle = "#FFE694";
+      ctx.fillRect(lx - 4, ly - 6, 8, 12);
     }
 
-    // 5) Wooden / Stone Fighting Stage Deck
+    // Cheering 16-bit Pixel Crowd Silhouettes & Wooden Arena Railing
+    const crowdBob = Math.abs(Math.sin(nowSec * 5.2)) * 5;
+    for (let i = -12; i <= 12; i++) {
+      const cx = i * 64 - camX * 0.72;
+      const bob = (i % 2 === 0 ? crowdBob : (5 - crowdBob));
+      ctx.fillStyle = "#160E1E";
+      ctx.fillRect(cx - 12, -46 - bob, 24, 34);
+      ctx.fillRect(cx - 8, -62 - bob, 16, 16);
+    }
+    ctx.fillStyle = st.plank;
+    ctx.fillRect(-1200 - camX * 0.85, -34, 2400, 10);
+    ctx.fillRect(-1200 - camX * 0.85, -14, 2400, 6);
+    for (let i = -14; i <= 14; i++) {
+      ctx.fillRect(i * 110 - camX * 0.85, -38, 10, 40);
+    }
+
+    // 5) Detailed Wooden / Stone Fighting Stage Deck
     ctx.fillStyle = st.floor;
     ctx.fillRect(-1200 - camX, 0, 2400, 320);
+    ctx.fillStyle = st.accent;
+    ctx.fillRect(-1200 - camX, 0, 2400, 3);
     ctx.fillStyle = st.plank;
-    ctx.fillRect(-1200 - camX, 0, 2400, 8);
+    ctx.fillRect(-1200 - camX, 3, 2400, 8);
     for (let i = -14; i <= 14; i++) {
-      ctx.fillRect(i * 96 - camX, 8, 4, 200);
+      ctx.fillRect(i * 96 - camX, 11, 4, 220);
     }
 
     // 6) Boss Ground Telegraph Warning Strips (0.6s!)
@@ -1094,17 +1111,28 @@
       ctx.fill();
 
       const spr = getSpriteRect(a);
-      if (spr.img && spr.img.complete) {
-        const breathY = a.state === "Idle" ? Math.sin(a.breath) * 3.5 : 0;
+      if (spr.img && spr.img.complete && spr.img.naturalWidth > 0) {
+        const breathY = a.state === "Idle" ? Math.sin(a.breath) * 3.5 : (a.state === "Walk" ? Math.abs(Math.sin(a.stateTime * 14)) * -6 : 0);
         ctx.save();
         ctx.translate(ax, ay - sz * 0.46 + breathY);
         if (a.somersault > 0) {
           ctx.rotate(a.somersault * Math.PI * 2 * a.somersaultDir);
+        } else if (a.state === "Walk") {
+          ctx.rotate(a.facing * 0.06);
         }
         ctx.scale(a.facing * a.squashX, a.squashY);
-        if (a.flash > 0) ctx.filter = "brightness(2.6)";
+        if (a.flash > 0) ctx.filter = "brightness(2.8)";
         ctx.drawImage(spr.img, spr.sx, spr.sy, spr.sw, spr.sh, -sz * 0.5, -sz * 0.5, sz, sz);
         ctx.restore();
+      }
+
+      // 1P / BOSS Overhead Marker
+      if (a.isPlayer) {
+        ctx.fillStyle = "#EEB25C"; ctx.font = "900 12px monospace"; ctx.textAlign = "center";
+        ctx.fillText("▼ 1P", ax, ay - sz - 8);
+      } else if (a.isBoss) {
+        ctx.fillStyle = "#FF5844"; ctx.font = "900 13px monospace"; ctx.textAlign = "center";
+        ctx.fillText("★ BOSS", ax, ay - sz - 22);
       }
 
       // Guard Shield
@@ -1189,6 +1217,22 @@
 
     ctx.restore();
 
+    // Dramatic Radial Speed-Lines during K.O. Slow-Mo / Ultimate Impact!
+    if (slowMo > 0 || chromaFlash > 0.08) {
+      ctx.save();
+      ctx.translate(W * 0.5, H * 0.5);
+      ctx.strokeStyle = slowMo > 0 ? "rgba(238, 178, 92, 0.35)" : "rgba(255, 255, 255, 0.28)";
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 20; i++) {
+        const ang = (i / 20) * Math.PI * 2 + performance.now() * 0.002;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * 180, Math.sin(ang) * 140);
+        ctx.lineTo(Math.cos(ang) * Math.max(W, H), Math.sin(ang) * Math.max(W, H));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // Chromatic Impact Flash Overlay
     if (chromaFlash > 0) {
       ctx.fillStyle = `rgba(238, 178, 92, ${chromaFlash * 1.4})`;
@@ -1255,16 +1299,7 @@
           AUDIO.sfx("Click");
           save.equippedTitle = eq ? "" : t.id;
           store.save();
-          if (csActive) {
-      if (e.code === "Space" || e.code === "Enter" || e.code === "KeyJ") advanceCutscene();
-      if (e.code === "Escape") finishCutscene();
-      return;
-    }
-    if (document.getElementById("shop-overlay").classList.contains("open")) {
-      if (e.code === "Escape") closeShop();
-      return;
-    }
-    const p1 = fighters.find(f => f.isPlayer);
+          const p1 = fighters.find(f => f.isPlayer);
           if (p1) p1.title = eq ? "" : t.name;
           renderShopList();
         };
@@ -1371,23 +1406,27 @@
   }
   for (const url of SHEET_URLS) {
     const img = new Image();
+    images[url] = img;
     img.onload = onAssetLoad; img.onerror = onAssetLoad;
     img.src = url;
-    images[url] = img;
   }
 
-  // Fixed-60Hz Main Loop + Shop Live Preview Animation
+  // Fixed-60Hz Main Loop + Shop Live Preview Animation (crash-safe)
   let lastT = performance.now(), acc = 0;
   const FIXED_DT = 1 / 60;
   function loop(now) {
-    const dt = Math.min(0.05, (now - lastT) / 1000);
-    lastT = now; acc += dt;
-    while (acc >= FIXED_DT) { step(FIXED_DT); acc -= FIXED_DT; }
-    render();
+    try {
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now; acc += dt;
+      while (acc >= FIXED_DT) { step(FIXED_DT); acc -= FIXED_DT; }
+      render();
 
-    if (document.getElementById("shop-overlay").classList.contains("open") && shopTab === "Skins") {
-      prevTick += dt;
-      drawPortrait(document.getElementById("previewCanvas"), selectedSkin, false, Math.floor(prevTick * 1.4) % 2 === 1);
+      if (document.getElementById("shop-overlay").classList.contains("open") && shopTab === "Skins") {
+        prevTick += dt;
+        drawPortrait(document.getElementById("previewCanvas"), selectedSkin, false, Math.floor(prevTick * 1.4) % 2 === 1);
+      }
+    } catch (err) {
+      console.error("[GameLoop]", err);
     }
     requestAnimationFrame(loop);
   }
