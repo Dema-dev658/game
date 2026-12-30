@@ -1,10 +1,11 @@
-// 16-Bit Retro SFX Synthesizer (Web Audio API) + Custom BGM Controller
+// 16-Bit Retro SFX Synthesizer (Web Audio API) + Custom BGM Controller (Volume Sliders Supported)
 window.AUDIO = (() => {
   let ctx = null;
   let bgm = null;
   let bgmMuted = false;
   let sfxMuted = false;
-  const BGM_VOL = 0.14;
+  let bgmVol = 0.14; // 0.0 ~ 1.0
+  let sfxVol = 1.0;  // 0.0 ~ 1.0
 
   function ensureCtx() {
     if (!ctx) {
@@ -17,15 +18,26 @@ window.AUDIO = (() => {
   function init(saved) {
     bgmMuted = !!saved.bgmMuted;
     sfxMuted = !!saved.sfxMuted;
+    bgmVol = typeof saved.bgmVol === "number" ? Math.max(0, Math.min(1, saved.bgmVol / 100)) : 0.14;
+    sfxVol = typeof saved.sfxVol === "number" ? Math.max(0, Math.min(1, saved.sfxVol / 100)) : 1.0;
     bgm = new Audio("assets/audio/custom_bgm.mp3");
     bgm.loop = true;
-    bgm.volume = bgmMuted ? 0 : BGM_VOL;
+    bgm.volume = bgmMuted ? 0 : bgmVol;
+  }
+
+  function setBGMVolume(pct) {
+    bgmVol = Math.max(0, Math.min(1, pct / 100));
+    if (bgm && !bgmMuted) bgm.volume = bgmVol;
+  }
+
+  function setSFXVolume(pct) {
+    sfxVol = Math.max(0, Math.min(1, pct / 100));
   }
 
   function unlockAndPlayBGM() {
     ensureCtx();
     if (bgm && !bgmMuted && bgm.paused) {
-      bgm.volume = BGM_VOL;
+      bgm.volume = bgmVol;
       bgm.play().catch(() => {});
     }
   }
@@ -33,7 +45,7 @@ window.AUDIO = (() => {
   function toggleBGM() {
     bgmMuted = !bgmMuted;
     if (bgm) {
-      bgm.volume = bgmMuted ? 0 : BGM_VOL;
+      bgm.volume = bgmMuted ? 0 : bgmVol;
       if (bgmMuted) bgm.pause();
       else bgm.play().catch(() => {});
     }
@@ -46,15 +58,16 @@ window.AUDIO = (() => {
   }
 
   function playTone(freq, endFreq, dur, type = "square", vol = 0.18, noise = false, delay = 0) {
-    if (sfxMuted) return;
+    if (sfxMuted || sfxVol <= 0.001) return;
     ensureCtx();
     if (!ctx) return;
     const now = ctx.currentTime + delay;
     const jitter = 0.94 + Math.random() * 0.12;
+    const effVol = Math.max(0.001, vol * sfxVol);
 
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(vol, now + 0.006);
+    gain.gain.linearRampToValueAtTime(effVol, now + 0.006);
     gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
     gain.connect(ctx.destination);
 
@@ -84,7 +97,7 @@ window.AUDIO = (() => {
   }
 
   function sfx(name) {
-    if (sfxMuted) return;
+    if (sfxMuted || sfxVol <= 0.001) return;
     switch (name) {
       case "PunchLight":
         playTone(280, 95, 0.09, "square", 0.16);
@@ -155,5 +168,8 @@ window.AUDIO = (() => {
     }
   }
 
-  return { init, unlockAndPlayBGM, toggleBGM, toggleSFX, sfx, isBGMMuted: () => bgmMuted, isSFXMuted: () => sfxMuted };
+  return {
+    init, unlockAndPlayBGM, toggleBGM, toggleSFX, setBGMVolume, setSFXVolume, sfx,
+    isBGMMuted: () => bgmMuted, isSFXMuted: () => sfxMuted
+  };
 })();

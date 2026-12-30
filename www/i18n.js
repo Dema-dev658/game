@@ -79,7 +79,32 @@ window.I18N = (() => {
       titleUnlocked: "칭호 해금!",
       welcomeSub: "좌측 메뉴에서 모드를 선택하세요!",
       tutStartSub: "기본 기술을 익혀 보세요!",
-      trainSub: "J/K/E/F 로 목인 샌드백을 타격하세요!"
+      trainSub: "J/K/E/F 로 목인 샌드백을 타격하세요!",
+      settingsTitle: "⚙ 설정 (SETTINGS)",
+      setAudio: "오디오",
+      setBgmVol: "배경음악 볼륨",
+      setSfxVol: "효과음 볼륨",
+      setGraphics: "화면 / 효과",
+      setCrt: "CRT 스캔라인",
+      setShake: "화면 흔들림",
+      setDmg: "데미지 숫자 표시",
+      setFlash: "타격 플래시",
+      setGameplay: "게임플레이",
+      setAiDiff: "AI 난이도",
+      aiEasy: "쉬움",
+      aiNormal: "보통",
+      aiHard: "지옥",
+      setLang: "언어 (Language)",
+      setReset: "기본값 초기화",
+      modeMatch: "위치 매칭 (실제 대전)",
+      modeMatchSub: "근처 플레이어 탐색 · 없으면 AI 선택 가능",
+      mmTitle: "📍 위치 기반 매칭",
+      mmSearching: "주변 실제 플레이어를 찾는 중...",
+      mmWaitingReal: "실제 플레이어가 연결될 때까지 대기 중...",
+      mmNoPlayer: "현재 연결 가능한 실제 플레이어가 없습니다.\nAI와 플레이 하시겠습니까?",
+      mmAcceptAI: "예, AI와 플레이 하겠습니다",
+      mmDeclineWait: "거절 (실제 사람 대기)",
+      mmCancel: "매칭 취소"
     },
     en: {
       menu: "MENU",
@@ -156,7 +181,32 @@ window.I18N = (() => {
       titleUnlocked: "Title Unlocked!",
       welcomeSub: "Pick a mode from the left menu!",
       tutStartSub: "Learn the basic controls!",
-      trainSub: "Hit the dummy with J / K / E / F!"
+      trainSub: "Hit the dummy with J / K / E / F!",
+      settingsTitle: "⚙ SETTINGS",
+      setAudio: "Audio",
+      setBgmVol: "BGM Volume",
+      setSfxVol: "SFX Volume",
+      setGraphics: "Graphics / FX",
+      setCrt: "CRT Scanlines",
+      setShake: "Screen Shake",
+      setDmg: "Damage Popups",
+      setFlash: "Hit Flash",
+      setGameplay: "Gameplay",
+      setAiDiff: "AI Difficulty",
+      aiEasy: "Easy",
+      aiNormal: "Normal",
+      aiHard: "Hard",
+      setLang: "Language",
+      setReset: "Reset Defaults",
+      modeMatch: "Nearby Matchmaking",
+      modeMatchSub: "Find real players · AI fallback prompt",
+      mmTitle: "📍 NEARBY MATCHMAKING",
+      mmSearching: "Searching for nearby real players...",
+      mmWaitingReal: "Waiting until a real player connects...",
+      mmNoPlayer: "No real players are available right now.\nWould you like to play against AI?",
+      mmAcceptAI: "Yes, play with AI",
+      mmDeclineWait: "Decline (Wait for real player)",
+      mmCancel: "Cancel"
     },
     ja: {
       menu: "メニュー",
@@ -233,7 +283,32 @@ window.I18N = (() => {
       titleUnlocked: "称号解放！",
       welcomeSub: "左メニューからモードを選んでください！",
       tutStartSub: "基本操作を覚えましょう！",
-      trainSub: "J / K / E / F でサンドバッグを攻撃！"
+      trainSub: "J / K / E / F でサンドバッグを攻撃！",
+      settingsTitle: "⚙ 設定 (SETTINGS)",
+      setAudio: "オーディオ",
+      setBgmVol: "BGM音量",
+      setSfxVol: "効果音音量",
+      setGraphics: "画面 / エフェクト",
+      setCrt: "CRTスキャンライン",
+      setShake: "画面シェイク",
+      setDmg: "ダメージ表示",
+      setFlash: "ヒットフラッシュ",
+      setGameplay: "ゲームプレイ",
+      setAiDiff: "AI難易度",
+      aiEasy: "簡単",
+      aiNormal: "普通",
+      aiHard: "地獄",
+      setLang: "言語 (Language)",
+      setReset: "初期設定に戻す",
+      modeMatch: "位置マッチング (対人戦)",
+      modeMatchSub: "近くのプレイヤーを検索 · いなければAI選択可",
+      mmTitle: "📍 位置マッチング",
+      mmSearching: "近くのプレイヤーを検索中...",
+      mmWaitingReal: "実プレイヤーの接続を待機中...",
+      mmNoPlayer: "現在、近くに待機中のプレイヤーがいません。\nAIと対戦しますか？",
+      mmAcceptAI: "はい、AIとプレイします",
+      mmDeclineWait: "拒否 (実プレイヤー待機)",
+      mmCancel: "キャンセル"
     },
     zh: {
       menu: "菜单",
@@ -310,7 +385,32 @@ window.I18N = (() => {
       titleUnlocked: "解锁称号！",
       welcomeSub: "请从左侧菜单选择模式！",
       tutStartSub: "先掌握基础操作吧！",
-      trainSub: "按 J / K / E / F 攻击木人桩！"
+      trainSub: "按 J / K / E / F 攻击木人桩！",
+      settingsTitle: "⚙ 设置 (SETTINGS)",
+      setAudio: "音频",
+      setBgmVol: "背景音乐音量",
+      setSfxVol: "音效音量",
+      setGraphics: "画面 / 特效",
+      setCrt: "CRT 扫描线",
+      setShake: "画面震动",
+      setDmg: "伤害数字显示",
+      setFlash: "受击闪白",
+      setGameplay: "游戏性",
+      setAiDiff: "AI 难度",
+      aiEasy: "简单",
+      aiNormal: "普通",
+      aiHard: "地狱",
+      setLang: "语言 (Language)",
+      setReset: "恢复默认",
+      modeMatch: "附近匹配 (真人对战)",
+      modeMatchSub: "搜索附近玩家 · 无人时可选择AI",
+      mmTitle: "📍 附近玩家匹配",
+      mmSearching: "正在搜索附近的真实玩家...",
+      mmWaitingReal: "正在等待真实玩家连接...",
+      mmNoPlayer: "当前附近没有可连接的真实玩家。\n是否与 AI 进行对战？",
+      mmAcceptAI: "是，与 AI 对战",
+      mmDeclineWait: "拒绝（继续等待真人）",
+      mmCancel: "取消匹配"
     }
   };
 
@@ -373,6 +473,25 @@ window.I18N = (() => {
     setText("upd-title", "updTitle");
     setText("upd-download", "updBtn");
     setText("upd-later", "updLater");
+    setText("lbl-mode-match", "modeMatch");
+    setText("lbl-mode-match-sub", "modeMatchSub");
+    setText("lbl-settings-title", "settingsTitle");
+    setText("lbl-set-audio", "setAudio");
+    setText("lbl-set-bgm", "setBgmVol");
+    setText("lbl-set-sfx", "setSfxVol");
+    setText("lbl-set-gfx", "setGraphics");
+    setText("lbl-set-crt", "setCrt");
+    setText("lbl-set-shake", "setShake");
+    setText("lbl-set-dmg", "setDmg");
+    setText("lbl-set-flash", "setFlash");
+    setText("lbl-set-game", "setGameplay");
+    setText("lbl-set-aidiff", "setAiDiff");
+    setText("lbl-set-lang", "setLang");
+    setText("set-reset", "setReset");
+    setText("lbl-mm-title", "mmTitle");
+    setText("mm-yes", "mmAcceptAI");
+    setText("mm-no", "mmDeclineWait");
+    setText("mm-cancel", "mmCancel");
 
     const setBtn = (id, labelKey, keyTxt) => {
       const el = document.getElementById(id);

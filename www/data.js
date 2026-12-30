@@ -1,6 +1,6 @@
 // 2D ARCADE FIGHT — Data, Story Cutscenes & Persistent Save
 window.GAME_DATA = {
-  APP_VERSION: "2.1.0",
+  APP_VERSION: "2.2.0",
   GITHUB_REPO: "Dema-dev658/game",
   RELEASES_URL: "https://github.com/Dema-dev658/game/releases/latest",
   FIGHTERS: [
@@ -104,6 +104,12 @@ window.SAVE_STORE = (() => {
     crtEnabled: true,
     bgmMuted: false,
     sfxMuted: false,
+    bgmVol: 14,
+    sfxVol: 100,
+    screenShake: true,
+    showDamage: true,
+    hitFlash: true,
+    aiDifficulty: "normal",
     tutorialDone: false,
     lang: ""
   };

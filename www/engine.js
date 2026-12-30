@@ -166,6 +166,7 @@
   }
 
   function addPopup(x, y, text, color = "#ECF4E4", big = false) {
+    if (save.showDamage === false) return;
     popups.push({ x: x + (Math.random() - 0.5) * 28, y: y + 120, vy: 92, text, color, life: 0.78, max: 0.78, big });
   }
 
@@ -341,9 +342,9 @@
 
     if (isCrit) AUDIO.sfx("Crit");
     hitstop = isCrit ? Math.max(o.hitSt, 0.078) : o.hitSt;
-    shakeTime = isCrit ? 0.24 : 0.16;
-    shakeMag = isCrit ? o.sh + 6 : o.sh;
-    if (isCrit || o.kind === "heavy" || o.kind === "ult") chromaFlash = 0.12;
+    shakeTime = save.screenShake === false ? 0 : (isCrit ? 0.24 : 0.16);
+    shakeMag = save.screenShake === false ? 0 : (isCrit ? o.sh + 6 : o.sh);
+    if (save.hitFlash !== false && (isCrit || o.kind === "heavy" || o.kind === "ult")) chromaFlash = 0.12;
     spawnStarburst(hitX, hitY, isCrit ? "#EEB25C" : o.vfxCol, isCrit || o.kind === "ult" ? 76 : 44, isCrit ? 10 : 6);
     ringFX.push({ x: hitX, y: hitY, r: 10, maxR: isCrit || o.kind === "ult" ? 145 : 78, color: isCrit ? "#EEB25C" : o.vfxCol, life: 0.22, max: 0.22 });
     spawnParticles(hitX, hitY, isCrit ? "#EEB25C" : o.vfxCol, isCrit || o.kind === "ult" ? 24 : 13, 380);
@@ -770,7 +771,7 @@
     const p1 = fighters.find(f => f.isPlayer);
     const p2 = fighters.find(f => f.isP2Local);
     if (e.code === "KeyB" && mode === "Lobby") { openShop("Shop"); return; }
-    if (e.code === "Escape") { closeShop(); document.getElementById("play-panel").classList.remove("open"); return; }
+    if (e.code === "Escape") { closeShop(); closeSettings(); stopMatchmaking(); document.getElementById("play-panel").classList.remove("open"); return; }
     if (p1) {
       if (e.code === "KeyJ") { performAttack(p1, "light"); pulseBtn("btn-j"); }
       if (e.code === "KeyK") { performAttack(p1, "heavy"); pulseBtn("btn-k"); }
@@ -1198,7 +1199,10 @@
       return;
     }
 
-    const spd = a.monsterKey === "EnemyRusher" ? 275 : (a.isBoss ? 180 : 225);
+    const diff = save.aiDifficulty || "normal";
+    const diffMult = diff === "easy" ? 0.76 : (diff === "hard" ? 1.24 : 1.0);
+    const spdBase = a.monsterKey === "EnemyRusher" ? 275 : (a.isBoss ? 180 : 225);
+    const spd = spdBase * diffMult;
     if (bestD > 94) {
       a.vx = a.facing * spd;
     } else {
@@ -1207,11 +1211,12 @@
         if (a.isBoss) {
           a.bossCount += 1;
           const pat = a.bossCount % 2 === 1 ? "Slam" : "Charge";
-          a.aiPat = pat; a.aiTele = 0.60; a.aiCd = 1.65;
+          a.aiPat = pat; a.aiTele = 0.60; a.aiCd = 1.65 / diffMult;
           telegraphs.push({ x: pat === "Charge" ? a.x + a.facing * 85 : a.x, w: pat === "Charge" ? 180 : 220, label: pat === "Charge" ? "! 돌진" : "! 강타", t: 0, dur: 0.60 });
           AUDIO.sfx("BossWarn");
         } else {
-          a.aiTele = 0.24; a.aiCd = 1.05 + Math.random() * 0.5;
+          a.aiTele = diff === "easy" ? 0.34 : (diff === "hard" ? 0.16 : 0.24);
+          a.aiCd = (1.05 + Math.random() * 0.5) / diffMult;
         }
       }
     }
@@ -1459,7 +1464,7 @@
 
       if (spr.img && spr.img.complete && spr.img.naturalWidth > 0) {
         ctx.drawImage(spr.img, spr.sx, spr.sy, spr.sw, spr.sh, -sz * 0.5, -sz * 0.5, sz, sz);
-        if (a.flash > 0) {
+        if (a.flash > 0 && save.hitFlash !== false) {
           ctx.globalCompositeOperation = "lighter";
           ctx.globalAlpha = 0.65;
           ctx.drawImage(spr.img, spr.sx, spr.sy, spr.sw, spr.sh, -sz * 0.5, -sz * 0.5, sz, sz);
@@ -1778,8 +1783,125 @@
   document.getElementById("btn-lobby").onclick = () => { AUDIO.sfx("Click"); startLobby(); };
 
   document.querySelectorAll(".mode-card").forEach(btn => {
-    btn.onclick = () => startMode(btn.dataset.mode);
+    btn.onclick = () => {
+      if (btn.dataset.mode === "Match") openMatchmaking();
+      else startMode(btn.dataset.mode);
+    };
   });
+
+  // Settings Modal Wiring
+  function syncSettingsUI() {
+    const bv = typeof save.bgmVol === "number" ? save.bgmVol : 14;
+    const sv = typeof save.sfxVol === "number" ? save.sfxVol : 100;
+    document.getElementById("set-bgm-vol").value = String(bv);
+    document.getElementById("set-bgm-val").textContent = `${bv}%`;
+    document.getElementById("set-sfx-vol").value = String(sv);
+    document.getElementById("set-sfx-val").textContent = `${sv}%`;
+    document.getElementById("set-crt").checked = save.crtEnabled !== false;
+    document.getElementById("set-shake").checked = save.screenShake !== false;
+    document.getElementById("set-dmg").checked = save.showDamage !== false;
+    document.getElementById("set-flash").checked = save.hitFlash !== false;
+    document.getElementById("set-ai-diff").value = save.aiDifficulty || "normal";
+    if (I18N) document.getElementById("set-lang-sel").value = I18N.getLang();
+  }
+  function openSettings() {
+    AUDIO.sfx("Click");
+    document.getElementById("play-panel").classList.remove("open");
+    syncSettingsUI();
+    document.getElementById("settings-overlay").classList.add("open");
+  }
+  function closeSettings() {
+    AUDIO.sfx("Click");
+    document.getElementById("settings-overlay").classList.remove("open");
+  }
+  document.getElementById("btn-settings").onclick = openSettings;
+  document.getElementById("close-settings").onclick = closeSettings;
+  document.getElementById("set-save-close").onclick = closeSettings;
+  document.getElementById("set-bgm-vol").oninput = e => {
+    save.bgmVol = Number(e.target.value);
+    document.getElementById("set-bgm-val").textContent = `${save.bgmVol}%`;
+    AUDIO.setBGMVolume(save.bgmVol);
+    store.save();
+  };
+  document.getElementById("set-sfx-vol").oninput = e => {
+    save.sfxVol = Number(e.target.value);
+    document.getElementById("set-sfx-val").textContent = `${save.sfxVol}%`;
+    AUDIO.setSFXVolume(save.sfxVol);
+    store.save();
+  };
+  document.getElementById("set-crt").onchange = e => { save.crtEnabled = e.target.checked; store.save(); syncToggles(); };
+  document.getElementById("set-shake").onchange = e => { save.screenShake = e.target.checked; store.save(); };
+  document.getElementById("set-dmg").onchange = e => { save.showDamage = e.target.checked; store.save(); };
+  document.getElementById("set-flash").onchange = e => { save.hitFlash = e.target.checked; store.save(); };
+  document.getElementById("set-ai-diff").onchange = e => { save.aiDifficulty = e.target.value; store.save(); };
+  document.getElementById("set-lang-sel").onchange = e => {
+    if (I18N) {
+      save.lang = I18N.setLang(e.target.value);
+      store.save();
+      updateHUDText();
+      if (tutActive) updateTutorialUI();
+    }
+  };
+  document.getElementById("set-reset").onclick = () => {
+    AUDIO.sfx("Click");
+    save.bgmVol = 14; save.sfxVol = 100;
+    save.crtEnabled = true; save.screenShake = true; save.showDamage = true; save.hitFlash = true;
+    save.aiDifficulty = "normal";
+    AUDIO.setBGMVolume(14); AUDIO.setSFXVolume(100);
+    store.save(); syncToggles(); syncSettingsUI();
+  };
+
+  // Location / Nearby Matchmaking (with AI fallback prompt & real-player wait loop)
+  let mmTimerId = null, mmSec = 0, mmPromptTimer = null;
+  function stopMatchmaking() {
+    if (mmTimerId) { clearInterval(mmTimerId); mmTimerId = null; }
+    if (mmPromptTimer) { clearTimeout(mmPromptTimer); mmPromptTimer = null; }
+    document.getElementById("mm-overlay").classList.remove("open");
+  }
+  function openMatchmaking() {
+    AUDIO.unlockAndPlayBGM();
+    AUDIO.sfx("Click");
+    document.getElementById("play-panel").classList.remove("open");
+    document.getElementById("mm-overlay").classList.add("open");
+    document.getElementById("mm-actions").style.display = "none";
+    document.getElementById("mm-status").textContent = t("mmSearching");
+    mmSec = 0;
+    const metaEl = document.getElementById("mm-meta");
+    metaEl.textContent = "00:00";
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          metaEl.textContent = `00:${String(mmSec).padStart(2, "0")} · GPS (${pos.coords.latitude.toFixed(1)}, ${pos.coords.longitude.toFixed(1)})`;
+        },
+        () => {},
+        { timeout: 3000 }
+      );
+    }
+    if (mmTimerId) clearInterval(mmTimerId);
+    mmTimerId = setInterval(() => {
+      mmSec += 1;
+      const m = String(Math.floor(mmSec / 60)).padStart(2, "0");
+      const s = String(mmSec % 60).padStart(2, "0");
+      metaEl.textContent = `${m}:${s}`;
+    }, 1000);
+    if (mmPromptTimer) clearTimeout(mmPromptTimer);
+    mmPromptTimer = setTimeout(() => {
+      document.getElementById("mm-status").textContent = t("mmNoPlayer");
+      document.getElementById("mm-actions").style.display = "flex";
+    }, 5500);
+  }
+  document.getElementById("mm-yes").onclick = () => {
+    AUDIO.sfx("Click");
+    stopMatchmaking();
+    startMode("AI");
+  };
+  document.getElementById("mm-no").onclick = () => {
+    AUDIO.sfx("Click");
+    document.getElementById("mm-actions").style.display = "none";
+    document.getElementById("mm-status").textContent = t("mmWaitingReal");
+  };
+  document.getElementById("mm-cancel").onclick = () => { AUDIO.sfx("Click"); stopMatchmaking(); };
+  document.getElementById("mm-close").onclick = () => { AUDIO.sfx("Click"); stopMatchmaking(); };
 
   // CRT / BGM / SFX Toggles
   const crtEl = document.getElementById("crt-overlay");

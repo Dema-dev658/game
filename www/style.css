@@ -253,6 +253,39 @@ html, body {
 .vs-card canvas { width: 150px; height: 150px; image-rendering: pixelated; }
 .vs-emblem { font-size: 48px; font-weight: 900; color: var(--amber); background: var(--ink); border: 3px solid var(--cream); padding: 10px 22px; }
 
+/* Settings Modal & Matchmaking Radar */
+#settings-overlay, #mm-overlay {
+  position: absolute; inset: 0; z-index: 75; background: rgba(8, 5, 12, 0.78);
+  display: none; align-items: center; justify-content: center;
+}
+#settings-overlay.open, #mm-overlay.open { display: flex; }
+#settings-modal { width: min(500px, 94vw); max-height: 88vh; overflow-y: auto; }
+.set-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.set-sec { background: var(--panel); border: 2px solid rgba(228,240,220,0.35); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.set-hdr { font-size: 12px; font-weight: 900; color: var(--amber); letter-spacing: 1px; border-bottom: 1px solid rgba(238,178,92,0.35); padding-bottom: 4px; }
+.set-row { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; gap: 12px; }
+.set-ctrl { display: flex; align-items: center; gap: 8px; }
+.set-ctrl input[type="range"] { width: 130px; accent-color: var(--amber); cursor: pointer; }
+.set-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--sage); cursor: pointer; }
+.set-select { background: var(--ink); color: var(--text); border: 2px solid var(--cream); padding: 4px 8px; font-weight: 800; cursor: pointer; }
+
+#mm-modal { width: min(440px, 92vw); }
+#mm-body { padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.mm-radar {
+  position: relative; width: 88px; height: 88px; border-radius: 50%;
+  border: 2px solid var(--sage); background: rgba(112,168,122,0.12);
+  display: flex; align-items: center; justify-content: center;
+}
+.mm-ring {
+  position: absolute; inset: 0; border-radius: 50%; border: 2px solid #78D8FF;
+  animation: radarPulse 1.6s infinite ease-out;
+}
+.mm-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+@keyframes radarPulse {
+  from { transform: scale(0.35); opacity: 1; }
+  to { transform: scale(1.25); opacity: 0; }
+}
+
 /* Update Available Modal */
 #update-overlay {
   position: absolute; inset: 0; z-index: 80; background: rgba(8, 5, 12, 0.76);
