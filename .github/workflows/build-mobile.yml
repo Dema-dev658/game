@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
 
 jobs:
   build-windows:
@@ -18,14 +22,14 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: |
           npm install
-          npm run build:win
+          npx electron-builder --win zip --x64 --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: ArcadeFight2D-Windows-ZIP
           path: dist/*-win.zip
 
   build-macos:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,7 +40,7 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: |
           npm install
-          npm run build:mac
+          npx electron-builder --mac zip --arm64 --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: ArcadeFight2D-macOS-ZIP
@@ -71,7 +75,7 @@ jobs:
           path: ArcadeFight2D-Android.apk
 
   build-ios:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -97,3 +101,29 @@ jobs:
         with:
           name: ArcadeFight2D-iOS-IPA
           path: ArcadeFight2D-iOS-unsigned.ipa
+
+  publish-release:
+    needs: [ build-windows, build-macos, build-android, build-ios ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+      - name: Read app version from package.json
+        id: ver
+        run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Publish Latest Release (All 4 Platforms)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: 2D Arcade Fight ${{ steps.ver.outputs.tag }}
+          body: |
+            최신 버전 자동 배포 (${{ steps.ver.outputs.tag }})
+            - Windows: `*-win.zip`
+            - macOS (Apple Silicon): `*-mac.zip`
+            - Android: `ArcadeFight2D-Android.apk`
+            - iOS (Unsigned IPA): `ArcadeFight2D-iOS-unsigned.ipa`
+          make_latest: "true"
+          files: release-artifacts/*
