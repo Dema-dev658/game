@@ -1,0 +1,13 @@
+{
+  "appId": "com.makefield.arcadefight2d",
+  "appName": "2D Arcade Fight",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "backgroundColor": "#120D18"
+  },
+  "ios": {
+    "backgroundColor": "#120D18",
+    "contentInset": "always"
+  }
+}

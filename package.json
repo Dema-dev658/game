@@ -1,0 +1,47 @@
+{
+  "name": "arcade-fight-2d",
+  "productName": "2D Arcade Fight",
+  "version": "1.0.0",
+  "description": "16-Bit Retro 2D Arcade Fighting Game (9 Fighters, 6 Stages, Wave Boss, 2v2, Parry, Somersault)",
+  "main": "electron-main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win zip --x64",
+    "build:mac": "electron-builder --mac zip --arm64",
+    "build:all-desktop": "electron-builder --win zip --x64 --mac zip --arm64"
+  },
+  "build": {
+    "appId": "com.makefield.arcadefight2d",
+    "productName": "2D Arcade Fight",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron-main.js",
+      "www/**/*"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "zip",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "mac": {
+      "identity": null,
+      "category": "public.app-category.arcade-games",
+      "target": [
+        {
+          "target": "zip",
+          "arch": ["arm64"]
+        }
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  }
+}
