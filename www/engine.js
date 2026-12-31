@@ -1586,15 +1586,15 @@
     // 6) Boss Ground Telegraph Warning Strips (0.6s!)
     for (const tg of telegraphs) {
       const ratio = Math.min(1, tg.t / tg.dur);
-      const tx = tg.x - camX;
+      const tgX = tg.x - camX;
       ctx.fillStyle = "rgba(218, 62, 88, 0.45)";
-      ctx.fillRect(tx - tg.w * 0.5, -10, tg.w, 22);
+      ctx.fillRect(tgX - tg.w * 0.5, -10, tg.w, 22);
       ctx.fillStyle = "rgba(238, 178, 92, 0.78)";
-      ctx.fillRect(tx - (tg.w * ratio) * 0.5, -6, tg.w * ratio, 14);
+      ctx.fillRect(tgX - (tg.w * ratio) * 0.5, -6, tg.w * ratio, 14);
       ctx.strokeStyle = "#EEB25C"; ctx.lineWidth = 2;
-      ctx.strokeRect(tx - tg.w * 0.5, -10, tg.w, 22);
+      ctx.strokeRect(tgX - tg.w * 0.5, -10, tg.w, 22);
       ctx.fillStyle = "#EEB25C"; ctx.font = "900 18px monospace"; ctx.textAlign = "center";
-      ctx.fillText(tx(tg.label), tx, -26);
+      ctx.fillText(tx(tg.label), tgX, -26);
     }
 
     // 7) Arena Power-Up Drops
