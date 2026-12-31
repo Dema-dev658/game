@@ -1723,7 +1723,7 @@
       const charge = a.bossCount % 2 === 0;
       a.aiPat = charge ? "Charge" : "Slam"; a.aiTele = 0.60; a.aiCd = 1.65 / lv.mult;
       // The strip covers the area the attack really reaches
-      telegraphs.push({ x: a.x + a.facing * (charge ? 90 : 48), w: charge ? 220 : 140, label: charge ? "! 돌진" : "! 강타", t: 0, dur: 0.60 });
+      telegraphs.push({ x: a.x + a.facing * (charge ? 90 : 48), w: charge ? 220 : 140, label: charge ? "! 돌진" : "! 강타", overhead: true, t: 0, dur: 0.60 });
       AUDIO.sfx("BossWarn");
       return;
     }
@@ -1744,6 +1744,52 @@
     }
     a.aiTele = lv.tele;
     a.aiCd = (1.05 + Math.random() * 0.5) / lv.mult;
+  }
+
+  // Painted stage backdrops. The bottom edge of the picture sits on the back edge of the floor.
+  const stageArt = {};
+  const stageArtUrl = id => `assets/stages/${id}.png`;
+  for (const s of STAGES) { stageArt[s.id] = new Image(); stageArt[s.id].src = stageArtUrl(s.id); }
+
+  function drawStageArt(st, viewW, viewH) {
+    const img = stageArt[st.id];
+    if (!img || !img.complete || img.naturalWidth === 0) return false;
+    const PARALLAX = 0.25;
+    const k = Math.max((viewW + STAGE_MAX_X * 2 * PARALLAX + 40) / img.naturalWidth, (viewH + 40) / img.naturalHeight);
+    const w = img.naturalWidth * k, h = img.naturalHeight * k;
+    ctx.drawImage(img, Math.round(-w / 2 - camX * PARALLAX), Math.round(-h), Math.ceil(w), Math.ceil(h));
+    return true;
+  }
+
+  // Floor boards that widen towards the viewer
+  function drawFloor(st, half) {
+    ctx.fillStyle = st.floor;
+    ctx.fillRect(-half, 0, half * 2, 420);
+    let y = 0;
+    for (let row = 0; y < 420; row++) {
+      const h = 16 + row * 9;
+      ctx.fillStyle = row % 2 ? "rgba(0,0,0,0.10)" : "rgba(255,255,255,0.05)";
+      ctx.fillRect(-half, y, half * 2, h);
+      ctx.fillStyle = st.plank;
+      ctx.fillRect(-half, y + h - 3, half * 2, 3);
+      const gap = 190 + row * 34, off = row % 2 ? gap / 2 : 0;
+      const n = Math.ceil((half + STAGE_MAX_X) / gap) + 1;
+      for (let i = -n; i <= n; i++) {
+        const x = Math.round(i * gap + off - camX);
+        ctx.fillStyle = st.plank;
+        ctx.fillRect(x, y, 3, h);
+        ctx.fillStyle = "rgba(0,0,0,0.22)";
+        ctx.fillRect(x + 9, y + 5, 3, 3);
+        ctx.fillRect(x - 9, y + 5, 3, 3);
+        ctx.fillStyle = "rgba(255,255,255,0.05)";
+        ctx.fillRect(x + 34, y + Math.round(h * 0.45), Math.round(gap * 0.4), 2);
+      }
+      y += h;
+    }
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.fillRect(-half, 4, half * 2, 5);
+    ctx.fillStyle = st.accent;
+    ctx.fillRect(-half, 0, half * 2, 4);
   }
 
   // Rendering (Multi-Layer Parallax + Stage Landmarks + Dynamic Shadows + 16-Bit Sprites + VFX)
@@ -1769,6 +1815,8 @@
     ctx.translate(W * 0.5 + sx, floorY + sy);
     ctx.scale(totalZoom, totalZoom);
 
+    const half = W * 0.5 / totalZoom + 40;
+    if (!drawStageArt(st, W / totalZoom, floorY / totalZoom)) {
     // 2) Twinkling Pixel Stars, Drifting Clouds & Glowing Sun / Moon
     const nowSec = performance.now() / 1000;
     for (let i = 0; i < 28; i++) {
@@ -1883,25 +1931,15 @@
     for (let i = -14; i <= 14; i++) {
       ctx.fillRect(i * 110 - camX * 0.85, -38, 10, 40);
     }
-
-    // 5) Detailed Wooden / Stone Fighting Stage Deck + Rim Highlight
-    ctx.fillStyle = st.floor;
-    ctx.fillRect(-1200 - camX, 0, 2400, 360);
-    ctx.fillStyle = st.accent;
-    ctx.fillRect(-1200 - camX, 0, 2400, 3);
-    ctx.fillStyle = st.plank;
-    ctx.fillRect(-1200 - camX, 3, 2400, 8);
-    ctx.fillStyle = "rgba(255,255,255,0.06)";
-    ctx.fillRect(-1200 - camX, 11, 2400, 14);
-    for (let i = -14; i <= 14; i++) {
-      ctx.fillStyle = st.plank;
-      ctx.fillRect(i * 96 - camX, 11, 4, 240);
     }
+
+    // 5) Floor
+    drawFloor(st, half);
 
     // Super Flash Dramatic Arena Dimming!
     if (superFlash > 0) {
       ctx.fillStyle = `rgba(10, 5, 18, ${(superFlash * 2.2).toFixed(2)})`;
-      ctx.fillRect(-1400, -700, 2800, 1200);
+      ctx.fillRect(-half - 60, -floorY / totalZoom - 60, (half + 60) * 2, H / totalZoom + 120);
     }
 
     // 6) Boss Ground Telegraph Warning Strips (0.6s!)
@@ -2076,8 +2114,8 @@
       if (!tg.overhead) continue;
       const lx = tg.w > 600 ? 0 : tg.x - camX;
       ctx.font = "900 24px Galmuri11, monospace"; ctx.textAlign = "center";
-      ctx.lineWidth = 6; ctx.strokeStyle = "#120D18"; ctx.strokeText(tg.label, lx, -186);
-      ctx.fillStyle = "#FFD978"; ctx.fillText(tg.label, lx, -186);
+      ctx.lineWidth = 6; ctx.strokeStyle = "#120D18"; ctx.strokeText(tx(tg.label), lx, -186);
+      ctx.fillStyle = "#FFD978"; ctx.fillText(tx(tg.label), lx, -186);
     }
 
     // 10) Energy Beams, Slash Arcs, Starbursts, Shockwave Rings, Particles & Popups
@@ -2323,7 +2361,7 @@
     for (const s of STAGES) {
       const b = document.createElement("button");
       b.className = "px-btn stage-btn" + (save.selectedStage === s.id ? " active" : "");
-      b.innerHTML = `<span class="stage-thumb" style="background:linear-gradient(${s.sky.join(",")});border-bottom-color:${s.floor}"><i style="background:${s.sun}"></i></span><span>${tx(s.name)}</span>`;
+      b.innerHTML = `<span class="stage-thumb" style="background:url(${stageArtUrl(s.id)}) center 75%/cover, linear-gradient(${s.sky.join(",")});border-bottom-color:${s.floor}"></span><span>${tx(s.name)}</span>`;
       b.onclick = () => { AUDIO.sfx("Click"); save.selectedStage = s.id; store.save(); renderStages(); };
       sg.appendChild(b);
     }

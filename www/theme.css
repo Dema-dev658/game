@@ -67,7 +67,7 @@ button, select, input { font-family: inherit; }
 .mode-card:hover { outline-color: var(--c); }
 .mode-card .mc-title { font-size: 12px; color: var(--c); filter: brightness(1.15); }
 .mode-card .mc-sub { font-size: 11px; line-height: 1.45; margin-top: 4px; word-break: keep-all; }
-.mode-card.story-wide { background: var(--panel); }
+.mode-card.story-wide { background: var(--panel); border-color: var(--c); }
 [data-mode="Story"] { --c: var(--amber); } [data-mode="Match"] { --c: var(--cyan); }
 [data-mode="1v1"] { --c: #FF6B7E; } [data-mode="2v2"] { --c: #58D893; }
 [data-mode="AI"] { --c: #B79BFF; } [data-mode="Wave"] { --c: #FF9440; }
@@ -75,7 +75,6 @@ button, select, input { font-family: inherit; }
 .stage-grid { gap: 8px; }
 .stage-btn { flex-direction: column; gap: 5px; padding: 5px 5px 9px; font-size: 11px; }
 .stage-thumb { position: relative; width: 100%; height: 34px; overflow: hidden; border-bottom: 7px solid; }
-.stage-thumb i { position: absolute; left: 50%; top: 5px; width: 14px; height: 14px; border-radius: 50%; }
 
 /* Fight HUD */
 #hud-top { top: 12px; left: 16px; right: 16px; }
@@ -84,7 +83,7 @@ button, select, input { font-family: inherit; }
 #coin-tag::before { content: ""; width: 22px; height: 22px; background: url("assets/ui/arcade_icon_sheet_alpha.png") -44px -22px / 88px 66px; filter: sepia(1) saturate(5) hue-rotate(-8deg); }
 #top-center { position: absolute; left: 50%; top: 0; transform: translateX(-50%); align-items: flex-start; gap: 12px; }
 .hp-wrap { position: relative; width: min(350px, 31vw); }
-#p1-wrap { padding-left: 62px; } #p2-wrap { padding-right: 62px; }
+#p1-wrap { padding-left: 66px; } #p2-wrap { padding-right: 66px; }
 .hp-face { position: absolute; top: 0; width: 52px; height: 52px; background: linear-gradient(#5A2440, #2A1430); box-shadow: 0 0 0 3px var(--cream), 0 6px 0 rgba(0,0,0,0.5); image-rendering: pixelated; }
 #p1-face { left: 3px; } #p2-face { right: 3px; transform: scaleX(-1); background: linear-gradient(#1F4A7A, #142348); }
 .hp-hdr { height: 16px; margin-bottom: 4px; }
@@ -152,6 +151,7 @@ button, select, input { font-family: inherit; }
 #cs-foot { padding: 0 20px 14px; }
 
 /* Shop */
+#shop-coins { color: var(--amber) !important; }
 .tab-btn { padding: 8px 14px 10px; font-size: 12px; }
 .skin-card { --r: #8C86A8; border: 0; background: var(--panel); box-shadow: inset 0 0 0 3px var(--r), inset 0 -26px 0 rgba(0,0,0,0.22); padding: 10px 10px 8px; }
 .skin-card.rar-1 { --r: #46A9EB; } .skin-card.rar-2 { --r: #B06BFF; } .skin-card.rar-3 { --r: #FFC23D; }
@@ -166,6 +166,9 @@ button, select, input { font-family: inherit; }
 #prev-name { font-size: 16px !important; }
 
 /* Settings and dialogs */
+#acc-overlay { background: rgba(14, 11, 26, 0.80); }
+.acc-field input { border: 0; box-shadow: 0 0 0 2px var(--line); }
+.acc-field input:focus { box-shadow: 0 0 0 2px var(--amber); }
 .set-sec { border: 0; } .set-row { font-size: 12px; }
 .set-select, #mm-room-input { border: 0; background: var(--ink); box-shadow: 0 0 0 2px var(--line); padding: 8px; }
 .set-row input[type="checkbox"] { appearance: none; -webkit-appearance: none; width: 40px; height: 20px; background: var(--ink); box-shadow: 0 0 0 2px var(--line); position: relative; }
@@ -194,7 +197,7 @@ button, select, input { font-family: inherit; }
   #mode-tag { max-width: 44vw; }
   #top-center { position: static; transform: none; gap: 10px; }
   .hp-wrap { width: auto; }
-  #p1-wrap { padding-left: 42px; } #p2-wrap { padding-right: 42px; }
+  #p1-wrap { padding-left: 46px; } #p2-wrap { padding-right: 46px; }
   .hp-face { width: 36px; height: 36px; top: 6px; }
   .cab-btn { width: 56px; height: 56px; }
   .pad-group:last-child { grid-template-columns: repeat(3, 56px); }
@@ -221,7 +224,7 @@ button, select, input { font-family: inherit; }
   #play-panel { width: 440px; max-height: calc(100vh - 78px); }
   .mode-card { padding: 6px 10px 9px; }
   .hp-wrap { width: 27vw; }
-  #p1-wrap { padding-left: 46px; } #p2-wrap { padding-right: 46px; }
+  #p1-wrap { padding-left: 50px; } #p2-wrap { padding-right: 50px; }
   .hp-face { width: 40px; height: 40px; }
   .hp-track { height: 18px; }
   #mode-tag { max-width: 110px; font-size: 11px; } #coin-tag { font-size: 12px; }
