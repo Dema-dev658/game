@@ -1,0 +1,58 @@
+/* 2D ARCADE FIGHT — 일일 미션과 출석 보상 */
+#daily-card { position: absolute; right: 28px; top: 50%; transform: translateY(-50%); width: 258px; z-index: 0; }
+#play-panel { z-index: 1; }
+.dm-more { background: none; border: 0; color: var(--muted); font: inherit; font-size: 11px; text-decoration: underline; cursor: pointer; padding: 4px 0; }
+.dm-body { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.dm-attend { justify-content: center; text-align: center; animation: dmGlow 1.2s steps(2) infinite; }
+@keyframes dmGlow { 50% { filter: brightness(1.18); } }
+.dm-row { display: flex; align-items: center; gap: 10px; background: var(--panel); padding: 9px 10px; }
+.dm-row.got { opacity: 0.55; }
+.dm-main { flex: 1; min-width: 0; }
+.dm-name { font-size: 12px; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+.dm-prog { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+.dm-bar { flex: 1; height: 8px; background: var(--ink); }
+.dm-bar u { display: block; height: 100%; background: var(--sage); }
+.dm-coin, .dm-got { font-size: 12px; font-weight: 900; color: var(--amber); white-space: nowrap; }
+.dm-got { color: #8CFFBE; }
+.dm-claim { padding: 7px 9px 10px; font-size: 11px; white-space: nowrap; }
+.dm-all { box-shadow: inset 4px 0 0 var(--amber); }
+
+#daily-chip { position: absolute; right: 16px; top: 74px; display: none; pointer-events: auto; z-index: 0; }
+#daily-chip.ready { box-shadow: 0 0 0 2px var(--amber), inset 0 -4px 0 rgba(0,0,0,0.38); }
+.dm-badge { min-width: 18px; padding: 2px 5px; background: var(--rose); color: var(--cream); font-size: 11px; text-align: center; }
+
+#daily-overlay { position: absolute; inset: 0; z-index: 74; background: rgba(14, 11, 26, 0.80); display: none; align-items: center; justify-content: center; }
+#daily-overlay.open { display: flex; }
+.dd-modal { width: min(540px, 94vw); max-height: 92vh; overflow-y: auto; }
+.dd-modal .px-titlebar { position: sticky; top: 0; z-index: 1; }
+.dd-body { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; }
+.dd-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 11px; color: var(--muted); }
+.dd-head b { font-size: 14px; color: var(--cream); white-space: nowrap; }
+.dd-head span { text-align: right; word-break: keep-all; }
+.da-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.da-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 9px 2px; background: var(--panel); font-size: 11px; color: var(--muted); text-align: center; }
+.da-cell b { font-size: 12px; color: var(--amber); }
+.da-cell.big { background: #5B3A12; color: var(--cream); }
+.da-cell.got { background: var(--sage-dark); color: #C9FFDF; } .da-cell.got b { color: #8CFFBE; }
+.da-cell.now { box-shadow: 0 0 0 3px var(--amber); color: var(--cream); }
+.da-next { font-size: 12px; color: var(--muted); text-align: center; }
+
+#daily-toast {
+  position: absolute; left: 50%; top: 104px; transform: translate(-50%, -12px); z-index: 34; pointer-events: none; opacity: 0;
+  display: flex; gap: 10px; padding: 9px 16px; max-width: 92vw; background: var(--sage-dark); color: var(--cream); font-size: 12px;
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,0.35); transition: opacity 0.2s, transform 0.2s;
+}
+#daily-toast b { color: #8CFFBE; white-space: nowrap; }
+#daily-toast.open { opacity: 1; transform: translate(-50%, 0); }
+
+/* 플레이 창과 나란히 놓일 자리가 없으면 작은 버튼 하나로 줄인다 */
+@media (max-width: 1100px), (max-height: 560px) {
+  #daily-card { display: none; }
+  #daily-chip { display: flex; }
+}
+@media (max-width: 600px) {
+  .da-grid { grid-template-columns: repeat(4, 1fr); }
+  .da-cell.big { grid-column: span 2; }
+}
+@media (max-width: 600px) and (orientation: portrait) { #daily-chip { right: 12px; top: 214px; } }
+@media (max-width: 600px) and (max-height: 740px) and (orientation: portrait) { #daily-chip { top: 182px; } }

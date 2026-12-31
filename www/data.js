@@ -102,6 +102,7 @@ window.SAVE_STORE = (() => {
     equippedTitle: "",
     ownedTitles: {},
     selectedStage: "MidnightStreet",
+    daily: {},
     stats: { wins: 0, bestWave: 0, parries: 0, maxCombo: 0, streak: 0, storyClears: 0, hiddenBossClears: 0 },
     crtEnabled: true,
     bgmMuted: false,
@@ -125,6 +126,7 @@ window.SAVE_STORE = (() => {
       data.ownedSkins = Object.assign({ Default: true }, parsed.ownedSkins || {});
       data.ownedTitles = Object.assign({}, parsed.ownedTitles || {});
       data.stats = Object.assign({}, defaults.stats, parsed.stats || {});
+      data.daily = Object.assign({}, parsed.daily || {});
     }
   } catch (_) {}
 
