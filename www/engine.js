@@ -76,6 +76,16 @@
   const HIDDEN_WAVE = 15;
   let net = null; // 온라인 대전 중에만 존재 (아래 "Online Versus" 참고)
 
+  const GIMMICK = window.STAGE_GIMMICKS.create({
+    mode: () => mode, phase: () => phase, fighters: () => fighters, net: () => net, stage: () => getStage().id,
+    difficulty: () => save.aiDifficulty, send: m => NET.send(m), rtt: seat => NET.getRtt(seat),
+    sfx: n => AUDIO.sfx(n), popup: (x, y, text, col) => addPopup(x, y, text, col, true), jump: a => doJump(a),
+    shake: (time, mag) => { if (save.screenShake !== false && shakeTime < time) { shakeTime = time; shakeMag = mag; } },
+    lightning: v => { if (save.hitFlash !== false) lightningFlash = Math.max(lightningFlash, v); },
+    labelScale: w => { const k = Math.min(1, (canvas.width - 24) / (w * viewZoom)); return [k, k]; }
+  });
+  let viewZoom = 1;
+
   for (let i = 0; i < 48; i++) {
     weather.push({ x: Math.random() * 1400 - 700, y: Math.random() * 600 - 480, s: 1.5 + Math.random() * 2.5, vy: 40 + Math.random() * 240, vx: (Math.random() - 0.5) * 35 });
   }
@@ -734,6 +744,7 @@
     clearMatchTimers();
     setPaused(false);
     winFocus = null; matchEndFn = null; stageOverride = null;
+    GIMMICK.reset();
     hideWinQuote();
     fighters = []; particles = []; popups = []; telegraphs = []; drops = [];
     afterimages = []; slashFX = []; ringFX = []; starbursts = []; beams = []; skillQueue = [];
@@ -1311,6 +1322,7 @@
     roundTimer = 99; timerAcc = 0;
     document.getElementById("timer-val").textContent = "99";
     winFocus = null; skillQueue = [];
+    GIMMICK.reset();
     for (const f of fighters) { clearStatus(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.guarding = false; f.lunge = 0; f.lungeAtk = null; f.bufT = 0; f.aiTele = 0; f.aiGuard = 0; f.aiChain = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.homeX; f.facing = f.team === "A" ? 1 : -1; }
     if (net) net.hist.clear();
     snapCamera();
@@ -1411,6 +1423,7 @@
     if (net) netTick();
 
     stepSkillQueue(simDt);
+    GIMMICK.step(simDt);
 
     // Update Actors
     const p1 = fighters.find(f => f.isPlayer);
@@ -1482,7 +1495,7 @@
           }
         } else if (a.isRemote) {
           stepRemote(a);
-        } else if (!a.isDummy) {
+        } else if (!a.isDummy && !GIMMICK.steerAI(a)) {
           updateAI(a, simDt);
         }
         if (a.slow > 0) a.vx *= 0.55;
@@ -1493,7 +1506,7 @@
 
       // Gravity & 360° Somersault
       a.vy -= GRAVITY * simDt;
-      a.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x + a.vx * simDt));
+      a.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x + (a.vx + GIMMICK.drift(a)) * simDt));
       a.y += a.vy * simDt;
 
       if (a.somersault > 0) {
@@ -2140,6 +2153,7 @@
 
     // 5) Floor
     drawFloor(st, half);
+    GIMMICK.drawBack(ctx, camX, half);
 
     // Super Flash Dramatic Arena Dimming!
     if (superFlash > 0) {
@@ -2341,6 +2355,9 @@
         ctx.fillText(tx(a.title), ax, 25);
       }
     }
+
+    viewZoom = totalZoom;
+    GIMMICK.drawFront(ctx, camX, half, -(floorY * 0.62) / totalZoom);
 
     // Hidden Boss warnings stay readable above the fighters
     for (const tg of telegraphs) {
@@ -2820,7 +2837,7 @@
         const cue = a.aiTele > 0 ? (a.aiPat === "Ult" ? 2 : 1) : 0;
         seats[a.seat] = [round(a.x), round(a.y), round(a.vy), round(a.hp), round(a.ult), a.rem ? a.rem.tick : 0, a.rem ? a.rem.act : 0, cue];
       }
-      NET.send({ k: "state", time: roundTimer, seats });
+      NET.send({ k: "state", time: roundTimer, seats, gk: GIMMICK.clockOut() });
     }
     if (net.tick % 60 === 0) {
       document.getElementById("mode-tag").textContent = `${t(net.team ? "mode2v2Tag" : "modeOnlineTag")} · ${Math.round(NET.getRtt())}ms`;
@@ -2917,8 +2934,9 @@
       return;
     }
     if (net.host) return;
-    if (m.k === "state") { if (phase === "Active") applyHostState(m); }
+    if (m.k === "state") { if (phase === "Active") applyHostState(m); GIMMICK.clockIn(m.gk); }
     else if (m.k === "hit") replayHit(m);
+    else if (m.k === "gk") GIMMICK.onNet(m);
     else if (m.k === "go") { clearMatchTimers(); startNextRound(); }
     else if (m.k === "end") resolveRoundEnd(m.win === null ? null : m.win === net.roster[net.seat].team, !!m.timeOver);
     else if (m.k === "left") {
