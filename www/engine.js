@@ -15,6 +15,8 @@
   const COMBO = window.COMBO; // 콤보 도전 모드 (combo.js)
   const DAILY = window.DAILY;
   const STORY = window.STORY; // 스토리 모드 (story.js)
+  const CONTROLS = window.CONTROLS; // 바꿀 수 있는 조작 키 (controls.js)
+  const REPLAY = window.REPLAY; // 최근 3경기 리플레이 (replay.js)
   AUDIO.init(save);
   if (I18N) I18N.setLang(save.lang || I18N.detectLang());
 
@@ -81,7 +83,7 @@
   let net = null; // 온라인 대전 중에만 존재 (아래 "Online Versus" 참고)
 
   const GIMMICK = window.STAGE_GIMMICKS.create({
-    mode: () => (mode === "Story" && STORY.inHub() ? "Lobby" : mode), phase: () => phase, fighters: () => fighters, net: () => net, stage: () => getStage().id,
+    mode: () => (mode === "Story" && STORY.inHub() ? "Lobby" : REPLAY.view || mode), phase: () => phase, fighters: () => fighters, net: () => (REPLAY.on ? REPLAY.guest : net), stage: () => getStage().id,
     difficulty: () => save.aiDifficulty, send: m => NET.send(m), rtt: seat => NET.getRtt(seat),
     sfx: n => AUDIO.sfx(n), popup: (x, y, text, col) => addPopup(x, y, text, col, true), jump: a => doJump(a),
     shake: (time, mag) => { if (save.screenShake !== false && shakeTime < time) { shakeTime = time; shakeMag = mag; } },
@@ -115,10 +117,11 @@
     return FIGHTERS.find(f => f.id === id) || FIGHTERS[0];
   }
   function getStage() {
-    return STAGES.find(s => s.id === (stageOverride || (net ? net.stage : save.selectedStage))) || STAGES[0];
+    return STAGES.find(s => s.id === (REPLAY.stage || stageOverride || (net ? net.stage : save.selectedStage))) || STAGES[0];
   }
 
   function showBanner(title, sub = "", dur = 1.6) {
+    REPLAY.note("banner", title, sub, dur);
     document.getElementById("cb-title").textContent = tx(title);
     document.getElementById("cb-sub").textContent = tx(sub);
     document.getElementById("center-banner").style.display = "block";
@@ -129,7 +132,7 @@
     const p1El = document.getElementById("p1-orbs");
     const p2El = document.getElementById("p2-orbs");
     if (!p1El || !p2El) return;
-    if ((mode !== "AI" && mode !== "1v1" && mode !== "Online") || (net && net.team)) {
+    if (!["AI", "1v1", "Online"].includes(REPLAY.view || mode) || (net && net.team)) {
       p1El.innerHTML = "";
       p2El.innerHTML = "";
       return;
@@ -292,6 +295,7 @@
   }
 
   function spawnParticles(x, y, color, count = 8, speed = 260) {
+    REPLAY.note("particles", x, y, color, count, speed);
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = speed * (0.4 + Math.random() * 0.85);
@@ -808,6 +812,7 @@
 
   // Mode Setup
   function clearArena() {
+    REPLAY.end();
     clearMatchTimers();
     setPaused(false);
     AUDIO.hushVoice();
@@ -1139,10 +1144,11 @@
       snapCamera();
       renderRoundOrbs();
       playVSIntro("1P", save.equippedSkin, oppName, oppSkin, () => {
-        phase = "Active"; AUDIO.say("Fight"); showBanner("FIGHT!", m === "1v1" ? "2P: ← → ↑ · ↓ 가드 · 오른쪽 Shift 대시 · , . / 공격" : "ROUND 1", 1.2);
+        phase = "Active"; AUDIO.say("Fight"); showBanner("FIGHT!", m === "1v1" ? "2P: {2left} {2right} {2jump} · {2guard} 가드 · {2dash} 대시 · {2light} {2heavy} {2ult} 공격" : "ROUND 1", 1.2);
       });
     }
     updateHUDText();
+    REPLAY.begin();
   }
 
   function spawnWave(w) {
@@ -1219,6 +1225,7 @@
     const mKo = mode === "Lobby" ? t("modeLobby") : (mode === "Tutorial" ? t("modeTutorial") : (mode === "Story" ? STORY.tag() : (mode === "Wave" ? `${t("modeWaveTag")}${waveNum}` : (mode === "2v2" ? t("mode2v2Tag") : (mode === "Online" ? t(net && net.team ? "mode2v2Tag" : "modeOnlineTag") : t("mode1v1Tag"))))));
     document.getElementById("mode-tag").textContent = `${mKo} · ${tx(def.name)}`;
     if (mode === "Combo") document.getElementById("mode-tag").textContent = COMBO.tag();
+    if (REPLAY.on) document.getElementById("mode-tag").textContent = REPLAY.tag();
     document.getElementById("coin-tag").textContent = `${save.coins} C`;
     document.getElementById("shop-coins").textContent = `${save.coins} C`;
   }
@@ -1236,6 +1243,7 @@
 
   // Input Handling (Keyboard + Gamepad + Touch Arcade Deck)
   const keys = {};
+  const held = (slot, act) => !!keys[CONTROLS.code(slot, act)];
   const touchActs = { left: false, right: false, guard: false };
   const isTyping = e => !!e.target && (e.target.tagName === "TEXTAREA" || (e.target.tagName === "INPUT" && !/^(range|checkbox)$/.test(e.target.type)));
   window.addEventListener("keydown", e => {
@@ -1244,7 +1252,7 @@
     if (e.repeat) return;
     keys[e.code] = true;
     if (csActive) {
-      if (e.code === "Space" || e.code === "Enter" || e.code === "KeyJ") advanceCutscene();
+      if (e.code === "Space" || e.code === "Enter" || CONTROLS.is(e.code, "light")) advanceCutscene();
       if (e.code === "Escape") finishCutscene();
       return;
     }
@@ -1255,38 +1263,42 @@
     }
     const p1 = fighters.find(f => f.isPlayer);
     const p2 = fighters.find(f => f.isP2Local);
-    if (e.code === "Escape" || e.code === "KeyP") {
+    const pauseKey = e.code === "KeyP" && !CONTROLS.used("KeyP");
+    if (e.code === "Escape" || pauseKey) {
       if (paused && !document.getElementById("settings-overlay").classList.contains("open")) { setPaused(false); return; }
       const uiOpen = ["settings-overlay", "mm-overlay", "play-panel"].some(id => document.getElementById(id).classList.contains("open"));
       if (!uiOpen && canPause()) { setPaused(true); return; }
-      if (e.code === "KeyP") return;
+      if (pauseKey) return;
     }
     if (isFrozen()) { if (e.code === "Escape") closeSettings(); return; }
-    if (e.code === "KeyB" && mode === "Lobby") { openShop("Shop"); return; }
+    const act1 = CONTROLS.action("p1", e.code, !p2), act2 = p2 && CONTROLS.action("p2", e.code);
+    // 포커스가 남은 버튼이 조작 키(Space, Enter)로 눌리지 않게 한다
+    if ((act1 || act2) && mode !== "Lobby" && !/^(INPUT|SELECT)$/.test(e.target.tagName)) e.preventDefault();
+    if (e.code === "KeyB" && !act1 && mode === "Lobby") { openShop("Shop"); return; }
     if (e.code === "Escape") { closeShop(); closeSettings(); stopMatchmaking(); document.getElementById("play-panel").classList.remove("open"); return; }
     if (p1) {
-      if (e.code === "KeyJ") { tryAttack(p1, "light"); pulseBtn("btn-j"); }
-      if (e.code === "KeyK") { tryAttack(p1, "heavy"); pulseBtn("btn-k"); }
-      if (e.code === "KeyE") { tryAttack(p1, "ult"); pulseBtn("btn-e"); }
-      if (e.code === "Space") { doJump(p1); pulseBtn("btn-sp"); }
-      if (e.code === "ShiftLeft" || (e.code === "ShiftRight" && !p2)) { doDash(p1); pulseBtn("btn-sh"); }
-      if (e.code === "KeyF") { startGuard(p1); document.getElementById("btn-f").classList.add("pressed"); }
+      if (act1 === "light") { tryAttack(p1, "light"); pulseBtn("btn-j"); }
+      if (act1 === "heavy") { tryAttack(p1, "heavy"); pulseBtn("btn-k"); }
+      if (act1 === "ult") { tryAttack(p1, "ult"); pulseBtn("btn-e"); }
+      if (act1 === "jump") { doJump(p1); pulseBtn("btn-sp"); }
+      if (act1 === "dash") { doDash(p1); pulseBtn("btn-sh"); }
+      if (act1 === "guard") { startGuard(p1); document.getElementById("btn-f").classList.add("pressed"); }
     }
     if (p2) {
-      if (e.code === "Comma") tryAttack(p2, "light");
-      if (e.code === "Period") tryAttack(p2, "heavy");
-      if (e.code === "Slash") tryAttack(p2, "ult");
-      if (e.code === "ArrowUp") doJump(p2);
-      if (e.code === "ArrowDown") startGuard(p2);
-      if (e.code === "ShiftRight") doDash(p2);
+      if (act2 === "light") tryAttack(p2, "light");
+      if (act2 === "heavy") tryAttack(p2, "heavy");
+      if (act2 === "ult") tryAttack(p2, "ult");
+      if (act2 === "jump") doJump(p2);
+      if (act2 === "guard") startGuard(p2);
+      if (act2 === "dash") doDash(p2);
     }
   });
   window.addEventListener("keyup", e => {
     keys[e.code] = false;
     const p1 = fighters.find(f => f.isPlayer);
-    if (e.code === "KeyF" && p1) { p1.guarding = false; document.getElementById("btn-f").classList.remove("pressed"); }
+    if (e.code === CONTROLS.code("p1", "guard") && p1) { p1.guarding = false; document.getElementById("btn-f").classList.remove("pressed"); }
     const p2 = fighters.find(f => f.isP2Local);
-    if (e.code === "ArrowDown" && p2) p2.guarding = false;
+    if (e.code === CONTROLS.code("p2", "guard") && p2) p2.guarding = false;
   });
   window.addEventListener("blur", releaseInputs);
   function releaseInputs() {
@@ -1356,18 +1368,19 @@
   function pollGamepad(a, slot) {
     const gp = getPads()[slot];
     if (!gp) return 0;
-    const prev = prevGpBtns[slot];
+    const prev = prevGpBtns[slot], pad = CONTROLS.pad();
+    if (CONTROLS.isOpen()) { gp.buttons.forEach((b, i) => { prev[i] = b.pressed; }); return 0; }
     const down = idx => !!gp.buttons[idx]?.pressed;
     const tap = idx => down(idx) && !prev[idx];
-    if (tap(2)) tryAttack(a, "light");
-    if (tap(3)) tryAttack(a, "heavy");
-    if (tap(1)) tryAttack(a, "ult");
-    if (tap(0)) doJump(a);
-    if (tap(5)) doDash(a);
-    if (down(4)) { startGuard(a); a.gpGuard = true; }
+    if (tap(pad.light)) tryAttack(a, "light");
+    if (tap(pad.heavy)) tryAttack(a, "heavy");
+    if (tap(pad.ult)) tryAttack(a, "ult");
+    if (tap(pad.jump)) doJump(a);
+    if (tap(pad.dash)) doDash(a);
+    if (down(pad.guard)) { startGuard(a); a.gpGuard = true; }
     else if (a.gpGuard) {
       a.gpGuard = false;
-      if (!(a.isPlayer ? keys["KeyF"] || touchActs.guard : keys["ArrowDown"])) a.guarding = false;
+      if (!(a.isPlayer ? held("p1", "guard") || touchActs.guard : held("p2", "guard"))) a.guarding = false;
     }
     gp.buttons.forEach((b, i) => { prev[i] = b.pressed; });
     if (down(14)) return -1;
@@ -1380,7 +1393,7 @@
     if (csActive && talk.some((v, i) => v && !prevGpTalk[i])) advanceCutscene();
     prevGpTalk = talk;
     const now = getPads().map(gp => !!gp.buttons[9]?.pressed);
-    if (now.some((v, i) => v && !prevGpStart[i])) {
+    if (!CONTROLS.isOpen() && now.some((v, i) => v && !prevGpStart[i])) {
       if (paused) setPaused(false);
       else if (canPause()) setPaused(true);
     }
@@ -1432,6 +1445,7 @@
       showBanner(timeOver ? "TIME OVER · DEFEAT" : "DEFEAT", "참가 보상 +15 C", 2.4);
     }
     startVictory(aWon ? "A" : "B");
+    REPLAY.finish(aWon ? "win" : "lose");
     endMatch(startLobby, 5200);
   }
 
@@ -1448,7 +1462,7 @@
     // Distant rooftop lightning flash
     if (getStage().weather === "rain") {
       lightningCd -= dt;
-      if (lightningCd <= 0) { lightningFlash = 0.22; lightningCd = 5 + Math.random() * 7; }
+      if (lightningCd <= 0 && !REPLAY.on) { lightningFlash = 0.22; lightningCd = 5 + Math.random() * 7; }
       if (lightningFlash > 0) lightningFlash = Math.max(0, lightningFlash - dt);
     } else {
       lightningFlash = 0;
@@ -1475,6 +1489,9 @@
         document.getElementById("train-stats").style.display = "none";
       }
     }
+
+    // 리플레이는 규칙과 입력을 건너뛰고 이펙트와 카메라만 움직인다. 파이터는 REPLAY.tick()이 옮긴다
+    if (REPLAY.on) { GIMMICK.step(simDt); stepVfx(simDt); stepView(fighters.find(f => f.isPlayer)); return; }
 
     // Round Timer & Random Arena Power-Up Drops
     if (mode !== "Lobby" && mode !== "Tutorial" && mode !== "Combo" && !STORY.inHub() && phase === "Active") {
@@ -1528,8 +1545,8 @@
       // Human input: movement axis, gamepad, buffered attacks
       if (a.isPlayer || a.isP2Local) {
         let mx = a.isPlayer
-          ? (keys["KeyD"] || touchActs.right ? 1 : 0) - (keys["KeyA"] || touchActs.left ? 1 : 0)
-          : (keys["ArrowRight"] ? 1 : 0) - (keys["ArrowLeft"] ? 1 : 0);
+          ? (held("p1", "right") || touchActs.right ? 1 : 0) - (held("p1", "left") || touchActs.left ? 1 : 0)
+          : (held("p2", "right") ? 1 : 0) - (held("p2", "left") ? 1 : 0);
         const gpX = pollGamepad(a, a.isPlayer ? 0 : 1); if (gpX !== 0) mx = gpX;
         if (a.isPlayer) mx = COMBO.steer(mx);
         a.mx = mx;
@@ -1648,6 +1665,12 @@
       }
     }
 
+    stepVfx(simDt);
+    stepRules(dt);
+    stepView(p1);
+  }
+
+  function stepVfx(simDt) {
     // Boss Telegraphs
     for (let i = telegraphs.length - 1; i >= 0; i--) {
       telegraphs[i].t += simDt;
@@ -1685,6 +1708,9 @@
       if (beams[i].life <= 0) beams.splice(i, 1);
     }
 
+  }
+
+  function stepRules(dt) {
     // Typewriter Cutscene Tick
     if (csActive && csLines[csPos]) {
       const full = csLines[csPos].text;
@@ -1708,6 +1734,7 @@
           AUDIO.sfx("Defeat"); AUDIO.say("KO"); AUDIO.say("YouLose");
           showBanner("GAME OVER", tx("도달 WAVE {0}", waveNum), 2.4);
           startVictory("B");
+          REPLAY.finish("lose");
           endMatch(startLobby, 4800);
         } else if (aliveB.length === 0) {
           const reward = waveNum * 25;
@@ -1726,13 +1753,16 @@
       }
     }
 
+  }
+
+  function stepView(p1) {
     // Dynamic 2-Fighter Auto-Camera & HUD Bars
     if (p1) {
       let focusX = p1.x * 0.65;
       let targetZoom = 1.0;
-      const teamFight = mode === "2v2" || mode === "Story" || (net && net.team);
+      const viewMode = REPLAY.view || mode, teamFight = viewMode === "2v2" || mode === "Story" || (net && net.team);
       const foe = (teamFight && nearestFoe(p1, 1e9)) || fighters.find(f => f !== p1 && f.hp > 0);
-      if (foe && !foe.npc && (mode !== "Wave" || foe.hidden)) {
+      if (foe && !foe.npc && (viewMode !== "Wave" || foe.hidden)) {
         focusX = (p1.x + foe.x) * 0.5;
         const dist = Math.abs(p1.x - foe.x);
         targetZoom = dist < 240 ? 1.06 : (dist > 540 ? 0.90 : 1.0);
@@ -2408,7 +2438,7 @@
         ctx.fillStyle = a.team === "A" ? "#70A87A" : "#C44E6C";
         ctx.fillRect(ax - bw * 0.5, ay - sz - 12, bw * Math.max(0, a.hp / a.maxHp), 9);
         ctx.strokeStyle = "#E4F0DC"; ctx.lineWidth = 1.5; ctx.strokeRect(ax - bw * 0.5, ay - sz - 12, bw, 9);
-        if (net && net.team) {
+        if ((net && net.team) || REPLAY.view === "2v2") {
           ctx.font = "900 12px Galmuri11, monospace"; ctx.textAlign = "center";
           ctx.fillStyle = "#000"; ctx.fillText(tx(a.name), ax + 1, ay - sz - 18);
           ctx.fillStyle = a.team === "A" ? "#8CC696" : "#FF8A98"; ctx.fillText(tx(a.name), ax, ay - sz - 19);
@@ -2649,7 +2679,7 @@
     const row = (key, label, s) => (s ? `<div class="ps-row"><span class="ps-key">${key}</span><div><b>${label} · ${tx(s.name)}</b><p>${tx(s.desc)}</p></div></div>` : "");
     document.getElementById("p-skills").innerHTML =
       `<div class="ps-dmg"><span>${tx(SKILLS.UI.dmg)}</span><i><u style="width:${pct}%"></u></i><b>x${sk.power.toFixed(2)}</b></div>` +
-      row("K", tx(SKILLS.UI.heavy), sk.heavy) + row("E", tx(SKILLS.UI.ult), sk.ult) + row("★", tx(SKILLS.UI.passive), sk.passive);
+      row(CONTROLS.label("heavy"), tx(SKILLS.UI.heavy), sk.heavy) + row(CONTROLS.label("ult"), tx(SKILLS.UI.ult), sk.ult) + row("★", tx(SKILLS.UI.passive), sk.passive);
   }
 
   function selectShopSkin(id) {
@@ -2701,7 +2731,7 @@
   document.getElementById("close-play").onclick = () => { AUDIO.sfx("Click"); document.getElementById("play-panel").classList.remove("open"); };
   document.getElementById("m-shop").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); openShop("Shop"); };
   document.getElementById("m-inv").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); openShop("Inventory"); };
-  document.getElementById("m-dummy").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); document.getElementById("play-panel").classList.remove("open"); showBanner("TRAINING", "J/K/E/F 로 목인 샌드백을 타격하세요!", 1.5); };
+  document.getElementById("m-dummy").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); document.getElementById("play-panel").classList.remove("open"); showBanner("TRAINING", "{light}/{heavy}/{ult}/{guard} 로 목인 샌드백을 타격하세요!", 1.5); };
   document.getElementById("close-shop").onclick = () => { AUDIO.sfx("Click"); closeShop(); };
   document.getElementById("btn-lobby").onclick = () => { AUDIO.sfx("Click"); startLobby(); };
 
@@ -2739,6 +2769,7 @@
     op.style.display = OPENING && mode === "Lobby" ? "" : "none";
     if (OPENING) op.textContent = OPENING.replayLabel();
     if (ENDINGS) ENDINGS.syncButton(mode === "Lobby");
+    if (window.BACKUP) window.BACKUP.syncButton(mode === "Lobby");
   }
   function openSettings() {
     AUDIO.sfx("Open");
@@ -2880,6 +2911,7 @@
     } else {
       showBanner("DISCONNECTED", t(quit ? "netHostLeft" : "netLost"), 2.4);
     }
+    REPLAY.finish(quit && !net.team ? "win" : "left");
     scheduleMatch(startLobby, 2500);
   }
 
@@ -3177,6 +3209,8 @@
   document.getElementById("btn-sfx").onclick = () => { save.sfxMuted = AUDIO.toggleSFX(); store.save(); syncToggles(); };
   syncToggles();
 
+  CONTROLS.init({ release: releaseInputs });
+  CONTROLS.onChange(() => { if (tutActive) updateTutorialUI(); });
   COMBO.init({
     start: skinId => { comboSkin = skinId; startMode("Combo"); },
     player: () => fighters.find(f => f.isPlayer),
@@ -3207,6 +3241,32 @@
     pose: startVictory, finish: endMatch, later: scheduleMatch,
     spark(x, y, color) { spawnStarburst(x, y, color, 60, 8); spawnParticles(x, y, color, 16, 260); },
     achieve: () => store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); })
+  });
+
+  const lists = { get popups() { return popups; }, get slashFX() { return slashFX; }, get ringFX() { return ringFX; }, get starbursts() { return starbursts; }, get beams() { return beams; }, get afterimages() { return afterimages; }, get particles() { return particles; } };
+  const flash = {
+    get superFlash() { return superFlash; }, set superFlash(v) { superFlash = v; }, get chromaFlash() { return chromaFlash; }, set chromaFlash(v) { chromaFlash = v; },
+    get slowMo() { return slowMo; }, set slowMo(v) { slowMo = v; }, get hitstop() { return hitstop; }, set hitstop(v) { hitstop = v; },
+    get lightning() { return lightningFlash; }, set lightning(v) { lightningFlash = v; },
+    get shakeTime() { return shakeTime; }, set shakeTime(v) { shakeTime = v; }, get shakeMag() { return shakeMag; }, set shakeMag(v) { shakeMag = v; }
+  };
+  REPLAY.init({
+    get mode() { return mode; }, get net() { return net; }, get wave() { return waveNum; }, get combo() { return comboCount; }, get cutscene() { return csActive; },
+    get phase() { return phase; }, set phase(v) { phase = v; }, get fighters() { return fighters; }, set fighters(v) { fighters = v; },
+    get time() { return roundTimer; }, set time(v) { roundTimer = v; }, get wins() { return [p1Wins, p2Wins]; }, set wins(v) { [p1Wins, p2Wins] = v; },
+    get drops() { return drops; }, set drops(v) { drops = v; }, get telegraphs() { return telegraphs; }, set telegraphs(v) { telegraphs = v; },
+    set focus(a) { winFocus = a; },
+    lists, flash, gimmick: GIMMICK, stageId: () => getStage().id,
+    image: url => images[url], imageKey: img => Object.keys(images).find(k => images[k] === img) || "",
+    colorOf: a => (a.monsterKey ? MONSTERS[a.monsterKey] : getFighterDef(a.skinId)).vfx,
+    makeActor, particles: spawnParticles, victoryFX: a => spawnVictoryFX(a, victoryPose(a).fx), banner: showBanner, portrait: drawActorPortrait, orbs: renderRoundOrbs,
+    snapCamera, hud: updateHUDText, lobby: startLobby,
+    enter() { clearArena(); mode = "Replay"; phase = "Countdown"; },
+    clearFX() {
+      particles = []; popups = []; afterimages = []; slashFX = []; ringFX = []; starbursts = []; beams = []; FX.clear(); GIMMICK.reset();
+      superFlash = chromaFlash = slowMo = hitstop = shakeTime = 0; bannerTimer = 0;
+      document.getElementById("center-banner").style.display = "none";
+    }
   });
 
   // Resize & Preload Boot
@@ -3320,7 +3380,7 @@
     const opening = OPENING && OPENING.isActive();
     AUDIO.setAmbience(opening ? null : getStage().id);
     const p1 = fighters.find(f => f.isPlayer);
-    if (opening || !p1 || isFrozen()) return;
+    if (opening || !p1 || isFrozen() || REPLAY.on) return; // 리플레이는 기록된 소리를 낸다
 
     if (p1.ult >= 100 && heard.ult < 100 && p1.hp > 0) AUDIO.sfx("UltReady");
     heard.ult = p1.ult;
@@ -3346,10 +3406,10 @@
   function loop(now) {
     try {
       const dt = Math.min(0.05, (now - lastT) / 1000);
-      lastT = now; acc += dt;
+      lastT = now; acc += dt * REPLAY.speed;
       pollGamepadPause();
       if (isFrozen()) acc = 0;
-      while (acc >= FIXED_DT) { step(FIXED_DT); acc -= FIXED_DT; }
+      while (acc >= FIXED_DT) { step(FIXED_DT); REPLAY.tick(); acc -= FIXED_DT; }
       render();
 
       if (document.getElementById("shop-overlay").classList.contains("open") && shopTab === "Skins") {

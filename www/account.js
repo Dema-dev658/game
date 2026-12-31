@@ -12,7 +12,7 @@ window.ACCOUNT = (() => {
   const DOC_URL = `${DOCS_URL}/users/`;
   const PUSH_DELAY = 15000;
   // 기기마다 다른 설정은 계정에 올리지 않는다
-  const DEVICE_KEYS = ["crtEnabled", "bgmMuted", "sfxMuted", "bgmVol", "sfxVol", "announcer", "screenShake", "showDamage", "hitFlash", "aiDifficulty", "lang", "introSeen"];
+  const DEVICE_KEYS = ["crtEnabled", "bgmMuted", "sfxMuted", "bgmVol", "sfxVol", "announcer", "screenShake", "showDamage", "hitFlash", "aiDifficulty", "lang", "introSeen", "controls"];
 
   // meta: { uid, email, nick, refreshToken, expired, synced, updateTime }
   // synced = 마지막으로 서버와 일치했던 진행 데이터(JSON 문자열)
@@ -47,8 +47,11 @@ window.ACCOUNT = (() => {
   }
   const localProgress = () => progressOf(save);
   const defaultProgress = () => progressOf(store.defaults());
+  const restoredAt = p => p.restoredAt || 0;
   function applyProgress(json) {
     const p = JSON.parse(json);
+    // 백업을 되돌린 진행으로 바뀔 때는 그 안에 없는 항목도 지운다
+    if (restoredAt(p) !== restoredAt(save)) for (const k of Object.keys(save)) if (!(k in p) && !DEVICE_KEYS.includes(k)) delete save[k];
     for (const k of Object.keys(p)) if (!DEVICE_KEYS.includes(k)) save[k] = p[k];
     store.save();
     if (window.GAME_UI) window.GAME_UI.refresh();
@@ -68,10 +71,20 @@ window.ACCOUNT = (() => {
   }
   function mergeProgress(cloudJson, localJson, baseJson, preferLocal) {
     const cloud = JSON.parse(cloudJson), local = JSON.parse(localJson), base = JSON.parse(baseJson);
+    // 같은 계정에서 한쪽이 백업을 되돌렸으면 합치지 않고 되돌린 쪽을 따른다. 합치면 되돌리기 전 값이 되살아난다.
+    // 밀려난 쪽의 진행은 이 기기의 자동 백업에 남긴다
+    if (preferLocal && restoredAt(cloud) !== restoredAt(local)) {
+      const mine = restoredAt(local) > restoredAt(cloud), win = mine ? local : cloud, lose = mine ? cloud : local;
+      if (window.BACKUP) window.BACKUP.keep("sync", mine ? cloudJson : localJson);
+      win.coins = (win.coins || 0) + window.DAILY.owed(win.daily, lose.daily);
+      win.daily = window.DAILY.merge(cloud.daily, local.daily, base.daily).daily;
+      return JSON.stringify(canonical(win));
+    }
     const out = mergeValue(cloud, local, preferLocal);
     // 미션과 출석은 따로 합친다. 두 기기에서 같은 보상을 받았으면 한 번 몫을 뺀다
     const { daily, dup } = window.DAILY.merge(cloud.daily, local.daily, base.daily);
     out.daily = daily;
+    out.restoredAt = restoredAt(cloud);
     out.coins = Math.max(0, (cloud.coins || 0) + (local.coins || 0) - (base.coins || 0) - dup);
     return JSON.stringify(canonical(out));
   }
@@ -279,6 +292,7 @@ window.ACCOUNT = (() => {
     const rank = await request(`${DOCS_URL}/ranks/${uid}`, { method: "DELETE", headers: { Authorization: `Bearer ${auth.idToken}` } });
     if (!rank.ok && rank.status !== 404 && rank.status !== 403) throw fail(`SAVE_${rank.status}`);
     await authCall("delete", { idToken: auth.idToken });
+    if (window.BACKUP) window.BACKUP.toGuest(uid);
     clearSession();
     emit();
   }
@@ -296,6 +310,10 @@ window.ACCOUNT = (() => {
     enabled, getUser, getIdToken, signUp, signIn, signOut, resetPassword, setNick, deleteAccount,
     sync: () => sync(true),
     isDirty,
+    // backup.js 가 쓴다. 만료된 로그인도 같은 계정으로 본다
+    ownerId: () => (meta ? meta.uid : ""),
+    progress: localProgress, defaultProgress, applyProgress,
+    lastSynced: () => (meta ? meta.synced : ""),
     getEmail: () => (meta ? meta.email : ""),
     isExpired: () => !!(meta && meta.expired),
     onChange: cb => { listeners.push(cb); }

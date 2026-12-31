@@ -169,7 +169,7 @@ const stored = page => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 
     await ctx.close();
   }
   { // 작은 화면에서도 창이 넘치지 않는지
-    for (const [n, size] of [["세로 휴대폰", { width: 360, height: 640 }], ["가로 휴대폰", { width: 740, height: 360 }], ["큰 화면", { width: 1920, height: 1080 }]]) for (const lang of ["ko", "en"]) {
+    for (const [n, size] of [["세로 휴대폰", { width: 360, height: 640 }], ["가로 휴대폰", { width: 740, height: 360 }], ["큰 화면", { width: 1920, height: 1080 }], ["낮은 창", { width: 1100, height: 620 }]]) for (const lang of ["ko", "en"]) {
       const { page, ctx } = await open({ lang, story: { q: 7, ends: {} } }, size);
       const over = await page.evaluate(async () => {
         const out = [], inside = (sel, n) => { const r = document.querySelector(sel).getBoundingClientRect(); if (r.width === 0 || r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) out.push(`${n} ${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)}`); };

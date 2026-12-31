@@ -68,7 +68,7 @@
     "기본 기술을 익혀 보세요!": ["Learn the basics!", "基本技を身につけよう!", "来学习基本招式吧！"],
     "몬스터 처치!": ["Defeat the monsters!", "モンスターを倒せ!", "消灭怪物！"],
     "2:2 팀전 시작!": ["2v2 team battle!", "2対2チーム戦開始!", "2对2团战开始！"],
-    "2P: ← → ↑ · ↓ 가드 · 오른쪽 Shift 대시 · , . / 공격": ["2P: ← → ↑ · ↓ guard · Right Shift dash · , . / attack", "2P: ← → ↑ · ↓ ガード · 右Shift ダッシュ · , . / 攻撃", "2P: ← → ↑ · ↓ 防御 · 右Shift 冲刺 · , . / 攻击"],
+    "2P: {2left} {2right} {2jump} · {2guard} 가드 · {2dash} 대시 · {2light} {2heavy} {2ult} 공격": ["2P: {2left} {2right} {2jump} · {2guard} guard · {2dash} dash · {2light} {2heavy} {2ult} attack", "2P: {2left} {2right} {2jump} · {2guard} ガード · {2dash} ダッシュ · {2light} {2heavy} {2ult} 攻撃", "2P: {2left} {2right} {2jump} · {2guard} 防御 · {2dash} 冲刺 · {2light} {2heavy} {2ult} 攻击"],
     "다음 라운드 준비!": ["Get ready for the next round!", "次のラウンドに備えよう!", "准备下一回合！"],
     "보상 +50 C": ["Reward +50 C", "報酬 +50 C", "奖励 +50 C"],
     "참가 보상 +15 C": ["Participation +15 C", "参加報酬 +15 C", "参与奖励 +15 C"],
@@ -77,7 +77,7 @@
     "+40% 필살": ["+40% SUPER", "+40% 必殺", "+40% 必杀"],
     "! 돌진": ["! CHARGE", "! 突進", "! 突进"],
     "! 강타": ["! SLAM", "! 強打", "! 重击"],
-    "J/K/E/F 로 목인 샌드백을 타격하세요!": ["Hit the dummy with J/K/E/F!", "J/K/E/F で木人を攻撃しよう!", "用 J/K/E/F 攻击木人桩！"],
+    "{light}/{heavy}/{ult}/{guard} 로 목인 샌드백을 타격하세요!": ["Hit the dummy with {light}/{heavy}/{ult}/{guard}!", "{light}/{heavy}/{ult}/{guard} で木人を攻撃しよう!", "用 {light}/{heavy}/{ult}/{guard} 攻击木人桩！"],
     "업데이트 필요! v{0} → v{1}": ["Update available! v{0} → v{1}", "アップデートがあります! v{0} → v{1}", "有可用更新！v{0} → v{1}"],
     // Tutorial & story
     "PROLOGUE · 황혼 마을의 위기": ["PROLOGUE · Twilight Village in Peril", "PROLOGUE · 黄昏の村の危機", "PROLOGUE · 黄昏村的危机"],
@@ -94,6 +94,7 @@
   window.I18N.tx = (ko, ...args) => {
     const row = C[ko], col = COL[window.I18N.getLang()];
     const text = row && col !== undefined ? row[col] : ko;
-    return args.length ? text.replace(/\{(\d)\}/g, (_, i) => args[i]) : text;
+    const out = args.length ? text.replace(/\{(\d)\}/g, (_, i) => args[i]) : text;
+    return window.CONTROLS ? window.CONTROLS.fill(out) : out; // {light} 같은 자리에 지금 키를 넣는다
   };
 })();
