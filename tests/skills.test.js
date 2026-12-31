@@ -92,13 +92,13 @@ async function use(page, key, dist = 90, shot = 0, name = "") {
   }));
   check("약공격, 강공격, 필살기 합계가 가격 순서대로 증가", totals.every((v, i) => !i || v > totals[i - 1]), totals.join(" < "));
 
-  // AI 대전: 상대 AI는 배율을 받지 않고, 화상만으로는 쓰러지지 않는다
+  // AI 대전: 상대 AI는 파이터별 배율 대신 난이도의 배율을 받고, 화상만으로는 쓰러지지 않는다
   await probe.click("#m-play"); await probe.click('[data-mode="AI"]');
   await probe.waitForFunction(() => __T.mode === "AI" && __T.phase === "Active");
-  const ai = await probe.evaluate(() => { const o = __T.f[1]; o.skinId = "GoldenChamp"; o.hp = 3; o.burn = 3; o.stun = 5; return __T.power(o); });
+  const ai = await probe.evaluate(() => { const o = __T.f[1]; o.skinId = "GoldenChamp"; o.hp = 3; o.burn = 3; o.stun = 5; const save = window.SAVE_STORE.get(), before = save.aiDifficulty; const by = ["easy", "normal", "hard"].map(d => { save.aiDifficulty = d; return __T.power(o); }); save.aiDifficulty = before; return by; });
   await sleep(2500);
   const after = await probe.evaluate(() => ({ hp: __T.f[1].hp, phase: __T.phase }));
-  check("AI 상대는 데미지 배율 없음", ai === 1);
+  check("AI 상대는 파이터별 배율(1.30) 대신 난이도가 오를수록 큰 배율을 쓴다", ai[0] === 1 && ai[1] > 1 && ai[2] > ai[1] && ai[2] < 1.3, ai.join(" < "));
   check("화상만으로는 쓰러지지 않음", after.hp === 1 && after.phase === "Active", JSON.stringify(after));
 
   // 상점 표시

@@ -309,9 +309,16 @@ async function party(browser, port) {
   check("예를 누르면 모인 사람끼리 빈자리를 AI로 채워 시작", (await active(a)) && (await active(b)));
   let v = await seats(a);
   check("자동 매칭의 두 사람은 서로 상대 팀", (await seats(b)).flip === -1 && Object.values(v.bySeat).filter(s => !s.me && !s.remote).length === 2);
-  await sleep(4000);
-  const moved = await b.evaluate(() => __T.f.filter(f => f.seat > 1).every(f => Math.abs(f.x - f.homeX) > 20));
-  check("게스트 화면에서도 AI가 움직임", moved);
+  // 4초 뒤에 우연히 출발 자리를 지나고 있을 수 있어, 그동안 가장 멀리 간 거리를 본다
+  const moved = await b.evaluate(async () => {
+    const far = {}, end = Date.now() + 4000;
+    while (Date.now() < end) {
+      for (const f of __T.f) if (f.seat > 1) far[f.seat] = Math.max(far[f.seat] || 0, Math.round(Math.abs(f.x - f.homeX)));
+      await new Promise(r => setTimeout(r, 50));
+    }
+    return Object.values(far);
+  });
+  check("게스트 화면에서도 AI가 움직임", moved.length === 2 && moved.every(d => d > 20), moved.join(" / "));
   await b.click("#btn-lobby"); await a.click("#btn-lobby");
   await sleep(500);
 
