@@ -11,6 +11,7 @@
   const tx = (ko, ...args) => (I18N && I18N.tx ? I18N.tx(ko, ...args) : ko);
   const LINES = window.BATTLE_LINES;
   const SKILLS = window.FIGHTER_SKILLS;
+  const COMBO = window.COMBO; // 콤보 도전 모드 (combo.js)
   AUDIO.init(save);
   if (I18N) I18N.setLang(save.lang || I18N.detectLang());
 
@@ -69,7 +70,7 @@
   let tutActive = false, tutStep = 0, tutHits = 0, tutMoved = false, tutJumped = false;
   let pendingTimers = [];
   let paused = false, deckH = 80, updateChecked = false;
-  const PAUSABLE_MODES = ["Tutorial", "Story", "AI", "1v1", "2v2", "Wave"];
+  const PAUSABLE_MODES = ["Tutorial", "Story", "AI", "1v1", "2v2", "Wave", "Combo"];
   let winFocus = null, matchEndFn = null, quoteShownAt = 0; // Victory pose + quote
   let stageOverride = null; // Hidden boss arena (does not touch the saved stage)
   const HIDDEN_WAVE = 15;
@@ -338,6 +339,7 @@
     if (phase !== "Active" || atk.hp <= 0 || atk.stun > 0 || atk.atkCd > 0) return;
     if (kind === "ult" && atk.ult < 100) return;
     netSendAct(atk, kind);
+    COMBO.press(kind, atk);
 
     const now = performance.now() / 1000;
     atk.guarding = false;
@@ -557,6 +559,7 @@
     const armor = vic.hidden ? { stun: vic.stun, state: vic.state, stateTime: vic.stateTime, vx: vic.vx, vy: vic.vy } : null;
     const isCrit = o.roll.crit;
     const finalDmg = Math.max(1, Math.round((isCrit ? Math.round(o.dmg * 1.45) : o.dmg) * (passiveOf(vic).guard || 1)));
+    COMBO.hit(o.kind, atk, vic);
     vic.hp = Math.max(0, vic.hp - finalDmg);
     AUDIO.sfx(o.kind === "light" ? "PunchLight" : "PunchHeavy");
     vic.flash = 0.13;
@@ -639,6 +642,7 @@
   function doJump(a) {
     if (paused || phase !== "Active" || a.hp <= 0 || a.stun > 0 || a.jumpsUsed >= 2) return;
     netSendAct(a, "jump");
+    COMBO.jump(a);
     if (tutActive && tutStep === 0 && a.isPlayer) {
       tutJumped = true;
       updateTutorialUI();
@@ -658,6 +662,7 @@
   function doDash(a) {
     if (paused || phase !== "Active" || a.hp <= 0 || a.stun > 0 || a.dashCd > 0) return;
     netSendAct(a, "dash");
+    COMBO.dash(a);
     if (tutActive && tutStep === 2 && a.isPlayer) nextTutorialStep();
     a.dashTimer = 0.16; a.invuln = 0.16; a.dashCd = 0.85;
     a.vx = a.facing * DASH_SPD;
@@ -889,6 +894,7 @@
 
   function startLobby() {
     leaveOnline();
+    COMBO.leave();
     tutActive = false;
     clearTutorialHighlights();
     document.getElementById("tutorial-box").classList.remove("open");
@@ -997,6 +1003,17 @@
     startLobby();
   };
 
+  // 콤보 도전: 파이터와 샌드백만 세우고, 과제 진행은 combo.js가 맡는다
+  let comboSkin = "Default";
+  function setupCombo(skinId) {
+    clearArena(); phase = "Active";
+    document.getElementById("top-center").style.display = "none";
+    fighters.push(makeActor({ name: "1P", isPlayer: true, team: "A", skinId, x: -60, facing: 1 }));
+    fighters.push(makeActor({ name: "목인 샌드백", isDummy: true, team: "B", monsterKey: "TrainingDummy", x: 120, facing: -1, maxHp: 99999 }));
+    snapCamera();
+    renderRoundOrbs();
+  }
+
   function startMode(m) {
     if (m !== "Online") leaveOnline();
     AUDIO.unlockAndPlayBGM();
@@ -1016,7 +1033,10 @@
     const tDef = TITLES.find(t => t.id === save.equippedTitle);
     const myTitle = tDef ? tDef.name : "";
 
-    if (m === "Story") {
+    if (m !== "Combo") COMBO.leave();
+    if (m === "Combo") {
+      setupCombo(comboSkin);
+    } else if (m === "Story") {
       startStoryChapter(0);
     } else if (m === "Wave") {
       clearArena();
@@ -1130,6 +1150,7 @@
     const def = getFighterDef(save.equippedSkin);
     const mKo = mode === "Lobby" ? t("modeLobby") : (mode === "Tutorial" ? t("modeTutorial") : (mode === "Story" ? `${t("modeStoryTag")}${storyIdx + 1}` : (mode === "Wave" ? `${t("modeWaveTag")}${waveNum}` : (mode === "2v2" ? t("mode2v2Tag") : (mode === "Online" ? t(net && net.team ? "mode2v2Tag" : "modeOnlineTag") : t("mode1v1Tag"))))));
     document.getElementById("mode-tag").textContent = `${mKo} · ${tx(def.name)}`;
+    if (mode === "Combo") document.getElementById("mode-tag").textContent = COMBO.tag();
     document.getElementById("coin-tag").textContent = `${save.coins} C`;
     document.getElementById("shop-coins").textContent = `${save.coins} C`;
   }
@@ -1375,7 +1396,7 @@
     }
 
     // Round Timer & Random Arena Power-Up Drops
-    if (mode !== "Lobby" && mode !== "Tutorial" && phase === "Active") {
+    if (mode !== "Lobby" && mode !== "Tutorial" && mode !== "Combo" && phase === "Active") {
       if (mode !== "Story" && mode !== "Wave") timerAcc += simDt;
       if (timerAcc >= 1) {
         timerAcc -= 1;
@@ -1398,6 +1419,7 @@
     if (net) netTick();
 
     stepSkillQueue(simDt);
+    COMBO.tick(simDt);
 
     // Update Actors
     const p1 = fighters.find(f => f.isPlayer);
@@ -1412,7 +1434,7 @@
       a.squashX += (1 - a.squashX) * 0.22;
       a.squashY += (1 - a.squashY) * 0.22;
 
-      if (a.isDummy && a.hp < a.maxHp && dummyHideTimer < 2.2) { a.hp = a.maxHp; a.x = mode === "Tutorial" ? 140 : 180; }
+      if (a.isDummy && mode !== "Combo" && a.hp < a.maxHp && dummyHideTimer < 2.2) { a.hp = a.maxHp; a.x = mode === "Tutorial" ? 140 : 180; }
 
       if (a.hp <= 0) {
         stepDown(a, simDt);
@@ -1426,6 +1448,7 @@
           ? (keys["KeyD"] || touchActs.right ? 1 : 0) - (keys["KeyA"] || touchActs.left ? 1 : 0)
           : (keys["ArrowRight"] ? 1 : 0) - (keys["ArrowLeft"] ? 1 : 0);
         const gpX = pollGamepad(a, a.isPlayer ? 0 : 1); if (gpX !== 0) mx = gpX;
+        if (a.isPlayer) mx = COMBO.steer(mx);
         a.mx = mx;
         if (a.bufT > 0) {
           a.bufT -= simDt;
@@ -1586,7 +1609,7 @@
     }
 
     // Win/Loss & Story / Wave / Bo3 Progression
-    if (mode !== "Lobby" && mode !== "Tutorial" && phase === "Active") {
+    if (mode !== "Lobby" && mode !== "Tutorial" && mode !== "Combo" && phase === "Active") {
       const aliveA = fighters.filter(f => f.team === "A" && f.hp > 0);
       const aliveB = fighters.filter(f => f.team === "B" && f.hp > 0);
       if (mode === "Story") {
@@ -3056,6 +3079,23 @@
   document.getElementById("btn-bgm").onclick = () => { save.bgmMuted = AUDIO.toggleBGM(); store.save(); syncToggles(); };
   document.getElementById("btn-sfx").onclick = () => { save.sfxMuted = AUDIO.toggleSFX(); store.save(); syncToggles(); };
   syncToggles();
+
+  COMBO.init({
+    start: skinId => { comboSkin = skinId; startMode("Combo"); },
+    player: () => fighters.find(f => f.isPlayer),
+    dummy: () => fighters.find(f => f.isDummy),
+    place() {
+      const p = fighters.find(f => f.isPlayer), d = fighters.find(f => f.isDummy);
+      Object.assign(p, { x: -60, vx: 0, facing: 1 }); Object.assign(d, { x: 120, y: 0, vx: 0, vy: 0 });
+      snapCamera();
+    },
+    act(kind) {
+      const p = fighters.find(f => f.isPlayer);
+      if (kind === "jump") doJump(p); else if (kind === "dash") doDash(p); else tryAttack(p, kind);
+      pulseBtn({ jump: "btn-sp", dash: "btn-sh", light: "btn-j", heavy: "btn-k", ult: "btn-e" }[kind]);
+    },
+    coins: awardCoins, banner: showBanner, portrait: drawPortrait, hud: updateHUDText
+  });
 
   // Resize & Preload Boot
   function resize() {

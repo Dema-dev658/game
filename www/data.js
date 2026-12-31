@@ -103,6 +103,7 @@ window.SAVE_STORE = (() => {
     ownedTitles: {},
     selectedStage: "MidnightStreet",
     stats: { wins: 0, bestWave: 0, parries: 0, maxCombo: 0, streak: 0, storyClears: 0, hiddenBossClears: 0 },
+    combo: {}, // 콤보 도전에서 깬 과제 { 파이터 id: { 과제 번호: true } }
     crtEnabled: true,
     bgmMuted: false,
     sfxMuted: false,
