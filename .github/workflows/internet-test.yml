@@ -12,11 +12,13 @@ jobs:
       matrix:
         role: [ host, guest ]
         test:
-          - { name: room-mac-ubuntu, mode: room, host: macos-latest, guest: ubuntu-latest }
-          - { name: queue-windows-mac, mode: queue, host: windows-latest, guest: macos-latest }
-          - { name: team-ubuntu-mac, mode: team, host: ubuntu-latest, guest: macos-latest }
-          - { name: relay-only, mode: room, policy: relay, host: ubuntu-latest, guest: ubuntu-latest }
-          - { name: symmetric-nat, mode: room, nat: symmetric, host: ubuntu-latest, guest: ubuntu-latest }
+          - { name: room-plain, mode: room, host: windows-latest, guest: ubuntu-latest }
+          - { name: team-plain, mode: team, host: ubuntu-latest, guest: windows-latest }
+          - { name: home-home, mode: room, hostnat: home, guestnat: home, host: ubuntu-latest, guest: ubuntu-latest }
+          - { name: home-phone, mode: room, hostnat: home, guestnat: phone, host: ubuntu-latest, guest: ubuntu-latest }
+          - { name: turn-only, mode: room, policy: relay, turn: openrelay, host: ubuntu-latest, guest: ubuntu-latest }
+          - { name: turn-phone-phone, mode: room, hostnat: phone, guestnat: phone, turn: openrelay, host: ubuntu-latest, guest: ubuntu-latest }
+          - { name: turn-udp-blocked, mode: room, hostnat: noudp, guestnat: home, turn: openrelay, host: ubuntu-latest, guest: ubuntu-latest }
     name: ${{ matrix.test.name }}-${{ matrix.role }}
     runs-on: ${{ matrix.test[matrix.role] }}
     timeout-minutes: 25
@@ -25,6 +27,8 @@ jobs:
       MODE: ${{ matrix.test.mode }}
       POLICY: ${{ matrix.test.policy || 'all' }}
       NAME: ${{ matrix.test.name }}
+      TURN: ${{ matrix.test.turn }}
+      NAT: ${{ matrix.role == 'host' && matrix.test.hostnat || matrix.role == 'guest' && matrix.test.guestnat || '' }}
       SEED: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
@@ -37,10 +41,10 @@ jobs:
           npx playwright install --with-deps chromium
           node -p '"NODE_PATH=" + require("path").resolve("node_modules")' >> "$GITHUB_ENV"
       - name: Play
-        if: ${{ !matrix.test.nat }}
+        if: ${{ !env.NAT }}
         run: node tests/internet/client.js
-      - name: Play behind a symmetric NAT
-        if: ${{ matrix.test.nat }}
+      - name: Play behind a router (home = port kept, phone = symmetric, noudp = UDP blocked)
+        if: ${{ env.NAT }}
         run: |
           sudo ip netns add phone
           sudo ip link add v0 type veth peer name v1 netns phone
@@ -52,8 +56,9 @@ jobs:
           sudo sysctl -qw net.ipv4.ip_forward=1
           sudo iptables -I FORWARD -i v0 -j ACCEPT
           sudo iptables -I FORWARD -o v0 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-          sudo iptables -t nat -A POSTROUTING -s 10.77.0.0/24 -j MASQUERADE --random-fully
-          sudo ip netns exec phone sudo -u "$USER" env "PATH=$PATH" NODE_PATH="$NODE_PATH" HOME="$HOME" ROLE="$ROLE" MODE="$MODE" POLICY="$POLICY" NAME="$NAME" SEED="$SEED" "$(which node)" tests/internet/client.js
+          sudo iptables -t nat -A POSTROUTING -s 10.77.0.0/24 -j MASQUERADE $([ "$NAT" = phone ] && echo --random-fully)
+          if [ "$NAT" = noudp ]; then sudo iptables -I FORWARD -i v0 -p udp ! --dport 53 -j DROP; fi
+          sudo ip netns exec phone sudo -u "$USER" env "PATH=$PATH" NODE_PATH="$NODE_PATH" HOME="$HOME" ROLE="$ROLE" MODE="$MODE" POLICY="$POLICY" NAME="$NAME" SEED="$SEED" TURN="$TURN" "$(which node)" tests/internet/client.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:

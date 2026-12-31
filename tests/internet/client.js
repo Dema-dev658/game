@@ -7,10 +7,17 @@ const { pathToFileURL } = require("url");
 const { chromium } = require("playwright");
 
 const WWW = path.join(__dirname, "..", "..", "www");
-const { ROLE, MODE = "room", POLICY = "all", SEED = "local", NAME = "local", CONFIG = "" } = process.env;
+const { ROLE, MODE = "room", POLICY = "all", SEED = "local", NAME = "local", TURN = "" } = process.env;
+// TURN=openrelay: 가입 없이 쓰는 공용 중계 서버(metered.ca Open Relay). 공개된 비밀값으로 임시 암호를 만든다.
+const CONFIG = TURN !== "openrelay" ? "" : (() => {
+  const username = String(Math.floor(Date.now() / 1000) + 6 * 3600);
+  const credential = require("crypto").createHmac("sha1", "openrelayprojectsecret").update(username).digest("base64");
+  const h = "staticauth.openrelay.metered.ca";
+  return JSON.stringify({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: [`turn:${h}:80`, `turn:${h}:80?transport=tcp`, `turn:${h}:443`, `turns:${h}:443?transport=tcp`], username, credential }] });
+})();
 const TAG = `${SEED}-${NAME}`.toLowerCase().replace(/[^a-z0-9-]/g, "");
 const PER = MODE === "team" ? 2 : 1;
-const WAIT = 7 * 60000;
+const WAIT = 5 * 60000;
 const t0 = Date.now();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s]`, ...a);
