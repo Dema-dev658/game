@@ -19,6 +19,10 @@ window.AUDIO = (() => {
     "Open", "Close", "Buy", "Equip", "Denied", "Type", "Search", "MatchFound",
     // Opening cinematic
     "PhoneAlert", "Siren", "Jet", "Quake", "Fall", "Glitch", "Wake"];
+  const VOICE_NAMES = ["Round1", "Round2", "RoundFinal", "Fight", "KO", "Perfect", "YouWin", "YouLose", "TimeOver", "Boss", "WaveClear", "Combo"];
+  const VOICE_GAIN = 0.8;
+  const VOICE_OVERLAP = 0.3;  // the next line may start over the echo of the last one (seconds)
+  const VOICE_MAX_WAIT = 4;   // drop lines that would come too late to make sense (seconds)
   // Repeated combat sounds vary slightly in pitch so they do not feel mechanical
   const VARIED = new Set(["Whoosh", "WhooshHeavy", "PunchLight", "PunchHeavy", "Guard", "Dash", "Jump", "Land", "Step", "Slash", "Kick", "BodyFall", "Type"]);
   const SFX_GAIN = 0.6;
@@ -40,6 +44,10 @@ window.AUDIO = (() => {
   let ambience = null; // stage id the game wants, or null
   let ambNode = null;  // { name, g, src }
   const live = new Set();
+  const voiceBuf = {};
+  let voiceOn = true;
+  let voiceEnd = 0;       // when the announcer is free again (context time)
+  let voices = [];
   const ambBuf = {};
   const bgmBuf = {};
   const sfxBuf = {};
@@ -62,6 +70,7 @@ window.AUDIO = (() => {
       bgmGain.connect(duckGain);
       duckGain.connect(ctx.destination);
       for (const n of SFX_NAMES) loadBuffer(`assets/audio/sfx/${n}.wav`).then(b => { sfxBuf[n] = b; }).catch(() => {});
+      for (const n of VOICE_NAMES) loadBuffer(`assets/audio/voice/${n}.wav`).then(b => { voiceBuf[n] = b; }).catch(() => {});
     }
     if (!hidden && ctx.state !== "running") ctx.resume().catch(() => {});
   }
@@ -69,6 +78,7 @@ window.AUDIO = (() => {
   function init(saved) {
     bgmMuted = !!saved.bgmMuted;
     sfxMuted = !!saved.sfxMuted;
+    voiceOn = saved.announcer !== false;
     bgmVol = typeof saved.bgmVol === "number" ? Math.max(0, Math.min(1, saved.bgmVol / 100)) : 0.14;
     sfxVol = typeof saved.sfxVol === "number" ? Math.max(0, Math.min(1, saved.sfxVol / 100)) : 1.0;
   }
@@ -281,6 +291,37 @@ window.AUDIO = (() => {
     osc.stop(now + dur + 0.02);
   }
 
+  // Announcer: lines are spoken one after another, never on top of each other.
+  // idleOnly lines are skipped while another line is being spoken.
+  function say(name, idleOnly = false) {
+    if (!voiceOn || sfxMuted || sfxVol <= 0.001 || hidden) return;
+    ensureCtx();
+    const buf = voiceBuf[name];
+    if (!ctx || !buf) return;
+    const now = ctx.currentTime, at = Math.max(now, voiceEnd);
+    if ((idleOnly && at > now) || at - now > VOICE_MAX_WAIT) return;
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = buf;
+    g.gain.value = VOICE_GAIN * sfxVol;
+    src.connect(g);
+    g.connect(ctx.destination);
+    voices.push(src);
+    src.onended = () => { voices = voices.filter(v => v !== src); };
+    src.start(at);
+    voiceEnd = at + Math.max(0.3, buf.duration - VOICE_OVERLAP);
+  }
+
+  function hushVoice() {
+    for (const v of voices) v.stop();
+    voices = [];
+    voiceEnd = 0;
+  }
+
+  function setVoice(on) {
+    voiceOn = on;
+    if (!on) hushVoice();
+  }
+
   function sfx(name, { rate = 1, vol = 1 } = {}) {
     if (sfxMuted || sfxVol <= 0.001 || hidden) return;
     ensureCtx();
@@ -372,7 +413,7 @@ window.AUDIO = (() => {
   }
 
   return {
-    init, unlockAndPlayBGM, toggleBGM, toggleSFX, setBGMVolume, setSFXVolume, setHidden, setTrack, setAmbience, stopSFX, sfx,
+    init, unlockAndPlayBGM, toggleBGM, toggleSFX, setBGMVolume, setSFXVolume, setHidden, setTrack, setAmbience, stopSFX, say, hushVoice, setVoice, sfx,
     getTrack: () => track, isPlaying: () => !!playing,
     isBGMMuted: () => bgmMuted, isSFXMuted: () => sfxMuted
   };
