@@ -61,7 +61,10 @@ window.SPLASH = (() => {
     requestAnimationFrame(pollPad);
   }
 
-  if (sessionStorage.getItem("skipSplash")) { finish(); root.classList.add("done"); } // 자동 테스트용
+  // 웹 페이지 안(iframe)에서 저장소가 막혀 있으면 sessionStorage 를 읽기만 해도 오류가 난다
+  let skipAll = false;
+  try { skipAll = !!sessionStorage.getItem("skipSplash"); } catch (_) {}
+  if (skipAll) { finish(); root.classList.add("done"); } // 자동 테스트용
   else {
     AUDIO.init(save); // 음소거와 음량 설정이 소리보다 먼저 적용되어야 한다
     AUDIO.setTrack("none");

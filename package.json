@@ -18,6 +18,7 @@
     },
     "files": [
       "electron-main.js",
+      "user-data.js",
       "www/**/*"
     ],
     "win": {

@@ -1,5 +1,8 @@
 const { app, BrowserWindow, Menu, shell } = require("electron");
 const path = require("path");
+const { setupUserData } = require("./user-data");
+
+setupUserData(app);
 
 function createWindow() {
   Menu.setApplicationMenu(null);
@@ -18,7 +21,10 @@ function createWindow() {
     }
   });
 
-  win.loadFile(path.join(__dirname, "www", "index.html"));
+  win.loadFile(path.join(__dirname, "www", "index.html"), {
+    // Microsoft Store(MSIX) 판은 스토어가 업데이트를 맡으므로 화면 쪽에 알려 준다
+    query: process.windowsStore ? { channel: "store" } : {}
+  });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://")) shell.openExternal(url);

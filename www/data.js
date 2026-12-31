@@ -1,6 +1,15 @@
 // 2D ARCADE FIGHT — Data, Story Cutscenes & Persistent Save
+// 배포 채널: store(Microsoft Store) · web(itch.io 등 웹 페이지) · direct(zip, 모바일 앱)
+// 앱 안의 페이지는 file:, capacitor:, https://localhost 로 열리므로 그 밖의 http(s) 주소만 웹으로 본다.
+window.BUILD_CHANNEL = (() => {
+  if (typeof location === "undefined") return "direct";
+  if (/[?&]channel=store\b/.test(location.search)) return "store";
+  return /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "web" : "direct";
+})();
 window.GAME_DATA = {
   APP_VERSION: "3.1.1",
+  // 새 버전 안내는 직접 내려받은 판에서만 띄운다. 스토어와 웹은 플랫폼이 알아서 최신 판을 준다.
+  UPDATE_NOTICE: window.BUILD_CHANNEL === "direct",
   GITHUB_REPO: "Dema-dev658/game",
   RELEASES_URL: "https://github.com/Dema-dev658/game/releases/latest",
   FIGHTERS: [
