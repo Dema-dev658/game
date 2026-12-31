@@ -38,7 +38,7 @@ async function use(page, key, dist = 90, shot = 0, name = "") {
   await page.evaluate(dist => {
     const [me, d] = __T.f;
     Math.random = () => 0.5; // 치명타 없음
-    Object.assign(d, { x: 150, y: 0, vx: 0, vy: 0, hp: 500, stun: 0, slow: 0, burn: 0, frozen: 0, invuln: 0 });
+    Object.assign(d, { x: 150, y: 0, vx: 0, vy: 0, hp: 500, stun: 0, slow: 0, burn: 0, burnAcc: 0, frozen: 0, invuln: 0 });
     Object.assign(me, { x: 150 - dist, y: 0, vx: 0, vy: 0, facing: 1, ult: 100, atkCd: 0, stun: 0, comboStep: 0, comboReset: 0 });
     __T.hold = 4;
     window.__log = { hits: [], frozen: 0, slow: 0, burn: 0 };
