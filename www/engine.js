@@ -5,6 +5,7 @@
   const save = store.get();
   const AUDIO = window.AUDIO;
   const I18N = window.I18N;
+  const NET = window.NET;
   const t = k => (I18N ? I18N.t(k) : k);
   const LINES = window.BATTLE_LINES;
   AUDIO.init(save);
@@ -66,6 +67,7 @@
   let winFocus = null, matchEndFn = null, quoteShownAt = 0; // Victory pose + quote
   let stageOverride = null; // Hidden boss arena (does not touch the saved stage)
   const HIDDEN_WAVE = 15;
+  let net = null; // 온라인 대전 중에만 존재 (아래 "Online Versus" 참고)
 
   for (let i = 0; i < 48; i++) {
     weather.push({ x: Math.random() * 1400 - 700, y: Math.random() * 600 - 480, s: 1.5 + Math.random() * 2.5, vy: 40 + Math.random() * 240, vx: (Math.random() - 0.5) * 35 });
@@ -92,7 +94,7 @@
     return FIGHTERS.find(f => f.id === id) || FIGHTERS[0];
   }
   function getStage() {
-    return STAGES.find(s => s.id === (stageOverride || save.selectedStage)) || STAGES[0];
+    return STAGES.find(s => s.id === (net ? net.stage : (stageOverride || save.selectedStage))) || STAGES[0];
   }
 
   function showBanner(title, sub = "", dur = 1.6) {
@@ -106,7 +108,7 @@
     const p1El = document.getElementById("p1-orbs");
     const p2El = document.getElementById("p2-orbs");
     if (!p1El || !p2El) return;
-    if (mode !== "AI" && mode !== "1v1") {
+    if (mode !== "AI" && mode !== "1v1" && mode !== "Online") {
       p1El.innerHTML = "";
       p2El.innerHTML = "";
       return;
@@ -121,6 +123,7 @@
       name: opts.name || "1P",
       isPlayer: !!opts.isPlayer,
       isP2Local: !!opts.isP2Local,
+      isRemote: !!opts.isRemote,
       isDummy: !!opts.isDummy,
       isBoss: !!opts.isBoss,
       team: opts.team || "A",
@@ -272,6 +275,7 @@
   function performAttack(atk, kind) {
     if (phase !== "Active" || atk.stun > 0 || atk.atkCd > 0) return;
     if (kind === "ult" && atk.ult < 100) return;
+    netSendAct(atk, kind);
 
     const now = performance.now() / 1000;
     atk.guarding = false;
@@ -330,6 +334,7 @@
       ringFX.push({ x: atk.x + atk.facing * 62, y: atk.y + 72, r: 16, maxR: kind === "ult" ? 185 : 100, color: vfxCol, life: 0.24, max: 0.24 });
     }
 
+    if (net && !net.host) return; // 온라인 판정은 호스트만 하고, 게스트는 결과를 받아 재생한다
     for (const vic of fighters) {
       if (vic === atk || vic.hp <= 0) continue;
       if (vic.team === atk.team && !vic.isDummy) continue;
@@ -347,9 +352,17 @@
     const now = performance.now() / 1000;
     const hitX = (atk.x + vic.x) * 0.5;
     const hitY = Math.max(atk.y, vic.y) + 68;
+    if (!o.roll) {
+      o.roll = {
+        guard: vic.guarding,
+        parry: now - vic.guardStart <= 0.18 && now >= vic.parryCd,
+        crit: !(vic.guarding && o.kind === "ult") && Math.random() < 0.18
+      };
+      if (net) NET.send({ k: "hit", byHost: !!atk.isPlayer, f: atk.facing, o });
+    }
 
     if (vic.guarding && o.kind !== "ult") {
-      if (now - vic.guardStart <= 0.18 && now >= vic.parryCd) {
+      if (o.roll.parry) {
         // PERFECT PARRY!
         vic.parryCd = now + 0.55;
         vic.ult = Math.min(100, vic.ult + 28);
@@ -387,7 +400,7 @@
 
     // Hidden boss has super armor: only a parry can stagger it
     const armor = vic.hidden ? { stun: vic.stun, state: vic.state, stateTime: vic.stateTime, vx: vic.vx, vy: vic.vy } : null;
-    const isCrit = (!vic.guarding && Math.random() < 0.18);
+    const isCrit = o.roll.crit;
     const finalDmg = isCrit ? Math.round(o.dmg * 1.45) : o.dmg;
     vic.hp = Math.max(0, vic.hp - finalDmg);
     vic.vx = atk.facing * o.kbX * (isCrit ? 1.18 : 1);
@@ -453,6 +466,7 @@
 
   function doJump(a) {
     if (phase !== "Active" || a.stun > 0 || a.jumpsUsed >= 2) return;
+    netSendAct(a, "jump");
     if (tutActive && tutStep === 0 && a.isPlayer) {
       tutJumped = true;
       updateTutorialUI();
@@ -471,6 +485,7 @@
 
   function doDash(a) {
     if (phase !== "Active" || a.stun > 0 || a.dashCd > 0) return;
+    netSendAct(a, "dash");
     if (tutActive && tutStep === 2 && a.isPlayer) nextTutorialStep();
     a.dashTimer = 0.16; a.invuln = 0.16; a.dashCd = 0.85;
     a.vx = a.facing * DASH_SPD;
@@ -683,6 +698,7 @@
   }
 
   function startLobby() {
+    leaveOnline();
     tutActive = false;
     clearTutorialHighlights();
     document.getElementById("tutorial-box").classList.remove("open");
@@ -787,6 +803,7 @@
   };
 
   function startMode(m) {
+    if (m !== "Online") leaveOnline();
     AUDIO.unlockAndPlayBGM();
     AUDIO.sfx("Click");
     tutActive = false;
@@ -800,6 +817,7 @@
 
     mode = m; p1Wins = 0; p2Wins = 0; waveNum = 1; roundTimer = 99; timerAcc = 0; dropTimer = 12;
     document.getElementById("timer-val").textContent = "99";
+    document.getElementById("p1-name").textContent = net ? net.me.name : "1P";
     const tDef = TITLES.find(t => t.id === save.equippedTitle);
     const myTitle = tDef ? tDef.name : "";
 
@@ -827,15 +845,19 @@
         phase = "Active"; showBanner("FIGHT!", "2:2 팀전 시작!", 1.1);
       });
     } else {
-      // AI or Local 1v1
+      // AI, Local 1v1 or Online
       clearArena(); phase = "Countdown";
       document.getElementById("p2-wrap").style.display = "block";
-      const oppSkin = FIGHTERS[(Math.floor(Math.random() * FIGHTERS.length))].id;
-      fighters.push(makeActor({ name: "1P", isPlayer: true, team: "A", skinId: save.equippedSkin, x: -220, facing: 1, title: myTitle }));
-      fighters.push(makeActor({ name: m === "1v1" ? "2P (화살표+,./)" : "AI 도전자", isP2Local: m === "1v1", team: "B", skinId: oppSkin, x: 220, facing: -1 }));
+      const oppSkin = net ? getFighterDef(net.opp.skin).id : FIGHTERS[(Math.floor(Math.random() * FIGHTERS.length))].id;
+      const myName = net ? net.me.name : "1P";
+      const oppName = net ? net.opp.name : (m === "1v1" ? "2P" : "AI 도전자");
+      const oppTitle = net ? TITLES.find(t => t.id === net.opp.title) : null;
+      fighters.push(makeActor({ name: myName, isPlayer: true, team: "A", skinId: save.equippedSkin, x: -220, facing: 1, title: myTitle }));
+      fighters.push(makeActor({ name: m === "1v1" ? "2P (화살표+,./)" : oppName, isP2Local: m === "1v1", isRemote: !!net, team: "B", skinId: oppSkin, x: 220, facing: -1, title: oppTitle ? oppTitle.name : "" }));
       snapCamera();
       renderRoundOrbs();
-      playVSIntro("1P", save.equippedSkin, m === "1v1" ? "2P" : "AI 도전자", oppSkin, () => {
+      playVSIntro(myName, save.equippedSkin, oppName, oppSkin, () => {
+        if (net) { if (net.host) { NET.send({ k: "go" }); startNextRound(); } return; }
         phase = "Active"; showBanner("FIGHT!", m === "1v1" ? "2P 조작: 화살표 + , . /" : "ROUND 1", 1.2);
       });
     }
@@ -910,7 +932,7 @@
 
   function updateHUDText() {
     const def = getFighterDef(save.equippedSkin);
-    const mKo = mode === "Lobby" ? t("modeLobby") : (mode === "Tutorial" ? t("modeTutorial") : (mode === "Story" ? `${t("modeStoryTag")}${storyIdx + 1}` : (mode === "Wave" ? `${t("modeWaveTag")}${waveNum}` : (mode === "2v2" ? t("mode2v2Tag") : t("mode1v1Tag")))));
+    const mKo = mode === "Lobby" ? t("modeLobby") : (mode === "Tutorial" ? t("modeTutorial") : (mode === "Story" ? `${t("modeStoryTag")}${storyIdx + 1}` : (mode === "Wave" ? `${t("modeWaveTag")}${waveNum}` : (mode === "2v2" ? t("mode2v2Tag") : (mode === "Online" ? t("modeOnlineTag") : t("mode1v1Tag"))))));
     document.getElementById("mode-tag").textContent = `${mKo} · ${def.name}`;
     document.getElementById("coin-tag").textContent = `${save.coins} C`;
     document.getElementById("shop-coins").textContent = `${save.coins} C`;
@@ -919,7 +941,9 @@
   // Input Handling (Keyboard + Gamepad + Touch Arcade Deck)
   const keys = {};
   const touchActs = { left: false, right: false, guard: false };
+  const isTyping = e => !!e.target && (e.target.tagName === "TEXTAREA" || (e.target.tagName === "INPUT" && !/^(range|checkbox)$/.test(e.target.type)));
   window.addEventListener("keydown", e => {
+    if (isTyping(e) && e.code !== "Escape") return;
     AUDIO.unlockAndPlayBGM();
     if (e.repeat) return;
     keys[e.code] = true;
@@ -1018,25 +1042,34 @@
     return ax;
   }
 
+  function startNextRound() {
+    document.getElementById("vs-overlay").classList.remove("open");
+    roundTimer = 99; timerAcc = 0;
+    document.getElementById("timer-val").textContent = "99";
+    winFocus = null;
+    for (const f of fighters) { f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.team === "A" ? -220 : 220; f.facing = f.team === "A" ? 1 : -1; }
+    if (net) net.hist.clear();
+    snapCamera();
+    phase = "Active"; AUDIO.sfx("Fight"); showBanner(`ROUND ${p1Wins + p2Wins + 1}`, "FIGHT!", 1.1);
+  }
+
+  // aWon: true = 내 승리, false = 패배, null = 무승부 (온라인 시간 초과에서만 발생, 라운드 재경기)
   function resolveRoundEnd(aWon, timeOver = false) {
     phase = "Over";
-    if ((mode === "AI" || mode === "1v1") && p1Wins < 2 && p2Wins < 2) {
-      if (aWon) p1Wins += 1; else p2Wins += 1;
+    if (net && net.host) NET.send({ k: "end", hostWon: aWon, timeOver });
+    if ((mode === "AI" || mode === "1v1" || mode === "Online") && p1Wins < 2 && p2Wins < 2) {
+      if (aWon === true) p1Wins += 1; else if (aWon === false) p2Wins += 1;
       renderRoundOrbs();
       if (p1Wins < 2 && p2Wins < 2) {
-        showBanner(timeOver ? `TIME OVER (${p1Wins} : ${p2Wins})` : `ROUND K.O.! (${p1Wins} : ${p2Wins})`, "다음 라운드 준비!", 1.8);
-        startVictory(aWon ? "A" : "B", false);
-        scheduleMatch(() => {
-          roundTimer = 99; timerAcc = 0;
-          document.getElementById("timer-val").textContent = "99";
-          winFocus = null;
-          for (const f of fighters) { f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.team === "A" ? -220 : 220; f.facing = f.team === "A" ? 1 : -1; }
-          snapCamera();
-          phase = "Active"; AUDIO.sfx("Fight"); showBanner(`ROUND ${p1Wins + p2Wins + 1}`, "FIGHT!", 1.1);
-        }, 1850);
+        const head = aWon === null ? "DRAW" : (timeOver ? "TIME OVER" : "ROUND K.O.!");
+        showBanner(`${head} (${p1Wins} : ${p2Wins})`, "다음 라운드 준비!", 1.8);
+        if (aWon !== null) startVictory(aWon ? "A" : "B", false);
+        if (net && !net.host) return; // 게스트는 호스트의 go 신호를 기다린다
+        scheduleMatch(() => { if (net) NET.send({ k: "go" }); startNextRound(); }, 1850);
         return;
       }
     }
+    if (net) net.finished = true;
     if (aWon) {
       recordWin(); awardCoins(50); AUDIO.sfx("Victory");
       showBanner(timeOver ? "TIME OVER · VICTORY!" : "VICTORY!", "보상 +50 C", 2.4);
@@ -1099,11 +1132,16 @@
           const hpA = fighters.filter(f => f.team === "A").reduce((s, f) => s + f.hp / f.maxHp, 0);
           const hpB = fighters.filter(f => f.team === "B").reduce((s, f) => s + f.hp / f.maxHp, 0);
           resolveRoundEnd(hpA >= hpB, true);
+        } else if (roundTimer === 0 && net && net.host) {
+          const [me, opp] = fighters;
+          resolveRoundEnd(me.hp === opp.hp ? null : me.hp > opp.hp, true);
         }
       }
       dropTimer -= simDt;
-      if (dropTimer <= 0) { dropTimer = 14; spawnDrop(); }
+      if (dropTimer <= 0) { dropTimer = 14; if (!net) spawnDrop(); }
     }
+
+    if (net) netTick();
 
     // Update Actors
     const p1 = fighters.find(f => f.isPlayer);
@@ -1136,6 +1174,7 @@
           const gpX = pollGamepad(a); if (gpX !== 0) mx = gpX;
           document.getElementById("btn-left").classList.toggle("pressed", mx < 0);
           document.getElementById("btn-right").classList.toggle("pressed", mx > 0);
+          if (net) net.mx = mx;
           if (a.guarding) a.vx *= 0.7;
           else {
             a.vx = mx * MOVE_SPD;
@@ -1152,6 +1191,8 @@
           const mx = (keys["ArrowRight"] ? 1 : 0) - (keys["ArrowLeft"] ? 1 : 0);
           a.vx = mx * MOVE_SPD;
           if (mx !== 0) a.facing = mx > 0 ? 1 : -1;
+        } else if (a.isRemote) {
+          stepRemote(a);
         } else if (!a.isDummy) {
           updateAI(a, simDt);
         }
@@ -1308,7 +1349,7 @@
           if (beatHidden) clearHiddenBoss(reward);
           else nextWave(`+${reward} C`);
         }
-      } else if (aliveA.length === 0 || aliveB.length === 0) {
+      } else if ((aliveA.length === 0 || aliveB.length === 0) && (!net || net.host)) {
         resolveRoundEnd(aliveA.length > 0, false);
       }
     }
@@ -2125,45 +2166,242 @@
     store.save(); syncToggles(); syncSettingsUI();
   };
 
-  // Location / Nearby Matchmaking (with AI fallback prompt & real-player wait loop)
+  // Online Versus
+  // 호스트가 전투 판정의 기준이다. 양쪽은 입력과 동작을 서로 보내 상대 캐릭터를 움직이고,
+  // 호스트는 타격 결과와 주기적인 상태를 보내 게스트 화면을 맞춘다.
+  // 두 사람 모두 자신을 왼쪽(A팀)으로 보므로, 주고받는 x/속도/방향은 받는 쪽에서 좌우로 뒤집는다.
+  const NET_SEND_EVERY = 3;        // 60Hz 기준 3틱마다 (20Hz)
+  const NET_TIMEOUT_MS = 6000;
+  const NET_CD_SLACK = 0.08;       // 전송 지연 흔들림 때문에 쿨다운이 덜 끝난 것처럼 보이는 입력 허용치
+  const NET_SNAP_DIST = 160;       // 이보다 크게 어긋나면 부드러운 보정 대신 즉시 맞춘다
+  const guestName = `Player-${1000 + Math.floor(Math.random() * 9000)}`;
+
+  function onlineProfile() {
+    const user = window.ACCOUNT && window.ACCOUNT.getUser ? window.ACCOUNT.getUser() : null;
+    return { name: (user && user.nick) || guestName, skin: save.equippedSkin, title: save.equippedTitle, stage: save.selectedStage };
+  }
+
+  function startOnline(me, match) {
+    net = {
+      host: match.host, me, opp: match.opp,
+      stage: match.host ? me.stage : match.opp.stage,
+      finished: false, lastRx: performance.now(),
+      tick: 0, mx: 0, sentMx: 0, sentGuard: false, actSeq: 0, hist: new Map(),
+      remoteMx: 0, remoteGuard: false, remoteFacing: -1, remoteTick: 0, remoteAct: 0
+    };
+    startMode("Online");
+  }
+
+  function leaveOnline() {
+    if (!net) return;
+    net = null;
+    NET.close();
+  }
+
+  function onOpponentGone(quit) {
+    if (!net || net.finished) return;
+    net.finished = true;
+    clearMatchTimers();
+    document.getElementById("vs-overlay").classList.remove("open");
+    phase = "Over";
+    if (quit) {
+      recordWin(); awardCoins(50); AUDIO.sfx("Victory");
+      showBanner("VICTORY!", t("netOppLeft"), 2.4);
+    } else {
+      showBanner("DISCONNECTED", t("netLost"), 2.4);
+    }
+    scheduleMatch(startLobby, 2500);
+  }
+
+  function netSendAct(a, act) {
+    if (!net || !a.isPlayer) return;
+    net.actSeq += 1;
+    NET.send({ k: "act", act, f: a.facing, n: net.actSeq });
+  }
+
+  function netTick() {
+    const [me, opp] = fighters;
+    if (performance.now() - net.lastRx > NET_TIMEOUT_MS) { onOpponentGone(false); return; }
+    net.tick += 1; net.remoteTick += 1;
+    if (!net.host) {
+      net.hist.set(net.tick, { x: me.x, y: me.y });
+      net.hist.delete(net.tick - 180);
+    }
+    const due = net.tick % NET_SEND_EVERY === 0;
+    if (due || net.mx !== net.sentMx || me.guarding !== net.sentGuard) {
+      net.sentMx = net.mx; net.sentGuard = me.guarding;
+      NET.send({ k: "in", n: net.tick, mx: net.mx, g: me.guarding, f: me.facing });
+    }
+    if (due && net.host) {
+      const pack = a => [a.x, a.y, a.vy, a.hp, a.ult].map(v => Math.round(v * 100) / 100);
+      NET.send({ k: "state", tick: net.remoteTick, act: net.remoteAct, time: roundTimer, host: pack(me), guest: pack(opp) });
+    }
+    if (net.tick % 60 === 0) {
+      document.getElementById("mode-tag").textContent = `${t("modeOnlineTag")} · ${Math.round(NET.getRtt())}ms`;
+    }
+  }
+
+  function stepRemote(a) {
+    if (net.remoteGuard) startGuard(a); else a.guarding = false;
+    if (a.guarding) { a.vx *= 0.7; return; }
+    a.vx = net.remoteMx * MOVE_SPD;
+    a.facing = net.remoteFacing;
+  }
+
+  function applyRemoteAct(a, m) {
+    const act = m.act;
+    if (!["light", "heavy", "ult", "jump", "dash"].includes(act)) return;
+    net.remoteAct = Number(m.n) || 0;
+    a.facing = net.remoteFacing = m.f > 0 ? -1 : 1;
+    if (net.host) {
+      if (a.atkCd < NET_CD_SLACK) a.atkCd = 0;
+      if (a.dashCd < NET_CD_SLACK) a.dashCd = 0;
+      if (a.jumpsUsed >= 2 && a.vy < 0 && a.y < 50) { a.jumpsUsed = 0; a.y = 0; }
+    } else {
+      // 호스트가 이미 인정한 동작이므로 게스트 쪽 조건과 상관없이 그대로 재생한다
+      a.stun = 0; a.atkCd = 0; a.dashCd = 0; a.jumpsUsed = Math.min(a.jumpsUsed, 1);
+      if (act === "ult") a.ult = 100;
+    }
+    if (act === "jump") doJump(a);
+    else if (act === "dash") doDash(a);
+    else { net.remoteGuard = false; performAttack(a, act); }
+  }
+
+  function replayHit(m) {
+    const [me, opp] = fighters;
+    const atk = m.byHost ? opp : me, vic = m.byHost ? me : opp;
+    const held = vic.guarding, facing = atk.facing;
+    atk.facing = m.f > 0 ? -1 : 1;
+    if (m.o.kind !== "ult") vic.guarding = !!m.o.roll.guard;
+    resolveHit(atk, vic, m.o);
+    atk.facing = facing;
+    if (!(m.o.roll.guard && m.o.breaksGuard)) vic.guarding = held;
+    net.hist.clear(); // 넉백 이전 위치와 비교하면 엉뚱하게 보정되므로 기록을 새로 쌓는다
+  }
+
+  function applyHostState(m) {
+    const [me, opp] = fighters;
+    const [hx, hy, hvy, hhp, hult] = m.host;
+    const [gx, gy, , ghp, gult] = m.guest;
+    const fix = err => (Math.abs(err) > NET_SNAP_DIST ? err : err * 0.3);
+    opp.x += fix(-hx - opp.x);
+    if (Math.abs(hy - opp.y) > 40) { opp.y += fix(hy - opp.y); opp.vy = hvy; }
+    opp.hp = hhp; opp.ult = hult;
+    me.hp = ghp;
+    if (m.act >= net.actSeq) me.ult = gult;
+    // 내 캐릭터는 바로 움직여 두었으므로, 호스트가 본 시점의 내 위치와 비교해 차이만 보정한다
+    const past = net.hist.get(m.tick);
+    if (past) {
+      const dx = fix(-gx - past.x);
+      const dy = Math.abs(gy - past.y) > 60 ? fix(gy - past.y) : 0;
+      me.x += dx; me.y = Math.max(GROUND_Y, me.y + dy);
+      for (const h of net.hist.values()) { h.x += dx; h.y += dy; }
+    }
+    if (m.time !== roundTimer) {
+      roundTimer = m.time; timerAcc = 0;
+      document.getElementById("timer-val").textContent = String(roundTimer).padStart(2, "0");
+    }
+  }
+
+  function onNetMessage(m) {
+    if (!net) return;
+    net.lastRx = performance.now();
+    const opp = fighters[1];
+    if (m.k === "bye") { onOpponentGone(true); return; }
+    if (net.finished) return;
+    if (m.k === "in") {
+      net.remoteTick = m.n;
+      net.remoteMx = -Math.sign(Number(m.mx) || 0); net.remoteGuard = !!m.g; net.remoteFacing = m.f > 0 ? -1 : 1;
+    } else if (m.k === "act") applyRemoteAct(opp, m);
+    else if (net.host) return;
+    else if (m.k === "state") { if (phase === "Active") applyHostState(m); }
+    else if (m.k === "hit") replayHit(m);
+    else if (m.k === "go") { clearMatchTimers(); startNextRound(); }
+    else if (m.k === "end") resolveRoundEnd(m.hostWon === null ? null : !m.hostWon, !!m.timeOver);
+  }
+
+  // Online Matchmaking (auto queue, friend room code, AI fallback prompt)
   let mmTimerId = null, mmSec = 0, mmPromptTimer = null;
-  function stopMatchmaking() {
-    if (mmTimerId) { clearInterval(mmTimerId); mmTimerId = null; }
+  function setMMStatus(key) { document.getElementById("mm-status").textContent = t(key); }
+  function setMMCode(code) {
+    const el = document.getElementById("mm-code");
+    el.textContent = code;
+    el.style.display = code ? "block" : "none";
+  }
+  function clearMMPrompt() {
     if (mmPromptTimer) { clearTimeout(mmPromptTimer); mmPromptTimer = null; }
+    document.getElementById("mm-actions").style.display = "none";
+  }
+  function closeMatchmakingUI() {
+    if (mmTimerId) { clearInterval(mmTimerId); mmTimerId = null; }
+    clearMMPrompt();
+    document.getElementById("mm-room-input").blur();
     document.getElementById("mm-overlay").classList.remove("open");
+  }
+  function stopMatchmaking() {
+    if (!document.getElementById("mm-overlay").classList.contains("open")) return;
+    NET.cancel();
+    closeMatchmakingUI();
+  }
+  function matchCallbacks(me, waitingKey) {
+    return {
+      onStatus: (st, code) => {
+        if (st === "room") { setMMCode(code); setMMStatus("mmRoomReady"); }
+        else if (st === "joining") setMMStatus("mmJoining");
+        else if (st === "noroom") setMMStatus("mmNoRoom");
+        else if (st === "offline") setMMStatus("mmOffline");
+        else if (document.getElementById("mm-actions").style.display === "none") setMMStatus(waitingKey());
+      },
+      onMatch: match => { closeMatchmakingUI(); startOnline(me, match); },
+      onMessage: onNetMessage,
+      onClose: () => onOpponentGone(false)
+    };
   }
   function openMatchmaking() {
     AUDIO.unlockAndPlayBGM();
     AUDIO.sfx("Click");
     document.getElementById("play-panel").classList.remove("open");
     document.getElementById("mm-overlay").classList.add("open");
-    document.getElementById("mm-actions").style.display = "none";
-    document.getElementById("mm-status").textContent = t("mmSearching");
+    clearMMPrompt();
+    setMMCode("");
+    if (!NET.supported()) { setMMStatus("mmOffline"); return; }
+    setMMStatus("mmSearching");
     mmSec = 0;
     const metaEl = document.getElementById("mm-meta");
     metaEl.textContent = "00:00";
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        pos => {
-          metaEl.textContent = `00:${String(mmSec).padStart(2, "0")} · GPS (${pos.coords.latitude.toFixed(1)}, ${pos.coords.longitude.toFixed(1)})`;
-        },
-        () => {},
-        { timeout: 3000 }
-      );
-    }
     if (mmTimerId) clearInterval(mmTimerId);
     mmTimerId = setInterval(() => {
       mmSec += 1;
-      const m = String(Math.floor(mmSec / 60)).padStart(2, "0");
-      const s = String(mmSec % 60).padStart(2, "0");
-      metaEl.textContent = `${m}:${s}`;
+      metaEl.textContent = `${String(Math.floor(mmSec / 60)).padStart(2, "0")}:${String(mmSec % 60).padStart(2, "0")}`;
     }, 1000);
-    if (mmPromptTimer) clearTimeout(mmPromptTimer);
+    let waitingKey = "mmSearching";
+    const me = onlineProfile();
+    NET.findMatch(me, matchCallbacks(me, () => waitingKey));
+    // AI 제안이 떠 있는 동안에도 탐색은 계속된다
     mmPromptTimer = setTimeout(() => {
-      document.getElementById("mm-status").textContent = t("mmNoPlayer");
+      waitingKey = "mmWaitingReal";
+      setMMStatus("mmNoPlayer");
       document.getElementById("mm-actions").style.display = "flex";
-    }, 5500);
+    }, 12000);
   }
+  document.getElementById("mm-room-create").onclick = () => {
+    AUDIO.sfx("Click");
+    if (!NET.supported()) return;
+    clearMMPrompt(); setMMCode(""); setMMStatus("mmRoomOpening");
+    const me = onlineProfile();
+    NET.hostRoom(me, matchCallbacks(me, () => "mmRoomReady"));
+  };
+  function joinRoomFromInput() {
+    AUDIO.sfx("Click");
+    const code = NET.normalizeCode(document.getElementById("mm-room-input").value);
+    if (!NET.supported()) return;
+    if (code.length !== 5) { setMMStatus("mmBadCode"); return; }
+    clearMMPrompt(); setMMCode("");
+    const me = onlineProfile();
+    NET.joinRoom(code, me, matchCallbacks(me, () => "mmJoining"));
+  }
+  document.getElementById("mm-room-join").onclick = joinRoomFromInput;
+  document.getElementById("mm-room-input").onkeydown = e => { if (e.key === "Enter") joinRoomFromInput(); };
   document.getElementById("mm-yes").onclick = () => {
     AUDIO.sfx("Click");
     stopMatchmaking();

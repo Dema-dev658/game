@@ -1,0 +1,188 @@
+// 온라인 대전 E2E 테스트: 로컬 시그널링 서버와 브라우저 두 개로 실제 P2P 대전을 진행한다.
+// 실행: npm i --no-save peer@1 playwright && npx playwright install chromium && node tests/online.test.js
+const fs = require("fs");
+const path = require("path");
+const { pathToFileURL } = require("url");
+const { chromium } = require("playwright");
+const { PeerServer } = require("peer");
+
+const WWW = path.join(__dirname, "..", "www");
+const PORTS = { fast: 9321, lag: 9331, rooms: 9341 };
+const SHOTS = process.env.SHOTS;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let failed = 0;
+const check = (name, ok, info = "") => {
+  if (!ok) failed += 1;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${info === "" ? "" : `  (${info})`}`);
+};
+async function until(page, fn, ms = 15000) {
+  try { await page.waitForFunction(fn, null, { timeout: ms }); return true; } catch (_) { return false; }
+}
+
+async function openClient(browser, { skin, delay = 0, port }) {
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 680 } });
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.on("pageerror", e => page.errors.push(String(e)));
+  page.on("console", m => { if (m.text().includes("[GameLoop]")) page.errors.push(m.text()); });
+  await page.addInitScript(({ skin, delay, port }) => {
+    window.NET_CONFIG = { host: "127.0.0.1", port, path: "/", secure: false, config: { iceServers: [] } };
+    localStorage.setItem("ArcadeFight2D_Standalone_v1", JSON.stringify({ lang: "ko", tutorialDone: true, equippedSkin: skin, ownedSkins: { [skin]: true }, bgmMuted: true, sfxMuted: true }));
+    if (delay) {
+      const send = RTCDataChannel.prototype.send;
+      let last = 0;
+      RTCDataChannel.prototype.send = function (d) {
+        const at = Math.max(last, performance.now() + delay + Math.random() * delay * 0.4);
+        last = at;
+        setTimeout(() => { if (this.readyState === "open") send.call(this, d); }, at - performance.now());
+      };
+    }
+  }, { skin, delay, port });
+  await page.route("**/engine.js", async route => {
+    const src = fs.readFileSync(path.join(WWW, "engine.js"), "utf8");
+    const end = src.lastIndexOf("})();");
+    const hook = "window.__T = { get mode(){return mode}, get phase(){return phase}, get net(){return net}, get f(){return fighters}, get wins(){return [p1Wins,p2Wins]}, set time(v){roundTimer=v}, save };\n";
+    await route.fulfill({ contentType: "text/javascript", body: src.slice(0, end) + hook + src.slice(end) });
+  });
+  await page.route("https://api.github.com/**", r => r.abort());
+  await page.goto(pathToFileURL(path.join(WWW, "index.html")).href);
+  await until(page, () => window.__T && __T.mode === "Lobby" && document.getElementById("loading-screen").classList.contains("hide"));
+  return page;
+}
+const openMM = async p => { await p.click("#m-play"); await p.click('[data-mode="Match"]'); };
+const active = p => until(p, () => __T.mode === "Online" && __T.phase === "Active");
+const state = p => p.evaluate(() => ({ mode: __T.mode, phase: __T.phase, wins: __T.wins, f: __T.f.map(a => ({ x: a.x, y: a.y, hp: a.hp, ult: a.ult, skin: a.skinId, name: a.name })) }));
+const setHp = (host, mine, opp) => host.evaluate(([m, o]) => { __T.f[0].hp = m; __T.f[1].hp = o; }, [mine, opp]);
+async function drift(a, b) {
+  const [x, y] = await Promise.all([state(a), state(b)]);
+  return Math.max(Math.abs(x.f[0].x + y.f[1].x), Math.abs(x.f[1].x + y.f[0].x));
+}
+async function approach(p) {
+  const key = await p.evaluate(() => (__T.f[1].x > __T.f[0].x ? "d" : "a"));
+  await p.keyboard.down(key);
+  await until(p, () => Math.abs(__T.f[0].x - __T.f[1].x) < 80, 5000);
+  await p.keyboard.up(key);
+}
+
+async function fight(browser, delay, port) {
+  console.log(`\n== 자동 매칭 대전 (편도 지연 ${delay}ms) ==`);
+  const a = await openClient(browser, { skin: "InkRonin", delay, port });
+  const b = await openClient(browser, { skin: "CyberNinja", delay, port });
+  await openMM(a); await sleep(700); await openMM(b);
+  check("두 명이 자동으로 매칭되어 라운드 시작", (await active(a)) && (await active(b)));
+  const [host, guest] = (await a.evaluate(() => __T.net.host)) ? [a, b] : [b, a];
+  const sa = await state(a), sb = await state(b);
+  check("서로의 캐릭터가 보임", sa.f[1].skin === "CyberNinja" && sb.f[1].skin === "InkRonin");
+  check("상대 이름이 전달됨", sa.f[1].name === sb.f[0].name && sb.f[1].name === sa.f[0].name, sa.f[1].name);
+
+  const x0 = (await state(guest)).f[0].x;
+  await guest.keyboard.down("d"); await sleep(400); await guest.keyboard.up("d");
+  const x1 = (await state(guest)).f[0].x;
+  check("게스트 입력이 즉시 움직임에 반영", x1 - x0 > 60, `${Math.round(x1 - x0)}px`);
+  await guest.keyboard.press("Space"); await sleep(1200 + delay * 4);
+  const d1 = await drift(host, guest);
+  check("이동과 점프 뒤 위치 일치", d1 < 15, `차이 ${d1.toFixed(1)}px`);
+
+  await approach(guest); await sleep(300);
+  if (SHOTS) { await host.screenshot({ path: `${SHOTS}/host-${delay}.png` }); await guest.screenshot({ path: `${SHOTS}/guest-${delay}.png` }); }
+  await guest.keyboard.press("j"); await sleep(300 + delay * 3);
+  let h = await state(host), g = await state(guest);
+  check("게스트 공격이 양쪽 체력에 반영", h.f[0].hp < 100 && h.f[0].hp === g.f[1].hp, `${h.f[0].hp}/${g.f[1].hp}`);
+  await approach(host); await sleep(300);
+  await host.keyboard.press("k"); await sleep(400 + delay * 3);
+  h = await state(host); g = await state(guest);
+  check("호스트 공격이 양쪽 체력에 반영", g.f[0].hp < 100 && h.f[1].hp === g.f[0].hp, `${h.f[1].hp}/${g.f[0].hp}`);
+
+  for (let i = 0; i < 30; i++) {
+    const p = Math.random() < 0.5 ? host : guest;
+    await p.keyboard.press(["j", "k", "Space", "Shift", "j"][Math.floor(Math.random() * 5)]);
+    const dir = Math.random() < 0.7 ? "d" : "a";
+    await p.keyboard.down(dir); await sleep(90); await p.keyboard.up(dir);
+    if (i % 6 === 0) await setHp(host, 100, 100);
+  }
+  await sleep(1500 + delay * 4);
+  h = await state(host); g = await state(guest);
+  const d2 = await drift(host, guest);
+  check("난타전 뒤 위치 일치", d2 < 15, `차이 ${d2.toFixed(1)}px`);
+  check("난타전 뒤 체력과 게이지 일치", h.f[0].hp === g.f[1].hp && h.f[1].hp === g.f[0].hp && h.f[0].ult === g.f[1].ult && h.f[1].ult === g.f[0].ult);
+
+  // 라운드 1: 게스트 승 / 라운드 2: 시간 초과 무승부 / 라운드 2 재경기와 3: 게스트 승으로 종료
+  await approach(guest); await setHp(host, 1, 100); await sleep(600 + delay * 2);
+  await guest.keyboard.press("j"); await sleep(500 + delay * 3);
+  h = await state(host); g = await state(guest);
+  check("게스트가 1라운드 승리", h.wins.join() === "0,1" && g.wins.join() === "1,0", `${h.wins} | ${g.wins}`);
+  check("2라운드 시작", (await active(host)) && (await active(guest)));
+  await host.evaluate(() => { __T.time = 1; });
+  await sleep(1500 + delay * 2);
+  h = await state(host); g = await state(guest);
+  check("동일 체력 시간 초과는 무승부", h.phase === "Over" && g.phase === "Over" && h.wins.join() === "0,1" && g.wins.join() === "1,0");
+  check("무승부 뒤 재경기 시작", (await active(host)) && (await active(guest)));
+  await sleep(300);
+  await setHp(host, 1, 100); await sleep(200 + delay * 2);
+  await approach(guest); await guest.keyboard.press("j"); await sleep(500 + delay * 3);
+  const text = p => p.evaluate(() => document.getElementById("cb-title").textContent);
+  check("최종 승패가 양쪽에 맞게 표시", (await text(guest)) === "VICTORY!" && (await text(host)) === "DEFEAT", `${await text(guest)} / ${await text(host)}`);
+  check("승리 기록은 이긴 쪽에만", (await guest.evaluate(() => __T.save.stats.wins)) === 1 && (await host.evaluate(() => __T.save.stats.wins)) === 0);
+  check("둘 다 로비로 복귀", (await until(host, () => __T.mode === "Lobby" && !__T.net, 6000)) && (await until(guest, () => __T.mode === "Lobby" && !__T.net, 6000)));
+  check("실행 오류 없음", a.errors.length + b.errors.length === 0, [...a.errors, ...b.errors].join(" | "));
+  await a.context().close(); await b.context().close();
+}
+
+async function rooms(browser, port) {
+  console.log("\n== 친구 방, 중도 이탈, 동시 매칭 ==");
+  const a = await openClient(browser, { skin: "Default", port });
+  const b = await openClient(browser, { skin: "GoldenChamp", port });
+  const c = await openClient(browser, { skin: "MechaBoxer", port });
+  await openMM(a); await a.click("#mm-room-create");
+  await until(a, () => document.getElementById("mm-code").textContent.length === 5);
+  const code = await a.textContent("#mm-code");
+  if (SHOTS) await a.screenshot({ path: `${SHOTS}/room.png` });
+  await openMM(b);
+  await b.fill("#mm-room-input", "ZZZZZ"); await b.click("#mm-room-join");
+  check("없는 방 코드는 안내 표시", await until(b, () => document.getElementById("mm-status").textContent.includes("방을 찾지")));
+  await b.fill("#mm-room-input", ""); await b.type("#mm-room-input", code.toLowerCase());
+  await b.press("#mm-room-input", "Enter");
+  check("방 코드로 친구와 대전", (await active(a)) && (await active(b)), code);
+  await b.click("#btn-lobby");
+  check("상대가 나가면 남은 쪽 승리", await until(a, () => document.getElementById("cb-sub").textContent.includes("나갔습니다"), 4000));
+  await until(a, () => __T.mode === "Lobby");
+
+  await Promise.all([openMM(a), openMM(b), openMM(c)]);
+  await sleep(9000);
+  const on = await Promise.all([a, b, c].map(p => p.evaluate(() => __T.mode)));
+  check("셋이 동시에 찾으면 둘만 매칭", on.filter(m => m === "Online").length === 2, on.join());
+  const waiting = [a, b, c][on.indexOf("Lobby")];
+  const playing = [a, b, c].filter(p => p !== waiting);
+  check("남은 한 명에게 AI 대전 제안", await until(waiting, () => document.getElementById("mm-actions").style.display === "flex", 8000));
+  const d = await openClient(browser, { skin: "FrostKnight", port });
+  await openMM(d);
+  check("제안이 떠 있어도 새 상대와 매칭", (await active(waiting)) && (await active(d)));
+
+  await playing[0].evaluate(() => { window.requestAnimationFrame = () => 0; });
+  check("응답이 끊긴 상대를 감지", await until(playing[1], () => document.getElementById("cb-title").textContent === "DISCONNECTED", 9000));
+  check("연결 끊김 뒤 로비 복귀", await until(playing[1], () => __T.mode === "Lobby", 6000));
+  const errs = [a, b, c, d].flatMap(p => p.errors);
+  check("실행 오류 없음", errs.length === 0, errs.join(" | "));
+  for (const p of [a, b, c, d]) await p.context().close();
+
+  const e = await openClient(browser, { skin: "Default", port: port + 1 });
+  await openMM(e);
+  check("서버에 못 붙으면 안내 표시", await until(e, () => document.getElementById("mm-status").textContent.includes("연결할 수 없습니다")));
+  await e.click("#mm-cancel");
+  await e.click("#m-play"); await e.click('[data-mode="AI"]');
+  check("AI 대전은 그대로 동작", await until(e, () => __T.mode === "AI" && __T.phase === "Active"));
+  await e.context().close();
+}
+
+// 인자로 fast, lag, rooms 중 하나를 주면 그 시나리오만 실행한다. 기본은 전체 동시 실행.
+(async () => {
+  const picked = process.argv[2] ? [process.argv[2]] : Object.keys(PORTS);
+  for (const k of picked) PeerServer({ port: PORTS[k], host: "127.0.0.1", path: "/" });
+  const browser = await chromium.launch({ args: ["--disable-features=WebRtcHideLocalIpsWithMdns", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
+  const run = { fast: p => fight(browser, 0, p), lag: p => fight(browser, 70, p), rooms: p => rooms(browser, p) };
+  const results = await Promise.allSettled(picked.map(k => run[k](PORTS[k])));
+  for (const r of results) if (r.status === "rejected") { failed += 1; console.log("FAIL ", r.reason); }
+  await browser.close();
+  console.log(failed ? `\n${failed}개 실패` : "\n모두 통과");
+  process.exit(failed ? 1 : 0);
+})();
