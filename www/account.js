@@ -272,6 +272,9 @@ window.ACCOUNT = (() => {
     if (syncing) await syncing.catch(() => {});
     const r = await request(DOC_URL + uid, { method: "DELETE", headers: { Authorization: `Bearer ${auth.idToken}` } });
     if (!r.ok && r.status !== 404) throw fail(`SAVE_${r.status}`);
+    // 순위표에서도 지운다. 403은 서버에 랭킹 규칙이 아직 게시되지 않은 경우라 지울 것이 없다
+    const rank = await request(`${DOCS_URL}/ranks/${uid}`, { method: "DELETE", headers: { Authorization: `Bearer ${auth.idToken}` } });
+    if (!rank.ok && rank.status !== 404 && rank.status !== 403) throw fail(`SAVE_${rank.status}`);
     await authCall("delete", { idToken: auth.idToken });
     clearSession();
     emit();
