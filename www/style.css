@@ -172,9 +172,17 @@ html, body {
 .skin-card .sk-name { font-size: 13px; font-weight: 900; }
 #shop-preview {
   background: var(--panel); border: 2px solid var(--cream); padding: 12px;
-  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; overflow-y: auto;
 }
-#previewCanvas { width: 180px; height: 180px; image-rendering: pixelated; background: #120D18; border: 2px solid var(--wood); }
+#prev-action { margin-top: auto; }
+#p-skills { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.ps-dmg { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 900; }
+.ps-dmg i { flex: 1; height: 10px; background: #120D18; border: 2px solid var(--wood); }
+.ps-dmg u { display: block; height: 100%; background: var(--amber); }
+.ps-row { display: flex; gap: 8px; font-size: 12px; line-height: 1.35; }
+.ps-row p { margin: 1px 0 0; font-size: 11px; color: var(--muted); }
+.ps-key { flex: none; width: 20px; height: 20px; display: grid; place-items: center; background: var(--amber); color: var(--ink); font-weight: 900; font-size: 11px; }
+#previewCanvas { flex: none; width: 128px; height: 128px; image-rendering: pixelated; background: #120D18; border: 2px solid var(--wood); }
 
 /* Bottom Arcade Control Deck (PC Key Visual + Mobile Touch) */
 #control-deck {
@@ -281,6 +289,10 @@ html, body {
   animation: radarPulse 1.6s infinite ease-out;
 }
 .mm-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+#mm-code { font-size: 34px; font-weight: 900; letter-spacing: 8px; color: #78D8FF; user-select: text; }
+.mm-room { display: flex; gap: 8px; width: 100%; border-top: 1px solid rgba(228,240,220,0.35); padding-top: 12px; }
+.mm-room .px-btn { flex: 1 1 auto; justify-content: center; white-space: nowrap; }
+#mm-room-input { flex: 1 1 90px; min-width: 0; width: 90px; background: var(--ink); color: var(--text); border: 2px solid var(--cream); padding: 6px 8px; font-size: 15px; font-weight: 900; text-align: center; text-transform: uppercase; }
 @keyframes radarPulse {
   from { transform: scale(0.35); opacity: 1; }
   to { transform: scale(1.25); opacity: 0; }
@@ -340,3 +352,83 @@ html, body {
 #tut-body { padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #tut-msg { font-size: 14px; font-weight: 900; color: var(--cream); }
 #tut-prog { font-size: 13px; font-weight: 900; color: var(--amber); white-space: nowrap; }
+
+/* Pause Menu, Opponent Super Gauge, Low-HP Warning */
+#pause-overlay {
+  position: absolute; inset: 0; z-index: 70; background: rgba(8, 5, 12, 0.72);
+  display: none; align-items: center; justify-content: center;
+}
+#pause-overlay.open { display: flex; }
+#pause-modal { width: min(460px, 92vw); max-height: 94vh; overflow-y: auto; }
+#pause-body { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+#pause-body .px-btn { justify-content: center; }
+#pause-keys { white-space: pre-line; font-size: 11px; line-height: 1.7; color: var(--muted); margin-top: 4px; }
+#btn-pause { display: none; }
+#top-center[style*="flex"] ~ #top-right #btn-pause { display: flex; }
+.mini-ult { height: 6px; margin-top: 3px; background: var(--ink); border: 1px solid var(--cream); display: flex; justify-content: flex-end; }
+#p2-ult { height: 100%; width: 0; background: var(--rose); }
+#p2-ult.full { background: var(--amber); }
+.hp-fill.low { animation: hpLow 0.45s infinite alternate; }
+@keyframes hpLow { from { filter: brightness(1); } to { filter: brightness(1.7); } }
+
+/* Phones held upright: two-row deck, HP bars on their own row */
+@media (max-width: 600px) and (orientation: portrait) {
+  #btn-crt, #btn-bgm, #btn-sfx { display: none; }
+  #hud-top { flex-wrap: wrap; row-gap: 8px; }
+  #top-center { order: 3; flex: 1 0 100%; }
+  .hp-wrap { flex: 1; width: auto; min-width: 0; }
+  #control-deck { width: calc(100vw - 16px); flex-wrap: wrap; justify-content: space-between; padding: 8px 12px; gap: 8px; }
+  .gauge-col { order: -1; flex: 1 0 100%; flex-direction: row; gap: 12px; }
+  .gauge-col > div { flex: 1; }
+  .cab-btn { width: 52px; height: 52px; font-size: 11px; }
+  .pad-group { align-items: center; }
+  .pad-group:last-child { display: grid; grid-template-columns: repeat(3, 52px); gap: 8px; }
+  #btn-left, #btn-right { width: 60px; height: 60px; }
+  #lobby-ui { top: 42%; }
+  #side-menu { width: 160px; }
+  #play-panel { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: calc(100vw - 16px); max-height: 74vh; overflow-y: auto; z-index: 3; }
+  #tutorial-box { top: 112px; }
+  .shop-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  #shop-preview { order: -1; gap: 6px; padding: 8px; }
+  #previewCanvas { width: 96px; height: 96px; }
+  #shop-modal .px-titlebar { flex-wrap: wrap; gap: 4px; }
+  #vs-overlay { gap: 8px; }
+  .vs-card { width: 34vw; padding: 8px; }
+  .vs-card canvas { width: 26vw; height: 26vw; }
+  .vs-emblem { font-size: 26px; padding: 6px 10px; }
+  #cs-left-cv, #cs-right-cv { width: 130px; height: 130px; }
+}
+
+/* Phones held sideways: compact menu, buttons under the thumbs */
+@media (max-height: 480px) and (orientation: landscape) {
+  #btn-crt, #btn-bgm, #btn-sfx { display: none; }
+  .hp-wrap { width: 24vw; }
+  #control-deck { width: calc(100vw - 24px); justify-content: space-between; padding: 6px 14px; bottom: 6px; }
+  .cab-btn { width: 52px; height: 52px; }
+  #lobby-ui { top: 58px; transform: none; align-items: flex-start; }
+  #side-menu { width: 150px; padding-bottom: 4px; }
+  #side-menu .btn-col { gap: 5px; padding: 6px; }
+  #side-menu .px-btn { padding: 2px 8px; font-size: 13px; }
+  #play-panel { max-height: calc(100vh - 68px); overflow-y: auto; }
+  .mode-card { padding: 5px 10px; }
+  #tutorial-box { top: 58px; }
+  #cs-left-cv, #cs-right-cv { width: 130px; height: 130px; }
+
+/* Victory Quote Box (covers the control deck while the winner poses) */
+#win-quote {
+  position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 36;
+  width: min(720px, 94vw); min-height: 104px; display: none; align-items: center; gap: 14px;
+  padding: 8px 16px; cursor: pointer; border-color: var(--amber); background: #1C1524;
+}
+#win-quote.open { display: flex; animation: wq-in 0.22s ease-out; }
+#wq-cv { width: 88px; height: 88px; image-rendering: pixelated; flex: none; }
+#wq-body { flex: 1; min-width: 0; }
+#wq-head { display: flex; gap: 10px; align-items: center; font-size: 13px; font-weight: 900; color: var(--amber); }
+#wq-tag { background: var(--rose); color: var(--cream); padding: 1px 8px; font-size: 11px; letter-spacing: 1px; }
+#wq-text { margin-top: 6px; font-size: 17px; font-weight: 900; line-height: 1.45; color: var(--cream); word-break: keep-all; }
+#wq-hint { margin-top: 4px; font-size: 11px; font-weight: 800; color: var(--muted); text-align: right; }
+@keyframes wq-in { from { transform: translate(-50%, 24px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@media (max-width: 760px) {
+  #wq-text { font-size: 14px; }
+  #wq-cv { width: 68px; height: 68px; }
+}

@@ -52,6 +52,14 @@ window.AUDIO = (() => {
     return bgmMuted;
   }
 
+  // Stops the music while the app is in the background
+  let resumeBGM = false;
+  function setHidden(hidden) {
+    if (!bgm) return;
+    if (hidden) { resumeBGM = !bgm.paused; bgm.pause(); }
+    else if (resumeBGM && !bgmMuted) { resumeBGM = false; bgm.play().catch(() => {}); }
+  }
+
   function toggleSFX() {
     sfxMuted = !sfxMuted;
     return sfxMuted;
@@ -99,6 +107,12 @@ window.AUDIO = (() => {
   function sfx(name) {
     if (sfxMuted || sfxVol <= 0.001) return;
     switch (name) {
+      case "Whoosh":
+        playTone(1500, 700, 0.07, "sine", 0.10, true);
+        break;
+      case "WhooshHeavy":
+        playTone(900, 380, 0.13, "sine", 0.15, true);
+        break;
       case "PunchLight":
         playTone(280, 95, 0.09, "square", 0.16);
         playTone(920, 320, 0.06, "sawtooth", 0.12, true);
@@ -169,7 +183,7 @@ window.AUDIO = (() => {
   }
 
   return {
-    init, unlockAndPlayBGM, toggleBGM, toggleSFX, setBGMVolume, setSFXVolume, sfx,
+    init, unlockAndPlayBGM, toggleBGM, toggleSFX, setBGMVolume, setSFXVolume, setHidden, sfx,
     isBGMMuted: () => bgmMuted, isSFXMuted: () => sfxMuted
   };
 })();

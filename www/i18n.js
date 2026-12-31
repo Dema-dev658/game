@@ -5,6 +5,11 @@ window.I18N = (() => {
 
   const DICT = {
     ko: {
+      pauseTitle: "일시정지",
+      pauseResume: "계속하기",
+      pauseSettings: "설정",
+      pauseLobby: "로비로 나가기",
+      pauseKeys: "1P  A D 이동 · Space 점프 · J 평타 · K 강공 · E 필살 · F 가드 · 왼쪽 Shift 대시\n2P  ← → 이동 · ↑ 점프 · , 평타 · . 강공 · / 필살 · ↓ 가드 · 오른쪽 Shift 대시\nP / Esc 일시정지",
       menu: "MENU",
       play: "플레이",
       shop: "상점",
@@ -96,17 +101,34 @@ window.I18N = (() => {
       aiHard: "지옥",
       setLang: "언어 (Language)",
       setReset: "기본값 초기화",
-      modeMatch: "위치 매칭 (실제 대전)",
-      modeMatchSub: "근처 플레이어 탐색 · 없으면 AI 선택 가능",
-      mmTitle: "📍 위치 기반 매칭",
-      mmSearching: "주변 실제 플레이어를 찾는 중...",
+      modeMatch: "🌐 온라인 대전 (실제 플레이어)",
+      modeMatchSub: "자동 매칭 · 친구 방 코드 · 3판 2선승",
+      mmTitle: "🌐 온라인 대전",
+      mmSearching: "대전 상대를 찾는 중...",
       mmWaitingReal: "실제 플레이어가 연결될 때까지 대기 중...",
-      mmNoPlayer: "현재 연결 가능한 실제 플레이어가 없습니다.\nAI와 플레이 하시겠습니까?",
+      mmNoPlayer: "아직 대기 중인 플레이어가 없습니다.\nAI와 플레이 하시겠습니까?",
       mmAcceptAI: "예, AI와 플레이 하겠습니다",
       mmDeclineWait: "거절 (실제 사람 대기)",
-      mmCancel: "매칭 취소"
+      mmCancel: "매칭 취소",
+      modeOnlineTag: "온라인 대전",
+      mmRoomCreate: "친구 방 만들기",
+      mmRoomJoin: "입장",
+      mmRoomPh: "방 코드",
+      mmRoomOpening: "방을 만드는 중...",
+      mmRoomReady: "친구에게 이 코드를 알려 주세요.\n입장을 기다리는 중...",
+      mmJoining: "방에 접속하는 중...",
+      mmNoRoom: "방을 찾지 못했거나 연결할 수 없습니다.\n코드를 확인해 주세요.",
+      mmBadCode: "방 코드 5자리를 입력해 주세요.",
+      mmOffline: "온라인 서버에 연결할 수 없습니다.\n인터넷 연결을 확인해 주세요.",
+      netOppLeft: "상대가 나갔습니다 · +50 C",
+      netLost: "상대와 연결이 끊겼습니다"
     },
     en: {
+      pauseTitle: "PAUSED",
+      pauseResume: "Resume",
+      pauseSettings: "Settings",
+      pauseLobby: "Quit to Lobby",
+      pauseKeys: "1P  A D move · Space jump · J light · K heavy · E super · F guard · Left Shift dash\n2P  ← → move · ↑ jump · , light · . heavy · / super · ↓ guard · Right Shift dash\nP / Esc pause",
       menu: "MENU",
       play: "Play",
       shop: "Shop",
@@ -198,17 +220,34 @@ window.I18N = (() => {
       aiHard: "Hard",
       setLang: "Language",
       setReset: "Reset Defaults",
-      modeMatch: "Nearby Matchmaking",
-      modeMatchSub: "Find real players · AI fallback prompt",
-      mmTitle: "📍 NEARBY MATCHMAKING",
-      mmSearching: "Searching for nearby real players...",
+      modeMatch: "🌐 Online Versus",
+      modeMatchSub: "Auto match · Friend room code · Best of 3",
+      mmTitle: "🌐 ONLINE VERSUS",
+      mmSearching: "Searching for an opponent...",
       mmWaitingReal: "Waiting until a real player connects...",
-      mmNoPlayer: "No real players are available right now.\nWould you like to play against AI?",
+      mmNoPlayer: "No players are waiting right now.\nWould you like to play against AI?",
       mmAcceptAI: "Yes, play with AI",
       mmDeclineWait: "Decline (Wait for real player)",
-      mmCancel: "Cancel"
+      mmCancel: "Cancel",
+      modeOnlineTag: "Online",
+      mmRoomCreate: "Create Room",
+      mmRoomJoin: "Join",
+      mmRoomPh: "CODE",
+      mmRoomOpening: "Creating a room...",
+      mmRoomReady: "Share this code with a friend.\nWaiting for them to join...",
+      mmJoining: "Joining the room...",
+      mmNoRoom: "Room not found or connection failed.\nPlease check the code.",
+      mmBadCode: "Enter the 5-character room code.",
+      mmOffline: "Cannot reach the online server.\nPlease check your internet connection.",
+      netOppLeft: "Opponent left · +50 C",
+      netLost: "Connection to opponent lost"
     },
     ja: {
+      pauseTitle: "ポーズ",
+      pauseResume: "つづける",
+      pauseSettings: "設定",
+      pauseLobby: "ロビーに戻る",
+      pauseKeys: "1P  A D 移動 · Space ジャンプ · J 弱 · K 強 · E 必殺 · F ガード · 左Shift ダッシュ\n2P  ← → 移動 · ↑ ジャンプ · , 弱 · . 強 · / 必殺 · ↓ ガード · 右Shift ダッシュ\nP / Esc ポーズ",
       menu: "メニュー",
       play: "プレイ",
       shop: "ショップ",
@@ -300,17 +339,34 @@ window.I18N = (() => {
       aiHard: "地獄",
       setLang: "言語 (Language)",
       setReset: "初期設定に戻す",
-      modeMatch: "位置マッチング (対人戦)",
-      modeMatchSub: "近くのプレイヤーを検索 · いなければAI選択可",
-      mmTitle: "📍 位置マッチング",
-      mmSearching: "近くのプレイヤーを検索中...",
+      modeMatch: "🌐 オンライン対戦",
+      modeMatchSub: "自動マッチ · フレンド部屋コード · 2本先取",
+      mmTitle: "🌐 オンライン対戦",
+      mmSearching: "対戦相手を検索中...",
       mmWaitingReal: "実プレイヤーの接続を待機中...",
-      mmNoPlayer: "現在、近くに待機中のプレイヤーがいません。\nAIと対戦しますか？",
+      mmNoPlayer: "現在、待機中のプレイヤーがいません。\nAIと対戦しますか？",
       mmAcceptAI: "はい、AIとプレイします",
       mmDeclineWait: "拒否 (実プレイヤー待機)",
-      mmCancel: "キャンセル"
+      mmCancel: "キャンセル",
+      modeOnlineTag: "オンライン",
+      mmRoomCreate: "部屋を作る",
+      mmRoomJoin: "入室",
+      mmRoomPh: "コード",
+      mmRoomOpening: "部屋を作成中...",
+      mmRoomReady: "このコードを友達に伝えてください。\n入室を待っています...",
+      mmJoining: "部屋に接続中...",
+      mmNoRoom: "部屋が見つからないか、接続できません。\nコードを確認してください。",
+      mmBadCode: "5文字の部屋コードを入力してください。",
+      mmOffline: "オンラインサーバーに接続できません。\nインターネット接続を確認してください。",
+      netOppLeft: "相手が退出しました · +50 C",
+      netLost: "相手との接続が切れました"
     },
     zh: {
+      pauseTitle: "暂停",
+      pauseResume: "继续",
+      pauseSettings: "设置",
+      pauseLobby: "返回大厅",
+      pauseKeys: "1P  A D 移动 · Space 跳跃 · J 轻击 · K 重击 · E 必杀 · F 防御 · 左Shift 冲刺\n2P  ← → 移动 · ↑ 跳跃 · , 轻击 · . 重击 · / 必杀 · ↓ 防御 · 右Shift 冲刺\nP / Esc 暂停",
       menu: "菜单",
       play: "开始游戏",
       shop: "商店",
@@ -402,15 +458,27 @@ window.I18N = (() => {
       aiHard: "地狱",
       setLang: "语言 (Language)",
       setReset: "恢复默认",
-      modeMatch: "附近匹配 (真人对战)",
-      modeMatchSub: "搜索附近玩家 · 无人时可选择AI",
-      mmTitle: "📍 附近玩家匹配",
-      mmSearching: "正在搜索附近的真实玩家...",
+      modeMatch: "🌐 在线对战",
+      modeMatchSub: "自动匹配 · 好友房间码 · 三局两胜",
+      mmTitle: "🌐 在线对战",
+      mmSearching: "正在寻找对手...",
       mmWaitingReal: "正在等待真实玩家连接...",
-      mmNoPlayer: "当前附近没有可连接的真实玩家。\n是否与 AI 进行对战？",
+      mmNoPlayer: "当前没有等待中的玩家。\n是否与 AI 进行对战？",
       mmAcceptAI: "是，与 AI 对战",
       mmDeclineWait: "拒绝（继续等待真人）",
-      mmCancel: "取消匹配"
+      mmCancel: "取消匹配",
+      modeOnlineTag: "在线对战",
+      mmRoomCreate: "创建房间",
+      mmRoomJoin: "加入",
+      mmRoomPh: "房间码",
+      mmRoomOpening: "正在创建房间...",
+      mmRoomReady: "请把房间码告诉好友。\n正在等待加入...",
+      mmJoining: "正在加入房间...",
+      mmNoRoom: "找不到房间或无法连接。\n请检查房间码。",
+      mmBadCode: "请输入5位房间码。",
+      mmOffline: "无法连接在线服务器。\n请检查网络连接。",
+      netOppLeft: "对手已离开 · +50 C",
+      netLost: "与对手的连接已断开"
     }
   };
 
@@ -488,14 +556,23 @@ window.I18N = (() => {
     setText("lbl-set-aidiff", "setAiDiff");
     setText("lbl-set-lang", "setLang");
     setText("set-reset", "setReset");
+    setText("lbl-pause", "pauseTitle");
+    setText("pause-resume", "pauseResume");
+    setText("pause-settings", "pauseSettings");
+    setText("pause-lobby", "pauseLobby");
+    setText("pause-keys", "pauseKeys");
     setText("lbl-mm-title", "mmTitle");
     setText("mm-yes", "mmAcceptAI");
     setText("mm-no", "mmDeclineWait");
     setText("mm-cancel", "mmCancel");
+    setText("mm-room-create", "mmRoomCreate");
+    setText("mm-room-join", "mmRoomJoin");
+    const roomInput = document.getElementById("mm-room-input");
+    if (roomInput) roomInput.placeholder = t("mmRoomPh");
 
     const setBtn = (id, labelKey, keyTxt) => {
       const el = document.getElementById(id);
-      if (el) el.innerHTML = `${t(labelKey)}<br>${keyTxt}`;
+      if (el) el.innerHTML = `<i class="act-ic"></i><span class="act-lb">${t(labelKey)}</span><kbd>${keyTxt}</kbd>`;
     };
     setBtn("btn-left", "btnLeft", "A");
     setBtn("btn-right", "btnRight", "D");
