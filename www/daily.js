@@ -1,6 +1,6 @@
 // 2D ARCADE FIGHT — 일일 미션과 출석 보상
 // 진행은 save.daily 한 곳에 담기고 계정 저장(account.js)에 그대로 실려 다른 기기로 이어진다.
-//   { day: "2026-12-31", prog: { 미션id: 횟수 }, claimed: { 미션id: 받은 코인 }, att: { n: 누적 출석, days: { 날짜: 받은 코인 } } }
+//   { day: "2026-12-31", prog: { 미션id: 횟수 }, claimed: { 미션id: 받은 코인 }, log: { 날짜: 그날의 claimed }, att: { n: 누적 출석, days: { 날짜: 받은 코인 } } }
 // engine.js 는 hit / parry / ko / win / wave 와 render 만 부른다.
 window.DAILY = (() => {
   const store = window.SAVE_STORE, save = store.get();
@@ -53,7 +53,7 @@ window.DAILY = (() => {
   function normal(d) {
     d = d || {};
     const att = d.att || {};
-    return { day: d.day || "", prog: d.prog || {}, claimed: d.claimed || {}, att: { n: att.n || 0, days: att.days || {} } };
+    return { day: d.day || "", prog: d.prog || {}, claimed: d.claimed || {}, log: d.log || {}, att: { n: att.n || 0, days: att.days || {} } };
   }
   // 날짜가 바뀌었으면 미션을 새로 연다. 시간대 이동으로 하루 앞선 기록은 그대로 두고, 그보다 먼 미래 날짜는 시계 오류로 본다
   function state() {
@@ -90,7 +90,27 @@ window.DAILY = (() => {
     }
     const fresh = Object.keys(l.att.days).filter(k => c.att.days[k] === undefined && b.att.days[k] === undefined).length;
     out.att = { n: c.att.n + fresh, days: trim(union(c.att.days, l.att.days, b.att.days)) };
+    const cl = missionLog(c), ll = missionLog(l);
+    out.log = {};
+    for (const day of new Set([...Object.keys(cl), ...Object.keys(ll)])) out.log[day] = Object.assign({}, ll[day], cl[day]);
+    out.log = trim(out.log);
     return { daily: out, dup };
+  }
+  // 날짜별로 받은 미션 코인. log 가 없던 옛 저장은 그날의 claimed 로 채운다
+  function missionLog(d) {
+    const log = Object.assign({}, d.log);
+    if (d.day && Object.keys(d.claimed).length) log[d.day] = Object.assign({}, log[d.day], d.claimed);
+    return log;
+  }
+  // other 에는 받은 기록이 있지만 mine 에는 없는 보상의 코인 합계.
+  // 백업을 되돌려도 받은 기록은 남으므로, 그 몫의 코인도 남겨야 손해도 중복도 없다
+  function owed(mineRaw, otherRaw) {
+    const m = normal(mineRaw), o = normal(otherRaw), ml = missionLog(m), ol = missionLog(o);
+    let sum = 0;
+    const add = (have, got) => { for (const k of Object.keys(got)) if (!have || have[k] === undefined) sum += got[k]; };
+    add(m.att.days, o.att.days);
+    for (const day of Object.keys(ol)) add(ml[day], ol[day]);
+    return sum;
   }
   function trim(days) {
     const out = {};
@@ -143,6 +163,7 @@ window.DAILY = (() => {
     const m = missionsFor(d.day).find(x => x.id === id);
     if (id === "all" ? !allClaimed(d) : !m || count(d, m) < m.goal) return;
     d.claimed[id] = id === "all" ? COIN.all : m.coin;
+    d.log = trim(missionLog(d));
     pay(d.claimed[id]);
   }
   function waiting(d) {
@@ -256,5 +277,5 @@ window.DAILY = (() => {
   }
   if (typeof document !== "undefined" && document.getElementById("lobby-ui")) build();
 
-  return { hit, ko, win, parry: () => track("parry"), wave: () => track("wave"), render, close, merge, missionsFor, POOL, COIN, ATTEND };
+  return { hit, ko, win, parry: () => track("parry"), wave: () => track("wave"), render, close, merge, owed, missionsFor, POOL, COIN, ATTEND };
 })();

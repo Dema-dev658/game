@@ -2692,6 +2692,7 @@
     op.style.display = OPENING && mode === "Lobby" ? "" : "none";
     if (OPENING) op.textContent = OPENING.replayLabel();
     if (ENDINGS) ENDINGS.syncButton(mode === "Lobby");
+    if (window.BACKUP) window.BACKUP.syncButton(mode === "Lobby");
   }
   function openSettings() {
     AUDIO.sfx("Open");
