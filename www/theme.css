@@ -164,6 +164,7 @@ button, select, input { font-family: inherit; }
 #shop-preview { border: 0; background: var(--panel); overflow-y: auto; gap: 8px; }
 #previewCanvas { flex: none; border: 0; background: radial-gradient(circle at 50% 70%, #5A4C92, var(--ink) 72%); box-shadow: 0 0 0 3px var(--line); }
 #prev-name { font-size: 16px !important; }
+#prev-action { position: sticky; bottom: 0; flex: none; }
 
 /* Settings and dialogs */
 #acc-overlay { background: rgba(14, 11, 26, 0.80); }
@@ -234,6 +235,6 @@ button, select, input { font-family: inherit; }
   #cs-left-cv, #cs-right-cv { width: 150px; height: 150px; }
   #cs-text { padding: 12px 18px; min-height: 60px; }
   #shop-modal { height: 94vh; }
-  #previewCanvas { width: 110px; height: 110px; }
+  #previewCanvas { width: 76px; height: 76px; }
   .vs-card canvas { width: 180px; height: 180px; } .vs-emblem { font-size: 72px; }
 }

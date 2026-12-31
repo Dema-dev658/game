@@ -750,7 +750,7 @@
     const c = document.getElementById(id).getContext("2d");
     c.imageSmoothingEnabled = false;
     c.clearRect(0, 0, 52, 52);
-    c.drawImage(img, (def.type === "8frame" ? 0 : def.col || 0) * 256 + 76, 14, 104, 104, 0, 0, 52, 52);
+    c.drawImage(img, (def.type === "8frame" ? 0 : def.col || 0) * 256 + 76, key === "EnemyRusher" ? 92 : 14, 104, 104, 0, 0, 52, 52);
   }
 
   function playCutscene(chapterTitle, lines, onDone) {
@@ -1016,13 +1016,13 @@
   function spawnWave(w) {
     fighters = fighters.filter(f => f.isPlayer);
     if (w % HIDDEN_WAVE === 0) { startHiddenBoss(w); return; }
-    const melee = 1 + Math.floor((w + 1) / 2);
+    const melee = Math.min(4, 1 + Math.floor((w + 1) / 3));
     const rusher = Math.min(3, Math.floor(w / 2) + 1);
     for (let i = 0; i < melee; i++) {
-      fighters.push(makeActor({ name: "강철 골렘", team: "B", monsterKey: "EnemyMelee", x: (i % 2 === 0 ? 1 : -1) * (280 + i * 55), facing: -1, maxHp: 55 + w * 14 }));
+      fighters.push(makeActor({ name: "강철 골렘", team: "B", monsterKey: "EnemyMelee", x: (i % 2 === 0 ? 1 : -1) * (280 + i * 55), facing: -1, maxHp: 55 + w * 10 }));
     }
     for (let i = 0; i < rusher; i++) {
-      fighters.push(makeActor({ name: "고블린 돌진병", team: "B", monsterKey: "EnemyRusher", x: (i % 2 === 0 ? -1 : 1) * (320 + i * 45), facing: 1, maxHp: 40 + w * 10 }));
+      fighters.push(makeActor({ name: "고블린 돌진병", team: "B", monsterKey: "EnemyRusher", x: (i % 2 === 0 ? -1 : 1) * (320 + i * 45), facing: 1, maxHp: 40 + w * 8 }));
     }
     if (w % 3 === 0) {
       fighters.push(makeActor({ name: "화염 오니 보스", isBoss: true, team: "B", monsterKey: "EnemyBoss", x: 340, facing: -1, maxHp: 210 + w * 40 }));
@@ -1073,7 +1073,7 @@
   function nextWave(rewardText) {
     const p1 = fighters.find(f => f.isPlayer);
     waveNum += 1;
-    if (p1) p1.hp = Math.min(p1.maxHp, p1.hp + 35);
+    if (p1) p1.hp = Math.min(p1.maxHp, p1.hp + 50);
     showBanner(`WAVE ${waveNum - 1} CLEAR!`, tx("{0} · 다음 WAVE {1}", rewardText, waveNum), 1.8);
     spawnWave(waveNum);
     updateHUDText();
