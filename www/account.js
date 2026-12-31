@@ -12,7 +12,7 @@ window.ACCOUNT = (() => {
   const DOC_URL = `${DOCS_URL}/users/`;
   const PUSH_DELAY = 15000;
   // 기기마다 다른 설정은 계정에 올리지 않는다
-  const DEVICE_KEYS = ["crtEnabled", "bgmMuted", "sfxMuted", "bgmVol", "sfxVol", "screenShake", "showDamage", "hitFlash", "aiDifficulty", "lang"];
+  const DEVICE_KEYS = ["crtEnabled", "bgmMuted", "sfxMuted", "bgmVol", "sfxVol", "screenShake", "showDamage", "hitFlash", "aiDifficulty", "lang", "introSeen"];
 
   // meta: { uid, email, nick, refreshToken, expired, synced, updateTime }
   // synced = 마지막으로 서버와 일치했던 진행 데이터(JSON 문자열)
@@ -193,11 +193,12 @@ window.ACCOUNT = (() => {
   }
 
   // ---- Public actions ------------------------------------------------------
-  async function openSession(auth, email, nick) {
+  async function openSession(auth, email, nick, isNew) {
     const token = auth.idToken;
     const relogin = !!meta && meta.uid === auth.localId;
     if (meta && !relogin) throw fail("OTHER_ACCOUNT");
-    const doc = await readDoc(auth.localId, token);
+    // 방금 만든 계정에는 저장 문서가 없다. 저장 서버가 잠시 안 되더라도 가입은 끝나게 읽지 않는다
+    const doc = isNew ? null : await readDoc(auth.localId, token);
     const next = { uid: auth.localId, email, nick, refreshToken: auth.refreshToken, synced: "", updateTime: "" };
     const local = localProgress();
     let merged = local;
@@ -217,7 +218,7 @@ window.ACCOUNT = (() => {
   }
   async function signUp(email, password, nick) {
     const auth = await authCall("signUp", { email, password, displayName: nick, returnSecureToken: true });
-    await openSession(auth, email, nick);
+    await openSession(auth, email, nick, true);
   }
   function nickFromToken(token) {
     try {

@@ -1,6 +1,6 @@
 // 2D ARCADE FIGHT — Data, Story Cutscenes & Persistent Save
 window.GAME_DATA = {
-  APP_VERSION: "2.13.0",
+  APP_VERSION: "2.15.0",
   GITHUB_REPO: "Dema-dev658/game",
   RELEASES_URL: "https://github.com/Dema-dev658/game/releases/latest",
   FIGHTERS: [
@@ -113,6 +113,7 @@ window.SAVE_STORE = (() => {
     hitFlash: true,
     aiDifficulty: "normal",
     tutorialDone: false,
+    introSeen: false,
     lang: ""
   };
   let data = JSON.parse(JSON.stringify(defaults));
