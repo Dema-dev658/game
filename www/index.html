@@ -154,6 +154,17 @@
     </div>
   </div>
 
+  <!-- Victory Quote Box -->
+  <div id="win-quote" class="px-win">
+    <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
+    <canvas id="wq-cv" width="96" height="96"></canvas>
+    <div id="wq-body">
+      <div id="wq-head"><span id="wq-tag">WINNER</span><span id="wq-name"></span></div>
+      <div id="wq-text"></div>
+      <div id="wq-hint"></div>
+    </div>
+  </div>
+
   <!-- VS Intro Overlay -->
   <div id="vs-overlay">
     <div class="px-win vs-card"><div class="rivet r-tl"></div><div class="rivet r-br"></div><canvas id="vs-p1-cv" width="150" height="150"></canvas><div id="vs-p1-name" style="font-weight:900;color:var(--rose);margin-top:6px">1P</div></div>
@@ -325,6 +336,7 @@
 
 <script src="data.js"></script>
 <script src="i18n.js"></script>
+<script src="lines.js"></script>
 <script src="audio.js"></script>
 <script src="vendor/peerjs.min.js"></script>
 <script src="net.js"></script>
