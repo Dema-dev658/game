@@ -297,7 +297,7 @@ window.AUDIO = (() => {
         playTone(280, 95, 0.09, "square", 0.16);
         playTone(920, 320, 0.06, "sawtooth", 0.12, true);
         break;
-      case "Uppercut": case "Kick": case "Grab": case "Beam": case "Clash":
+      case "Uppercut": case "Kick": case "Taunt": case "Grab": case "Beam": case "Clash":
       case "PunchHeavy":
         playTone(190, 46, 0.19, "sawtooth", 0.24);
         playTone(640, 140, 0.14, "square", 0.18, true);

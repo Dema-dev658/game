@@ -199,10 +199,10 @@ window.FX = (() => {
     const key = `${spr.img.src}|${spr.sx}|${spr.sy}|${color}`;
     let cv = tints.get(key);
     if (cv) return cv;
-    cv = document.createElement("canvas"); cv.width = cv.height = 256;
+    cv = document.createElement("canvas"); cv.width = cv.height = spr.sw;
     const c = cv.getContext("2d");
-    c.drawImage(spr.img, spr.sx, spr.sy, spr.sw, spr.sh, 0, 0, 256, 256);
-    c.globalCompositeOperation = "source-atop"; c.fillStyle = color; c.fillRect(0, 0, 256, 256);
+    c.drawImage(spr.img, spr.sx, spr.sy, spr.sw, spr.sh, 0, 0, spr.sw, spr.sw);
+    c.globalCompositeOperation = "source-atop"; c.fillStyle = color; c.fillRect(0, 0, spr.sw, spr.sw);
     if (tints.size >= 80) tints.delete(tints.keys().next().value);
     tints.set(key, cv);
     return cv;

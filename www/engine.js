@@ -265,7 +265,7 @@
     const mf = actor.m && actor.hp > 0 ? MOTION.frame(actor) : null;
     if (mf) {
       const extImg = mf.ext !== null && def.ext ? images[def.ext] : null;
-      if (extImg && extImg.complete && extImg.naturalWidth > 0) return { img: extImg, sx: (mf.ext % 4) * 256, sy: (mf.ext >> 2) * 256, sw: 256, sh: 256 };
+      if (extImg && extImg.complete && extImg.naturalWidth > 0) return { img: extImg, sx: (mf.ext % 4) * 320, sy: (mf.ext >> 2) * 320, sw: 320, sh: 320 }; // 팔다리를 뻗은 자세가 들어가도록 칸이 더 크다
       return { img, sx: mf.base[0] * 256, sy: mf.base[1] * 256, sw: 256, sh: 256 };
     }
     let col = 0, row = 0;
@@ -345,6 +345,14 @@
     else if (name === "arrive" && !a.isDummy) {
       if (big) { FX.smash(a.x, elOf(a)); AUDIO.sfx("Land"); } else { FX.wave(a.x, 90); FX.dust(a.x, 0, 0, 7); }
     } else if (name === "taunt") { FX.taunt(a); FX.burst(a.x + a.facing * 20, 110, elOf(a), 5, 150); AUDIO.sfx("Taunt"); }
+  }
+
+  // 세게 밀려 벽에 부딪힌 순간의 연출 (위치나 데미지는 그대로)
+  function wallHit(a) {
+    if (a.wallT > 0 || Math.abs(a.vx) < 200 || a.vx * a.x <= 0 || (a.x > STAGE_MIN_X && a.x < STAGE_MAX_X)) return;
+    a.wallT = 0.6; FX.wall(a); AUDIO.sfx("WallHit");
+    a.squashX = 0.72; a.squashY = 1.16;
+    if (save.screenShake !== false) { shakeTime = Math.max(shakeTime, 0.18); shakeMag = Math.max(shakeMag, 9); }
   }
 
   // Human attack input: turns toward an enemy behind you and buffers early presses
@@ -1472,7 +1480,7 @@
       if (a.isDummy && a.hp < a.maxHp && dummyHideTimer < 2.2) { a.hp = a.maxHp; a.x = mode === "Tutorial" ? 140 : 180; }
 
       if (a.hp <= 0) {
-        stepDown(a, simDt);
+        stepDown(a, simDt); wallHit(a);
         continue;
       }
       a.down = false;
@@ -1574,12 +1582,7 @@
       else if (Math.abs(a.vx) > 25) { if (a.state !== "Walk") { a.state = "Walk"; a.stateTime = 0; } }
       else a.state = "Idle";
 
-      // 세게 밀려 벽에 부딪힌 순간 (위치나 데미지는 그대로)
-      if (a.stun > 0 && a.wallT <= 0 && Math.abs(a.vx) > 230 && (a.x <= STAGE_MIN_X || a.x >= STAGE_MAX_X) && a.vx * a.x > 0) {
-        a.wallT = 0.5; FX.wall(a); AUDIO.sfx("WallHit");
-        a.squashX = 0.72; a.squashY = 1.16;
-        if (save.screenShake !== false) { shakeTime = Math.max(shakeTime, 0.18); shakeMag = Math.max(shakeMag, 9); }
-      }
+      if (a.stun > 0) wallHit(a);
       MOTION.step(a, simDt, phase === "Active" && mode !== "Lobby" && mode !== "Tutorial", motionEvent);
     }
 
@@ -2245,7 +2248,8 @@
       ctx.rotate((af.rot || 0) * af.facing);
       ctx.scale(af.facing, 1);
       const ghost = FX.tint(af, af.color);
-      if (ghost) ctx.drawImage(ghost, -sz * 0.5, -sz * 0.5, sz, sz);
+      const gs = sz * af.sw / 256;
+      if (ghost) ctx.drawImage(ghost, -gs * 0.5, -gs * 0.5, gs, gs);
       ctx.restore();
     }
 
@@ -2266,7 +2270,7 @@
       ctx.fillStyle = "rgba(10, 6, 14, 0.58)";
       ctx.beginPath();
       ctx.globalAlpha = downAlpha;
-      ctx.ellipse(ax + a.facing * a.m.ox * 0.6, 4, (fallen ? 44 + 22 * Math.sin(a.downRot) : 44) * a.scale * shScale, 11 * shScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(ax + (fallen ? 0 : a.facing * a.m.ox * 0.6), 4, (fallen ? 44 + 22 * Math.sin(a.downRot) : 44) * a.scale * shScale, 11 * shScale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
 
@@ -2308,13 +2312,14 @@
       else MOTION.apply(ctx, a, sz * 0.46);
 
       if (spr.img && spr.img.complete && spr.img.naturalWidth > 0) {
+        const ds = sz * spr.sw / 256;
         const shade = koShot ? FX.tint(spr, "#14060C") : null;
-        if (shade) ctx.drawImage(shade, -sz * 0.5, -sz * 0.5, sz, sz);
-        else ctx.drawImage(spr.img, spr.sx, spr.sy, spr.sw, spr.sh, -sz * 0.5, -sz * 0.5, sz, sz);
+        if (shade) ctx.drawImage(shade, -ds * 0.5, -ds * 0.5, ds, ds);
+        else ctx.drawImage(spr.img, spr.sx, spr.sy, spr.sw, spr.sh, -ds * 0.5, -ds * 0.5, ds, ds);
         if (a.flash > 0 && !shade && save.hitFlash !== false) {
           const white = FX.tint(spr, "#FFFFFF");
           ctx.globalAlpha = Math.min(0.8, Math.max(0, a.flash - 0.03) * 9);
-          if (white) ctx.drawImage(white, -sz * 0.5, -sz * 0.5, sz, sz);
+          if (white) ctx.drawImage(white, -ds * 0.5, -ds * 0.5, ds, ds);
         }
       } else {
         // Failsafe 16-bit silhouette if an image ever fails to decode

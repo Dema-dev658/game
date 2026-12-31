@@ -2,7 +2,7 @@
 // 전투 판정, 위치, 온라인 메시지는 건드리지 않는다. 각 기기가 a.state 같은 전투 상태를 보고 스스로 계산하므로
 // 온라인에서도 양쪽에 같은 동작이 나온다. 결과는 a.m(몸의 기울기와 위치)과 frame(a)(그림 칸)이다.
 //
-// 추가 그림: data.js의 파이터에 ext: "assets/fighters/ext_이름.png"를 넣으면 아래 EXT 순서의 4x2 시트를 쓴다.
+// 추가 그림: data.js의 파이터에 ext: "assets/fighters/ext_이름.png"를 넣으면 아래 EXT 순서의 4x2 시트(320px 칸)를 쓴다.
 // 없으면 기본 8프레임으로 대신한다.
 window.MOTION = (() => {
   const EXT = { guard: 0, kick: 1, upper: 2, dash: 3, crouch: 4, air: 5, bent: 6, taunt: 7 };
@@ -28,7 +28,7 @@ window.MOTION = (() => {
     a.move = "jab"; a.swings = 0;
     a.entryT = 0; a.landT = 0; a.landHard = false; a.skidT = 0; a.recT = 0; a.blockT = 0; a.wallT = 0; a.idleT = 0;
     a.airHurt = false; a.hurtHard = false; a.stepT = 0;
-    a.was = { y: 0, vx: 0, swing: false };
+    a.was = { peak: 0, vx: 0, swing: false };
   }
 
   // performAttack이 부른다. 같은 버튼도 상황(콤보 단계, 공중, 대시)에 따라 다른 동작이 된다
@@ -151,11 +151,13 @@ window.MOTION = (() => {
       a.entryT += dt;
       if (a.entryT >= ENTRY) { a.landT = 0.14; a.landHard = styleOf(a).form === "heavy"; fire("arrive", a); }
     }
-    if (ground && w.y > 24) {
+    w.peak = Math.max(w.peak, a.y);
+    if (a.y <= 0 && w.peak > 24) {
       const fell = a.airHurt;
-      a.landHard = fell || w.y > 60; a.landT = fell ? 0.24 : 0.11; a.airHurt = false;
+      a.landHard = fell || w.peak > 170; a.landT = fell ? 0.24 : 0.11; a.airHurt = false;
       fire(fell ? "getup" : "land", a);
     }
+    if (a.y <= 0) w.peak = 0;
     if (a.stun <= 0 && ground) a.airHurt = false;
     if (w.swing && !swinging && a.stun <= 0) a.recT = 0.10;
     if (ground && a.state === "Idle" && Math.abs(w.vx) > 300 && Math.abs(a.vx) < 60 && a.stun <= 0) { a.skidT = 0.15; fire("skid", a); }
@@ -169,7 +171,7 @@ window.MOTION = (() => {
     if (before <= TAUNT_EVERY && a.idleT > TAUNT_EVERY) fire("taunt", a);
     if (a.idleT > TAUNT_EVERY + TAUNT) a.idleT = 0;
 
-    w.y = a.y; w.vx = a.vx; w.swing = swinging;
+    w.vx = a.vx; w.swing = swinging;
     ease(a, swinging || a.state === "Hurt" ? 0.55 : 0.30);
   }
 
