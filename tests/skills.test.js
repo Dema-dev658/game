@@ -54,7 +54,7 @@ async function use(page, key, dist = 90, shot = 0, name = "") {
   }, dist);
   await page.keyboard.press(key);
   if (shot && SHOTS) { await sleep(shot); await page.screenshot({ path: `${SHOTS}/${name}.png` }); }
-  await sleep(1650 - shot);
+  await sleep(1650); // 위의 watch(1.5초)가 끝난 뒤에 돌아가야 다음 기술의 타격이 두 번 기록되지 않는다
   return page.evaluate(() => {
     const direct = __log.hits.filter(h => h !== 2); // 2는 화상
     return { ...__log, count: direct.length, total: direct.reduce((a, b) => a + b, 0), meX: __T.f[0].x, dX: __T.f[1].x };
