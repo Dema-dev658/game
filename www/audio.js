@@ -18,7 +18,9 @@ window.AUDIO = (() => {
     // Menus and dialogue
     "Open", "Close", "Buy", "Equip", "Denied", "Type", "Search", "MatchFound",
     // Opening cinematic
-    "PhoneAlert", "Siren", "Jet", "Quake", "Fall", "Glitch", "Wake"];
+    "PhoneAlert", "Siren", "Jet", "Quake", "Fall", "Glitch", "Wake",
+    // Stage gimmicks
+    "GkWarn", "GkLantern", "GkThunder", "GkLava", "GkTrain", "GkVoid", "GkBoom", "GkWind"];
   // Repeated combat sounds vary slightly in pitch so they do not feel mechanical
   const VARIED = new Set(["Whoosh", "WhooshHeavy", "PunchLight", "PunchHeavy", "Guard", "Dash", "Jump", "Land", "Step", "Slash", "Kick", "BodyFall", "Type"]);
   const SFX_GAIN = 0.6;

@@ -6,7 +6,7 @@
 // 2:2에서는 모든 게스트가 호스트에게만 연결되고, 호스트가 서로의 메시지를 전달한다.
 window.NET = (() => {
   // 메시지 형식이나 대전 규칙이 바뀌면 PROTO를 올린다. 버전이 다른 클라이언트끼리는 서로 만나지 않는다.
-  const PROTO = 3;
+  const PROTO = 4;
   const PREFIX = `arcadefight2d-p${PROTO}-`;
   const SLOTS = 4;
   const LOBBY_TIMEOUT_MS = 9000;
@@ -257,6 +257,6 @@ window.NET = (() => {
     supported: () => !!(window.Peer && window.RTCPeerConnection),
     findMatch, hostRoom, joinRoom, startWithAI, keepWaiting, close, cancel: close, send, drop,
     normalizeCode: s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5),
-    getRtt: () => links.reduce((m, l) => Math.max(m, l.rtt), 0)
+    getRtt: seat => links.reduce((m, l) => (seat === undefined || l.seat === seat ? Math.max(m, l.rtt) : m), 0)
   };
 })();

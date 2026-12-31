@@ -42,7 +42,8 @@ async function openClient(browser, { skin, delay = 0, port }) {
   await page.route("**/engine.js", async route => {
     const src = fs.readFileSync(path.join(WWW, "engine.js"), "utf8");
     const end = src.lastIndexOf("})();");
-    const hook = "window.__T = { get mode(){return mode}, get phase(){return phase}, get net(){return net}, get f(){return fighters}, get wins(){return [p1Wins,p2Wins]}, set time(v){roundTimer=v}, save };\n";
+    // 기믹은 gimmicks.test.js에서 따로 확인하고, 여기서는 체력 비교를 흔들지 않게 끈다
+    const hook = "GIMMICK.step = () => {}; window.__T = { get mode(){return mode}, get phase(){return phase}, get net(){return net}, get f(){return fighters}, get wins(){return [p1Wins,p2Wins]}, set time(v){roundTimer=v}, save };\n";
     await route.fulfill({ contentType: "text/javascript", body: src.slice(0, end) + hook + src.slice(end) });
   });
   await page.route("https://api.github.com/**", r => r.abort());
@@ -57,6 +58,18 @@ const prompted = (p, ms) => until(p, () => document.getElementById("mm-actions")
 const active = p => until(p, () => __T.mode === "Online" && __T.phase === "Active");
 const state = p => p.evaluate(() => ({ mode: __T.mode, phase: __T.phase, wins: __T.wins, f: __T.f.map(a => ({ x: a.x, y: a.y, hp: a.hp, ult: a.ult, skin: a.skinId, name: a.name })) }));
 const setHp = (host, mine, opp) => host.evaluate(([m, o]) => { __T.f[0].hp = m; __T.f[1].hp = o; }, [mine, opp]);
+// 부하가 크면 게임이 느리게 돌아 보정이 늦게 끝난다. 정해진 시각에 한 번 재지 않고, 두 번 연달아 맞을 때까지 기다린다.
+// 정말 어긋났다면 저절로 맞지 않으므로 제한 시간 뒤에 실패한다.
+async function settled(measure, ok, ms = 6000) {
+  let streak = 0, v = await measure();
+  for (const end = Date.now() + ms; Date.now() < end; v = await measure()) {
+    streak = ok(v) ? streak + 1 : 0;
+    if (streak === 2) break;
+    await sleep(250);
+  }
+  return v;
+}
+const settledDrift = (a, b) => settled(() => drift(a, b), d => d < 15);
 async function drift(a, b) {
   const [x, y] = await Promise.all([state(a), state(b)]);
   return Math.max(Math.abs(x.f[0].x + y.f[1].x), Math.abs(x.f[1].x + y.f[0].x));
@@ -80,11 +93,13 @@ async function fight(browser, delay, port) {
   check("상대 이름이 전달됨", sa.f[1].name === sb.f[0].name && sb.f[1].name === sa.f[0].name, sa.f[1].name);
 
   const x0 = (await state(guest)).f[0].x;
-  await guest.keyboard.down("d"); await sleep(400); await guest.keyboard.up("d");
+  await guest.keyboard.down("d");
+  await guest.waitForFunction(x => __T.f[0].x - x > 60, x0, { timeout: 3000 }).catch(() => {});
+  await guest.keyboard.up("d");
   const x1 = (await state(guest)).f[0].x;
   check("게스트 입력이 즉시 움직임에 반영", x1 - x0 > 60, `${Math.round(x1 - x0)}px`);
   await guest.keyboard.press("Space"); await sleep(1200 + delay * 4);
-  const d1 = await drift(host, guest);
+  const d1 = await settledDrift(host, guest);
   check("이동과 점프 뒤 위치 일치", d1 < 15, `차이 ${d1.toFixed(1)}px`);
 
   await approach(guest); await sleep(300);
@@ -105,8 +120,8 @@ async function fight(browser, delay, port) {
     if (i % 6 === 0) await setHp(host, 100, 100);
   }
   await sleep(1500 + delay * 4);
+  const d2 = await settledDrift(host, guest);
   h = await state(host); g = await state(guest);
-  const d2 = await drift(host, guest);
   check("난타전 뒤 위치 일치", d2 < 15, `차이 ${d2.toFixed(1)}px`);
   check("난타전 뒤 체력과 게이지 일치", h.f[0].hp === g.f[1].hp && h.f[1].hp === g.f[0].hp && h.f[0].ult === g.f[1].ult && h.f[1].ult === g.f[0].ult);
 
@@ -117,7 +132,8 @@ async function fight(browser, delay, port) {
   check("게스트가 1라운드 승리", h.wins.join() === "0,1" && g.wins.join() === "1,0", `${h.wins} | ${g.wins}`);
   check("2라운드 시작", (await active(host)) && (await active(guest)));
   await host.evaluate(() => { __T.time = 1; });
-  await sleep(1500 + delay * 2);
+  const drawn = () => document.getElementById("cb-title").textContent.startsWith("DRAW") && __T.phase === "Over";
+  await Promise.all([until(host, drawn, 6000), until(guest, drawn, 6000)]);
   h = await state(host); g = await state(guest);
   check("동일 체력 시간 초과는 무승부", h.phase === "Over" && g.phase === "Over" && h.wins.join() === "0,1" && g.wins.join() === "1,0");
   check("무승부 뒤 재경기 시작", (await active(host)) && (await active(guest)));
@@ -143,7 +159,7 @@ async function skills(browser, port) {
   const same = async name => {
     const [x, y] = await Promise.all([state(a), state(b)]);
     check(`${name}: 체력 일치`, x.f[0].hp === y.f[1].hp && x.f[1].hp === y.f[0].hp, `${x.f[0].hp}/${x.f[1].hp}`);
-    const d = await drift(a, b);
+    const d = await settledDrift(a, b);
     check(`${name}: 위치 일치`, d < 15, `차이 ${d.toFixed(1)}px`);
     return x;
   };
@@ -227,14 +243,18 @@ async function rooms(browser, port) {
 // 2:2: 화면마다 좌우가 달라도 같은 자리의 캐릭터가 같은 위치와 체력이어야 한다.
 const seats = p => p.evaluate(() => ({ flip: __T.net.flip, bySeat: Object.fromEntries(__T.f.map(a => [a.seat, { x: a.x * __T.net.flip, hp: a.hp, ult: a.ult, me: a.isPlayer, remote: a.isRemote, team: a.team, skin: a.skinId }])) }));
 async function sameWorld(name, pages, tol) {
-  const all = await Promise.all(pages.map(seats));
-  let dx = 0, hpOk = true;
-  for (const v of all.slice(1)) for (const s of [0, 1, 2, 3]) {
-    dx = Math.max(dx, Math.abs(v.bySeat[s].x - all[0].bySeat[s].x));
-    hpOk = hpOk && Math.abs(v.bySeat[s].hp - all[0].bySeat[s].hp) < 0.01;
-  }
-  check(`${name}: 모든 화면의 위치 일치`, dx < tol, `차이 ${dx.toFixed(1)}px`);
-  check(`${name}: 모든 화면의 체력 일치`, hpOk, JSON.stringify(all.map(v => [0, 1, 2, 3].map(s => v.bySeat[s].hp))));
+  const compare = async () => {
+    const all = await Promise.all(pages.map(seats));
+    let dx = 0, hp = true;
+    for (const v of all.slice(1)) for (const s of [0, 1, 2, 3]) {
+      dx = Math.max(dx, Math.abs(v.bySeat[s].x - all[0].bySeat[s].x));
+      hp = hp && Math.abs(v.bySeat[s].hp - all[0].bySeat[s].hp) < 0.01;
+    }
+    return { dx, hp, list: all.map(v => [0, 1, 2, 3].map(s => `${Math.round(v.bySeat[s].x)}:${v.bySeat[s].hp}`).join(" ")) };
+  };
+  const v = await settled(compare, v => v.dx < tol && v.hp);
+  check(`${name}: 모든 화면의 위치 일치`, v.dx < tol, `차이 ${v.dx.toFixed(1)}px`);
+  check(`${name}: 모든 화면의 체력 일치`, v.hp, v.hp ? "" : v.list.join(" | "));
 }
 
 async function team(browser, port) {
@@ -255,7 +275,6 @@ async function team(browser, port) {
     await p.keyboard.down(dir); await sleep(60); await p.keyboard.up(dir);
     if (i % 4 === 0) await host.evaluate(() => { for (const f of __T.f) f.hp = f.maxHp; });
   }
-  await sleep(1800);
   await sameWorld("네 명 난타전", ps, 15);
 
   const quitter = ps.find(p => p !== host);
@@ -321,14 +340,19 @@ async function party(browser, port) {
   for (const p of [a, b, c]) await p.context().close();
 }
 
-// 인자로 fast, lag, rooms, skills, team, party 중 하나를 주면 그 시나리오만 실행한다. 기본은 전체 동시 실행.
+// 인자로 fast, lag, rooms, skills, team, party 중 하나를 주면 그 시나리오만 실행한다. 기본은 전체를 세 개씩 동시에 실행.
 (async () => {
   const picked = process.argv[2] ? [process.argv[2]] : Object.keys(PORTS);
   for (const k of picked) PeerServer({ port: PORTS[k], host: "127.0.0.1", path: "/" });
   const browser = await chromium.launch({ args: ["--disable-features=WebRtcHideLocalIpsWithMdns", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
   const run = { fast: p => fight(browser, 0, p), lag: p => fight(browser, 70, p), rooms: p => rooms(browser, p), skills: p => skills(browser, p), team: p => team(browser, p), party: p => party(browser, p) };
-  const results = await Promise.allSettled(picked.map(k => run[k](PORTS[k])));
-  for (const r of results) if (r.status === "rejected") { failed += 1; console.log("FAIL ", r.reason); }
+  const waiting = [...picked];
+  const worker = async () => {
+    for (let k; (k = waiting.shift());) {
+      try { await run[k](PORTS[k]); } catch (e) { failed += 1; console.log("FAIL ", k, e); }
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
   await browser.close();
   console.log(failed ? `\n${failed}개 실패` : "\n모두 통과");
   process.exit(failed ? 1 : 0);
