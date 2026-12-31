@@ -572,7 +572,7 @@ window.I18N = (() => {
 
     const setBtn = (id, labelKey, keyTxt) => {
       const el = document.getElementById(id);
-      if (el) el.innerHTML = `${t(labelKey)}<br>${keyTxt}`;
+      if (el) el.innerHTML = `<i class="act-ic"></i><span class="act-lb">${t(labelKey)}</span><kbd>${keyTxt}</kbd>`;
     };
     setBtn("btn-left", "btnLeft", "A");
     setBtn("btn-right", "btnRight", "D");

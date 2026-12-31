@@ -469,7 +469,9 @@
       }
       const cb = document.getElementById("combo-box");
       cb.style.display = "block";
-      document.getElementById("combo-num").textContent = String(comboCount);
+      const comboEl = document.getElementById("combo-num");
+      comboEl.textContent = String(comboCount);
+      if (comboEl.animate) comboEl.animate([{ transform: "scale(1.7)" }, { transform: "scale(1)" }], 140);
 
       if (vic.isDummy) {
         dummyComboHits += 1; dummyComboDmg += finalDmg; dummyHideTimer = 4.5;
@@ -632,6 +634,21 @@
     if (flip) { c.translate(cv.width, 0); c.scale(-1, 1); }
     c.drawImage(img, sx, sy, 256, 256, 0, 0, cv.width, cv.height);
     c.restore();
+  }
+
+  // Face close-up next to a health bar; redrawn only when the fighter changes
+  const faceKeys = {};
+  function drawFace(id, a) {
+    const key = a.monsterKey || a.skinId;
+    if (faceKeys[id] === key) return;
+    const def = a.monsterKey ? MONSTERS[a.monsterKey] : getFighterDef(a.skinId);
+    const img = images[def.sheet];
+    if (!img || !img.complete || img.naturalWidth === 0) return;
+    faceKeys[id] = key;
+    const c = document.getElementById(id).getContext("2d");
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, 52, 52);
+    c.drawImage(img, (def.type === "8frame" ? 0 : def.col || 0) * 256 + 76, 14, 104, 104, 0, 0, 52, 52);
   }
 
   function playCutscene(chapterTitle, lines, onDone) {
@@ -1486,8 +1503,11 @@
       if (p1Trail) p1Trail.style.width = p1Pct;
       document.getElementById("p1-hp").classList.toggle("low", p1.hp > 0 && p1.hp / p1.maxHp <= 0.25);
 
+      drawFace("p1-face", p1);
+
       const opp = fighters.find(f => f.team === "B" && !f.isDummy && f.hp > 0) || fighters.find(f => f.team === "B" && !f.isDummy);
       if (opp) {
+        drawFace("p2-face", opp);
         document.getElementById("p2-name").textContent = tx(opp.name);
         const p2Pct = `${Math.max(0, (opp.hp / opp.maxHp) * 100)}%`;
         document.getElementById("p2-hp").style.width = p2Pct;
@@ -1886,7 +1906,7 @@
       ctx.strokeStyle = "#EEB25C"; ctx.lineWidth = 2;
       ctx.strokeRect(tgX - tg.w * 0.5, -10, tg.w, 22);
       if (tg.overhead) continue; // label is drawn above the fighters instead
-      ctx.fillStyle = "#EEB25C"; ctx.font = "900 18px monospace"; ctx.textAlign = "center";
+      ctx.fillStyle = "#EEB25C"; ctx.font = "900 18px Galmuri11, monospace"; ctx.textAlign = "center";
       ctx.fillText(tx(tg.label), tgX, -26);
     }
 
@@ -1899,7 +1919,7 @@
       ctx.fillRect(dx - 14, dy - 14, 28, 28);
       ctx.strokeStyle = "#E4F0DC"; ctx.lineWidth = 2;
       ctx.strokeRect(dx - 14, dy - 14, 28, 28);
-      ctx.fillStyle = "#ECF4E4"; ctx.font = "900 12px monospace"; ctx.textAlign = "center";
+      ctx.fillStyle = "#ECF4E4"; ctx.font = "900 12px Galmuri11, monospace"; ctx.textAlign = "center";
       ctx.fillText(tx(d.label), dx, dy - 24);
     }
 
@@ -1990,21 +2010,21 @@
       // 1P / BOSS Overhead Marker
       if (a.isPlayer) {
         const bob = Math.sin(nowSecFull * 6) * 3;
-        ctx.fillStyle = "#000"; ctx.font = "900 13px monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = "#000"; ctx.font = "900 13px Galmuri11, monospace"; ctx.textAlign = "center";
         ctx.fillText("▼ 1P", ax + 1, ay - sz - 7 + bob);
         ctx.fillStyle = "#EEB25C";
         ctx.fillText("▼ 1P", ax, ay - sz - 8 + bob);
       } else if (a.isBoss) {
-        ctx.fillStyle = "#FF5844"; ctx.font = "900 14px monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = "#FF5844"; ctx.font = "900 14px Galmuri11, monospace"; ctx.textAlign = "center";
         ctx.fillText("★ BOSS", ax, ay - sz - 22);
       }
 
       if (a.isP2Local) {
-        ctx.fillStyle = "#8CC696"; ctx.font = "900 13px monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = "#8CC696"; ctx.font = "900 13px Galmuri11, monospace"; ctx.textAlign = "center";
         ctx.fillText("▼ 2P", ax, ay - sz - 8);
       } else if (a.aiTele > 0 && !a.isBoss && a.team === "B" && a.hp > 0) {
         // Wind-up cue: this is the moment to guard or parry
-        ctx.fillStyle = a.aiPat === "Ult" ? "#FF5844" : "#EEB25C"; ctx.font = "900 26px monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = a.aiPat === "Ult" ? "#FF5844" : "#EEB25C"; ctx.font = "900 26px Galmuri11, monospace"; ctx.textAlign = "center";
         ctx.fillText("!", ax, ay - sz - 18);
       }
 
@@ -2037,7 +2057,7 @@
         ctx.fillRect(ax - 46, 12, 92, 18);
         ctx.strokeStyle = "#EEB25C"; ctx.lineWidth = 1.5;
         ctx.strokeRect(ax - 46, 12, 92, 18);
-        ctx.fillStyle = "#EEB25C"; ctx.font = "900 11px monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = "#EEB25C"; ctx.font = "900 11px Galmuri11, monospace"; ctx.textAlign = "center";
         ctx.fillText(tx(a.title), ax, 25);
       }
     }
@@ -2046,7 +2066,7 @@
     for (const tg of telegraphs) {
       if (!tg.overhead) continue;
       const lx = tg.w > 600 ? 0 : tg.x - camX;
-      ctx.font = "900 24px monospace"; ctx.textAlign = "center";
+      ctx.font = "900 24px Galmuri11, monospace"; ctx.textAlign = "center";
       ctx.lineWidth = 6; ctx.strokeStyle = "#120D18"; ctx.strokeText(tg.label, lx, -186);
       ctx.fillStyle = "#FFD978"; ctx.fillText(tg.label, lx, -186);
     }
@@ -2132,7 +2152,7 @@
       ctx.globalAlpha = Math.max(0, pp.life / pp.max);
       ctx.translate(pp.x - camX, -pp.y);
       ctx.scale(popScale, popScale);
-      ctx.font = pp.big ? "900 24px monospace" : "900 17px monospace";
+      ctx.font = pp.big ? "900 24px Galmuri11, monospace" : "900 17px Galmuri11, monospace";
       ctx.textAlign = "center";
       ctx.fillStyle = "#000"; ctx.fillText(pp.text, 2, 2);
       ctx.fillStyle = pp.color; ctx.fillText(pp.text, 0, 0);
@@ -2252,7 +2272,7 @@
     for (const f of pool) {
       const owned = !!save.ownedSkins[f.id], eq = save.equippedSkin === f.id;
       const card = document.createElement("div");
-      card.className = "skin-card" + (selectedSkin === f.id ? " selected" : "");
+      card.className = `skin-card rar-${["일반", "희귀", "영웅", "전설"].indexOf(f.rarity)}` + (owned ? "" : " locked") + (selectedSkin === f.id ? " selected" : "");
       card.innerHTML = `<div class="sk-top"><span>${tx(f.rarity)}</span><span style="color:${eq ? "var(--amber)" : "var(--muted)"}">${eq ? t("equipped") : (owned ? t("owned") : f.price + " C")}</span></div><canvas width="72" height="72"></canvas><div class="sk-name">${tx(f.name)}</div>`;
       drawPortrait(card.querySelector("canvas"), f.id, false, false);
       card.onclick = () => { AUDIO.sfx("Click"); selectShopSkin(f.id); renderShopList(); };
@@ -2294,7 +2314,7 @@
     for (const s of STAGES) {
       const b = document.createElement("button");
       b.className = "px-btn stage-btn" + (save.selectedStage === s.id ? " active" : "");
-      b.textContent = tx(s.name);
+      b.innerHTML = `<span class="stage-thumb" style="background:linear-gradient(${s.sky.join(",")});border-bottom-color:${s.floor}"><i style="background:${s.sun}"></i></span><span>${tx(s.name)}</span>`;
       b.onclick = () => { AUDIO.sfx("Click"); save.selectedStage = s.id; store.save(); renderStages(); };
       sg.appendChild(b);
     }

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>2D ARCADE FIGHT — 16-Bit Retro Fighter</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="theme.css" />
 </head>
 <body>
 <div id="game-wrap">
@@ -19,7 +20,8 @@
     </div>
 
     <div id="top-center" style="display:none;">
-      <div class="hp-wrap">
+      <div class="hp-wrap" id="p1-wrap">
+        <canvas class="hp-face" id="p1-face" width="52" height="52"></canvas>
         <div class="hp-hdr">
           <div class="hp-name" id="p1-name">1P</div>
           <div class="round-orbs" id="p1-orbs"></div>
@@ -32,6 +34,7 @@
       </div>
       <div id="ko-box"><div id="ko-label">KO</div><div id="timer-val">99</div></div>
       <div class="hp-wrap" id="p2-wrap">
+        <canvas class="hp-face" id="p2-face" width="52" height="52"></canvas>
         <div class="hp-hdr">
           <div class="round-orbs" id="p2-orbs"></div>
           <div class="hp-name" id="p2-name" style="text-align:right">AI 도전자</div>
@@ -68,6 +71,7 @@
 
   <!-- Lobby Left Side Menu + Play/Stage Panel -->
   <div id="lobby-ui">
+    <div id="game-logo"><span class="lg-top">2D ARCADE</span><span class="lg-main">FIGHT</span></div>
     <div id="side-menu" class="px-win">
       <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
       <div class="px-titlebar"><span id="lbl-menu">MENU</span></div>
@@ -88,11 +92,11 @@
       <div class="mode-grid">
         <button class="px-btn mode-card story-wide" data-mode="Story">
           <span class="px-icon lg" style="background-position:0 0"></span>
-          <div><div class="mc-title" id="lbl-mode-story" style="color:var(--amber)">★ 스토리 모드 (3챕터 컷신)</div><div class="mc-sub" id="lbl-mode-story-sub">황혼 마을 습격 → 라이벌전 → 화염 오니 최종 결전 (+500 C)</div></div>
+          <div><div class="mc-title" id="lbl-mode-story">★ 스토리 모드 (3챕터 컷신)</div><div class="mc-sub" id="lbl-mode-story-sub">황혼 마을 습격 → 라이벌전 → 화염 오니 최종 결전 (+500 C)</div></div>
         </button>
-        <button class="px-btn mode-card story-wide" data-mode="Match" style="background:#1D2736;border-color:#78D8FF;">
+        <button class="px-btn mode-card story-wide" data-mode="Match">
           <span class="px-icon lg" style="background-position:-42px 0"></span>
-          <div><div class="mc-title" id="lbl-mode-match" style="color:#78D8FF">🌐 온라인 대전 (실제 플레이어)</div><div class="mc-sub" id="lbl-mode-match-sub">자동 매칭 · 친구 방 코드 · 3판 2선승</div></div>
+          <div><div class="mc-title" id="lbl-mode-match">🌐 온라인 대전 (실제 플레이어)</div><div class="mc-sub" id="lbl-mode-match-sub">자동 매칭 · 친구 방 코드 · 3판 2선승</div></div>
         </button>
         <button class="px-btn mode-card" data-mode="1v1">
           <span class="px-icon lg" style="background-position:-42px 0"></span>
