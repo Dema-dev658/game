@@ -11,6 +11,7 @@
   const tx = (ko, ...args) => (I18N && I18N.tx ? I18N.tx(ko, ...args) : ko);
   const LINES = window.BATTLE_LINES;
   const SKILLS = window.FIGHTER_SKILLS;
+  const COMBO = window.COMBO; // 콤보 도전 모드 (combo.js)
   const DAILY = window.DAILY;
   AUDIO.init(save);
   if (I18N) I18N.setLang(save.lang || I18N.detectLang());
@@ -70,11 +71,21 @@
   let tutActive = false, tutStep = 0, tutHits = 0, tutMoved = false, tutJumped = false;
   let pendingTimers = [];
   let paused = false, deckH = 80, updateChecked = false;
-  const PAUSABLE_MODES = ["Tutorial", "Story", "AI", "1v1", "2v2", "Wave"];
+  const PAUSABLE_MODES = ["Tutorial", "Story", "AI", "1v1", "2v2", "Wave", "Combo"];
   let winFocus = null, matchEndFn = null, quoteShownAt = 0; // Victory pose + quote
   let stageOverride = null; // Hidden boss arena (does not touch the saved stage)
   const HIDDEN_WAVE = 15;
   let net = null; // 온라인 대전 중에만 존재 (아래 "Online Versus" 참고)
+
+  const GIMMICK = window.STAGE_GIMMICKS.create({
+    mode: () => mode, phase: () => phase, fighters: () => fighters, net: () => net, stage: () => getStage().id,
+    difficulty: () => save.aiDifficulty, send: m => NET.send(m), rtt: seat => NET.getRtt(seat),
+    sfx: n => AUDIO.sfx(n), popup: (x, y, text, col) => addPopup(x, y, text, col, true), jump: a => doJump(a),
+    shake: (time, mag) => { if (save.screenShake !== false && shakeTime < time) { shakeTime = time; shakeMag = mag; } },
+    lightning: v => { if (save.hitFlash !== false) lightningFlash = Math.max(lightningFlash, v); },
+    labelScale: w => { const k = Math.min(1, (canvas.width - 24) / (w * viewZoom)); return [k, k]; }
+  });
+  let viewZoom = 1;
 
   for (let i = 0; i < 48; i++) {
     weather.push({ x: Math.random() * 1400 - 700, y: Math.random() * 600 - 480, s: 1.5 + Math.random() * 2.5, vy: 40 + Math.random() * 240, vx: (Math.random() - 0.5) * 35 });
@@ -340,6 +351,7 @@
     if (phase !== "Active" || atk.hp <= 0 || atk.stun > 0 || atk.atkCd > 0) return;
     if (kind === "ult" && atk.ult < 100) return;
     netSendAct(atk, kind);
+    COMBO.press(kind, atk);
 
     const now = performance.now() / 1000;
     atk.guarding = false;
@@ -563,6 +575,7 @@
     const armor = vic.hidden ? { stun: vic.stun, state: vic.state, stateTime: vic.stateTime, vx: vic.vx, vy: vic.vy } : null;
     const isCrit = o.roll.crit;
     const finalDmg = Math.max(1, Math.round((isCrit ? Math.round(o.dmg * 1.45) : o.dmg) * (passiveOf(vic).guard || 1)));
+    COMBO.hit(o.kind, atk, vic);
     vic.hp = Math.max(0, vic.hp - finalDmg);
     AUDIO.sfx(o.kind === "light" ? "PunchLight" : "PunchHeavy");
     vic.flash = 0.13;
@@ -647,6 +660,7 @@
   function doJump(a) {
     if (paused || phase !== "Active" || a.hp <= 0 || a.stun > 0 || a.jumpsUsed >= 2) return;
     netSendAct(a, "jump");
+    COMBO.jump(a);
     if (tutActive && tutStep === 0 && a.isPlayer) {
       tutJumped = true;
       updateTutorialUI();
@@ -666,6 +680,7 @@
   function doDash(a) {
     if (paused || phase !== "Active" || a.hp <= 0 || a.stun > 0 || a.dashCd > 0) return;
     netSendAct(a, "dash");
+    COMBO.dash(a);
     if (tutActive && tutStep === 2 && a.isPlayer) nextTutorialStep();
     a.dashTimer = 0.16; a.invuln = 0.16; a.dashCd = 0.85;
     a.vx = a.facing * DASH_SPD;
@@ -735,6 +750,7 @@
     setPaused(false);
     AUDIO.hushVoice();
     winFocus = null; matchEndFn = null; stageOverride = null;
+    GIMMICK.reset();
     hideWinQuote();
     fighters = []; particles = []; popups = []; telegraphs = []; drops = [];
     afterimages = []; slashFX = []; ringFX = []; starbursts = []; beams = []; skillQueue = [];
@@ -899,6 +915,7 @@
 
   function startLobby() {
     leaveOnline();
+    COMBO.leave();
     tutActive = false;
     clearTutorialHighlights();
     document.getElementById("tutorial-box").classList.remove("open");
@@ -1008,6 +1025,17 @@
     startLobby();
   };
 
+  // 콤보 도전: 파이터와 샌드백만 세우고, 과제 진행은 combo.js가 맡는다
+  let comboSkin = "Default";
+  function setupCombo(skinId) {
+    clearArena(); phase = "Active";
+    document.getElementById("top-center").style.display = "none";
+    fighters.push(makeActor({ name: "1P", isPlayer: true, team: "A", skinId, x: -60, facing: 1 }));
+    fighters.push(makeActor({ name: "목인 샌드백", isDummy: true, team: "B", monsterKey: "TrainingDummy", x: 120, facing: -1, maxHp: 99999 }));
+    snapCamera();
+    renderRoundOrbs();
+  }
+
   function startMode(m) {
     if (m !== "Online") leaveOnline();
     AUDIO.unlockAndPlayBGM();
@@ -1027,7 +1055,10 @@
     const tDef = TITLES.find(t => t.id === save.equippedTitle);
     const myTitle = tDef ? tDef.name : "";
 
-    if (m === "Story") {
+    if (m !== "Combo") COMBO.leave();
+    if (m === "Combo") {
+      setupCombo(comboSkin);
+    } else if (m === "Story") {
       startStoryChapter(0);
     } else if (m === "Wave") {
       clearArena();
@@ -1145,6 +1176,7 @@
     const def = getFighterDef(save.equippedSkin);
     const mKo = mode === "Lobby" ? t("modeLobby") : (mode === "Tutorial" ? t("modeTutorial") : (mode === "Story" ? `${t("modeStoryTag")}${storyIdx + 1}` : (mode === "Wave" ? `${t("modeWaveTag")}${waveNum}` : (mode === "2v2" ? t("mode2v2Tag") : (mode === "Online" ? t(net && net.team ? "mode2v2Tag" : "modeOnlineTag") : t("mode1v1Tag"))))));
     document.getElementById("mode-tag").textContent = `${mKo} · ${tx(def.name)}`;
+    if (mode === "Combo") document.getElementById("mode-tag").textContent = COMBO.tag();
     document.getElementById("coin-tag").textContent = `${save.coins} C`;
     document.getElementById("shop-coins").textContent = `${save.coins} C`;
   }
@@ -1315,6 +1347,7 @@
     roundTimer = 99; timerAcc = 0;
     document.getElementById("timer-val").textContent = "99";
     winFocus = null; skillQueue = [];
+    GIMMICK.reset();
     for (const f of fighters) { clearStatus(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.guarding = false; f.lunge = 0; f.lungeAtk = null; f.bufT = 0; f.aiTele = 0; f.aiGuard = 0; f.aiChain = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.homeX; f.facing = f.team === "A" ? 1 : -1; }
     if (net) net.hist.clear();
     snapCamera();
@@ -1397,7 +1430,7 @@
     }
 
     // Round Timer & Random Arena Power-Up Drops
-    if (mode !== "Lobby" && mode !== "Tutorial" && phase === "Active") {
+    if (mode !== "Lobby" && mode !== "Tutorial" && mode !== "Combo" && phase === "Active") {
       if (mode !== "Story" && mode !== "Wave") timerAcc += simDt;
       if (timerAcc >= 1) {
         timerAcc -= 1;
@@ -1420,6 +1453,8 @@
     if (net) netTick();
 
     stepSkillQueue(simDt);
+    GIMMICK.step(simDt);
+    COMBO.tick(simDt);
 
     // Update Actors
     const p1 = fighters.find(f => f.isPlayer);
@@ -1434,7 +1469,7 @@
       a.squashX += (1 - a.squashX) * 0.22;
       a.squashY += (1 - a.squashY) * 0.22;
 
-      if (a.isDummy && a.hp < a.maxHp && dummyHideTimer < 2.2) { a.hp = a.maxHp; a.x = mode === "Tutorial" ? 140 : 180; }
+      if (a.isDummy && mode !== "Combo" && a.hp < a.maxHp && dummyHideTimer < 2.2) { a.hp = a.maxHp; a.x = mode === "Tutorial" ? 140 : 180; }
 
       if (a.hp <= 0) {
         stepDown(a, simDt);
@@ -1448,6 +1483,7 @@
           ? (keys["KeyD"] || touchActs.right ? 1 : 0) - (keys["KeyA"] || touchActs.left ? 1 : 0)
           : (keys["ArrowRight"] ? 1 : 0) - (keys["ArrowLeft"] ? 1 : 0);
         const gpX = pollGamepad(a, a.isPlayer ? 0 : 1); if (gpX !== 0) mx = gpX;
+        if (a.isPlayer) mx = COMBO.steer(mx);
         a.mx = mx;
         if (a.bufT > 0) {
           a.bufT -= simDt;
@@ -1491,7 +1527,7 @@
           }
         } else if (a.isRemote) {
           stepRemote(a);
-        } else if (!a.isDummy) {
+        } else if (!a.isDummy && !GIMMICK.steerAI(a)) {
           updateAI(a, simDt);
         }
         if (a.slow > 0) a.vx *= 0.55;
@@ -1502,7 +1538,7 @@
 
       // Gravity & 360° Somersault
       a.vy -= GRAVITY * simDt;
-      a.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x + a.vx * simDt));
+      a.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x + (a.vx + GIMMICK.drift(a)) * simDt));
       a.y += a.vy * simDt;
 
       if (a.somersault > 0) {
@@ -1610,7 +1646,7 @@
     }
 
     // Win/Loss & Story / Wave / Bo3 Progression
-    if (mode !== "Lobby" && mode !== "Tutorial" && phase === "Active") {
+    if (mode !== "Lobby" && mode !== "Tutorial" && mode !== "Combo" && phase === "Active") {
       const aliveA = fighters.filter(f => f.team === "A" && f.hp > 0);
       const aliveB = fighters.filter(f => f.team === "B" && f.hp > 0);
       if (mode === "Story") {
@@ -1631,7 +1667,7 @@
             store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); });
             store.save();
             startVictory("A", false);
-            scheduleMatch(() => playCutscene("ENDING · 평화를 되찾은 마을", ch.outro, startLobby), 2600);
+            scheduleMatch(() => playCutscene("ENDING · 평화를 되찾은 마을", ch.outro, () => (ENDINGS ? ENDINGS.play(save.equippedSkin, startLobby) : startLobby())), 2600);
           } else {
             showBanner(`CHAPTER ${ch.chapter} CLEAR!`, tx("+{0} C · 다음 챕터로 이동", ch.reward), 1.8);
             startVictory("A");
@@ -2149,6 +2185,7 @@
 
     // 5) Floor
     drawFloor(st, half);
+    GIMMICK.drawBack(ctx, camX, half);
 
     // Super Flash Dramatic Arena Dimming!
     if (superFlash > 0) {
@@ -2350,6 +2387,9 @@
         ctx.fillText(tx(a.title), ax, 25);
       }
     }
+
+    viewZoom = totalZoom;
+    GIMMICK.drawFront(ctx, camX, half, -(floorY * 0.62) / totalZoom);
 
     // Hidden Boss warnings stay readable above the fighters
     for (const tg of telegraphs) {
@@ -2660,6 +2700,7 @@
     const op = document.getElementById("set-opening");
     op.style.display = OPENING && mode === "Lobby" ? "" : "none";
     if (OPENING) op.textContent = OPENING.replayLabel();
+    if (ENDINGS) ENDINGS.syncButton(mode === "Lobby");
   }
   function openSettings() {
     AUDIO.sfx("Open");
@@ -2833,7 +2874,7 @@
         const cue = a.aiTele > 0 ? (a.aiPat === "Ult" ? 2 : 1) : 0;
         seats[a.seat] = [round(a.x), round(a.y), round(a.vy), round(a.hp), round(a.ult), a.rem ? a.rem.tick : 0, a.rem ? a.rem.act : 0, cue];
       }
-      NET.send({ k: "state", time: roundTimer, seats });
+      NET.send({ k: "state", time: roundTimer, seats, gk: GIMMICK.clockOut() });
     }
     if (net.tick % 60 === 0) {
       document.getElementById("mode-tag").textContent = `${t(net.team ? "mode2v2Tag" : "modeOnlineTag")} · ${Math.round(NET.getRtt())}ms`;
@@ -2930,8 +2971,9 @@
       return;
     }
     if (net.host) return;
-    if (m.k === "state") { if (phase === "Active") applyHostState(m); }
+    if (m.k === "state") { if (phase === "Active") applyHostState(m); GIMMICK.clockIn(m.gk); }
     else if (m.k === "hit") replayHit(m);
+    else if (m.k === "gk") GIMMICK.onNet(m);
     else if (m.k === "go") { clearMatchTimers(); startNextRound(); }
     else if (m.k === "end") resolveRoundEnd(m.win === null ? null : m.win === net.roster[net.seat].team, !!m.timeOver);
     else if (m.k === "left") {
@@ -3092,6 +3134,23 @@
   document.getElementById("btn-sfx").onclick = () => { save.sfxMuted = AUDIO.toggleSFX(); store.save(); syncToggles(); };
   syncToggles();
 
+  COMBO.init({
+    start: skinId => { comboSkin = skinId; startMode("Combo"); },
+    player: () => fighters.find(f => f.isPlayer),
+    dummy: () => fighters.find(f => f.isDummy),
+    place() {
+      const p = fighters.find(f => f.isPlayer), d = fighters.find(f => f.isDummy);
+      Object.assign(p, { x: -60, vx: 0, facing: 1 }); Object.assign(d, { x: 120, y: 0, vx: 0, vy: 0 });
+      snapCamera();
+    },
+    act(kind) {
+      const p = fighters.find(f => f.isPlayer);
+      if (kind === "jump") doJump(p); else if (kind === "dash") doDash(p); else tryAttack(p, kind);
+      pulseBtn({ jump: "btn-sp", dash: "btn-sh", light: "btn-j", heavy: "btn-k", ult: "btn-e" }[kind]);
+    },
+    coins: awardCoins, banner: showBanner, portrait: drawPortrait, hud: updateHUDText
+  });
+
   // Resize & Preload Boot
   function resize() {
     canvas.width = Math.max(320, window.innerWidth || document.documentElement.clientWidth || 1280);
@@ -3145,7 +3204,7 @@
   }
 
   let loaded = 0, booted = false;
-  const OPENING = window.OPENING;
+  const OPENING = window.OPENING, ENDINGS = window.ENDINGS;
   function finishBoot() {
     if (booted) return;
     // 그림이 캐시에서 먼저 끝나도, 뒤에 오는 계정 스크립트까지 읽힌 다음 시작한다
@@ -3188,6 +3247,7 @@
   // Picks the music from the game state, so every way in or out of a match is covered
   function syncMusic() {
     if (OPENING && OPENING.isActive()) { AUDIO.setTrack(OPENING.track()); return; }
+    if (ENDINGS && ENDINGS.isActive()) { AUDIO.setTrack(ENDINGS.track()); return; }
     if (mode === "Lobby" || mode === "Tutorial") { AUDIO.setTrack("lobby"); return; }
     const boss = stageOverride === "EclipseDojo" || fighters.some(f => f.isBoss && f.hp > 0);
     // The boss theme plays on through the K.O. and victory pose

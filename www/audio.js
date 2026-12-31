@@ -18,7 +18,9 @@ window.AUDIO = (() => {
     // Menus and dialogue
     "Open", "Close", "Buy", "Equip", "Denied", "Type", "Search", "MatchFound",
     // Opening cinematic
-    "PhoneAlert", "Siren", "Jet", "Quake", "Fall", "Glitch", "Wake"];
+    "PhoneAlert", "Siren", "Jet", "Quake", "Fall", "Glitch", "Wake",
+    // Stage gimmicks
+    "GkWarn", "GkLantern", "GkThunder", "GkLava", "GkTrain", "GkVoid", "GkBoom", "GkWind"];
   const VOICE_NAMES = ["Round1", "Round2", "RoundFinal", "Fight", "KO", "Perfect", "YouWin", "YouLose", "TimeOver", "Boss", "WaveClear", "Combo"];
   const VOICE_GAIN = 0.8;
   const VOICE_OVERLAP = 0.3;  // the next line may start over the echo of the last one (seconds)

@@ -104,6 +104,7 @@ window.SAVE_STORE = (() => {
     selectedStage: "MidnightStreet",
     daily: {},
     stats: { wins: 0, bestWave: 0, parries: 0, maxCombo: 0, streak: 0, storyClears: 0, hiddenBossClears: 0 },
+    combo: {}, // 콤보 도전에서 깬 과제 { 파이터 id: { 과제 번호: true } }
     crtEnabled: true,
     bgmMuted: false,
     sfxMuted: false,
@@ -116,6 +117,7 @@ window.SAVE_STORE = (() => {
     aiDifficulty: "normal",
     tutorialDone: false,
     introSeen: false,
+    endings: {}, // 본 파이터 엔딩
     lang: ""
   };
   let data = JSON.parse(JSON.stringify(defaults));
