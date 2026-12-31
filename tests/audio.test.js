@@ -21,13 +21,14 @@ async function open(browser, url, extra = {}) {
   await page.addInitScript(extra => {
     localStorage.setItem("ArcadeFight2D_Standalone_v1", JSON.stringify({ lang: "ko", tutorialDone: true, introSeen: true, ...extra }));
     // Records every sound that starts, with its length and loudness
-    window.__S = [];
+    window.__S = []; window.__W = [];
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...a) {
       const d = this.buffer.getChannelData(0);
       let pk = 0;
       for (let i = 0; i < d.length; i += 7) pk = Math.max(pk, Math.abs(d[i]));
       window.__S.push({ loop: this.loop && this.buffer.duration > 13, amb: this.loop && this.buffer.duration <= 13, sec: this.buffer.duration, pk });
+      window.__W.push({ at: a[0] || 0, sec: this.buffer.duration });
       return start.apply(this, a);
     };
   }, extra);
@@ -101,6 +102,23 @@ const track = async (page, want) => page.waitForFunction(w => AUDIO.getTrack() =
     await heard("쓰러지는 소리", () => { __T.f[1].hp = 0; __T.f[1].vy = 300; }, "BodyFall");
     const amb = await page.evaluate(() => new Promise(r => { __S.length = 0; __T.stage = "RooftopRain"; setTimeout(() => r(__S.filter(s => s.amb).length), 800); }));
     check("스테이지가 바뀌면 배경음도 바뀜", amb === 1, amb);
+
+    // 아나운서: 부른 순서와 겹침 없이 이어 말하는지 확인한다
+    const voiceFiles = fs.readdirSync(path.join(WWW, "assets/audio/voice")).map(f => f.replace(".wav", "")).sort();
+    const said = [...new Set([...fs.readFileSync(path.join(WWW, "engine.js"), "utf8").matchAll(/AUDIO\.say\(([^;]*)\);/g)].flatMap(m => [...m[1].matchAll(/"(\w+)"/g)].map(x => x[1])))];
+    check("아나운서 12마디가 모두 쓰임", voiceFiles.length === 12 && voiceFiles.every(v => said.includes(v)), voiceFiles.filter(v => !said.includes(v)).join(", "));
+    await page.evaluate(() => { __T.startLobby(); window.__V = []; const s = AUDIO.say; AUDIO.say = (n, i) => { __V.push(n); s(n, i); }; __T.startMode("AI"); });
+    await page.waitForFunction(() => __T.phase === "Active", null, { timeout: 8000 });
+    await page.evaluate(() => { for (const f of __T.f) f.invuln = 99; __T.f[1].hp = 0; });
+    await page.waitForFunction(() => __V.filter(v => v === "Fight").length === 2, null, { timeout: 12000 }).catch(() => {});
+    await page.evaluate(() => { for (const f of __T.f) f.invuln = 99; __T.f[1].hp = 0; });
+    await page.waitForFunction(() => __V.includes("YouWin"), null, { timeout: 8000 }).catch(() => {});
+    const order = await page.evaluate(() => __V.join(" "));
+    check("대전 한 판의 순서", order === "Round1 Fight KO Round2 Fight KO Perfect YouWin", order);
+    const gaps = await page.evaluate(() => { AUDIO.hushVoice(); __W.length = 0; AUDIO.say("KO"); AUDIO.say("Perfect"); AUDIO.say("YouWin"); AUDIO.say("Combo", true); return __W.map((w, i) => i ? w.at - __W[i - 1].at - __W[i - 1].sec : 0); });
+    check("겹치지 않고 이어 말함", gaps.length === 3 && gaps.every(g => g > -0.31), gaps.map(g => g.toFixed(2)).join(", "));
+    const mute = await page.evaluate(() => { AUDIO.setVoice(false); __W.length = 0; AUDIO.say("KO"); const n = __W.length; AUDIO.setVoice(true); return n; });
+    check("아나운서 끄기", mute === 0);
     await page.evaluate(() => __T.startLobby());
 
     const op = await open(browser, `http://localhost:${server.address().port}/`, { introSeen: false });

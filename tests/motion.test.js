@@ -1,0 +1,96 @@
+// 동작과 이펙트 테스트: 상황별 그림 칸, 전투 규칙 불변, 온 캐릭터 실행 오류, 이펙트 개수 제한을 확인한다.
+// 실행: npm i --no-save playwright && npx playwright install chromium && node tests/motion.test.js
+const fs = require("fs");
+const path = require("path");
+const { pathToFileURL } = require("url");
+const { chromium } = require("playwright");
+
+const WWW = path.join(__dirname, "..", "www");
+let failed = 0;
+const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${info === "" ? "" : `  (${info})`}`); };
+
+(async () => {
+  const browser = await chromium.launch();
+  const page = await (await browser.newContext({ viewport: { width: 1000, height: 620 } })).newPage();
+  const errors = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  page.on("console", m => { if (m.text().includes("[GameLoop]")) errors.push(m.text()); });
+  await page.addInitScript(() => localStorage.setItem("ArcadeFight2D_Standalone_v1", JSON.stringify({ lang: "ko", tutorialDone: true, introSeen: true, bgmMuted: true, sfxMuted: true })));
+  await page.route("https://**", r => r.abort());
+  await page.route("**/cloud-config.js", r => r.fulfill({ contentType: "text/javascript", body: "" }));
+  await page.route("**/engine.js", route => {
+    const src = fs.readFileSync(path.join(WWW, "engine.js"), "utf8"), end = src.lastIndexOf("})();");
+    const hook = `window.__T = { get f(){return fighters}, set f(v){fighters=v}, get mode(){return mode}, get phase(){return phase}, set phase(v){phase=v}, make: makeActor, rect: getSpriteRect,
+      atk: performAttack, dash: doDash, jump: doJump, guard: startGuard, clear: clearMatchTimers, adv(n){ for (let i = 0; i < n; i++) step(1/60); render(); }, get hitstop(){return hitstop} };\n`;
+    route.fulfill({ contentType: "text/javascript", body: src.slice(0, end).replace(/requestAnimationFrame\(loop\);/g, "if (!window.__stop) requestAnimationFrame(loop);") + hook + src.slice(end) });
+  });
+  await page.goto(pathToFileURL(path.join(WWW, "index.html")).href);
+  await page.waitForFunction(() => window.__T && __T.mode === "Lobby" && document.getElementById("loading-screen").classList.contains("hide"));
+  await page.click("#m-play"); await page.click('[data-mode="AI"]');
+  await page.waitForFunction(() => __T.mode === "AI" && __T.phase === "Active");
+  await page.evaluate(() => { window.__stop = true; Math.random = () => 0.5; });
+  await page.waitForTimeout(80);
+
+  const out = await page.evaluate(() => {
+    const T = __T, res = {};
+    const fresh = (opt, foe = {}) => {
+      T.phase = "Active";
+      T.f = [T.make({ isPlayer: true, x: -40, maxHp: 500, ...opt }), T.make({ team: "B", x: 60, facing: -1, maxHp: 500, ...foe })];
+      T.f[1].isDummy = false; T.f[1].aiCd = 99;
+      for (const a of T.f) a.entryT = 1;
+      return T.f;
+    };
+    const ext = a => { const r = T.rect(a); return r.sw === 320 ? r.sy / 320 * 4 + r.sx / 320 : -1; };
+    const E = MOTION.EXT, want = {}, got = {};
+    for (const f of GAME_DATA.FIGHTERS) {
+      const fist = MOTION.STYLE[f.id].form === "fist", set = (k, w, a) => { want[`${f.id} ${k}`] = w; got[`${f.id} ${k}`] = ext(a); };
+      let [a] = fresh({ skinId: f.id });
+      T.guard(a); set("가드", E.guard, a);
+      [a] = fresh({ skinId: f.id }); a.x = -300; T.dash(a); T.adv(3); set("대시", E.dash, a);
+      [a] = fresh({ skinId: f.id }); a.comboStep = 2; a.comboReset = 1e9; T.atk(a, "light"); if (fist) set("3타 발차기", E.kick, a);
+      [a] = fresh({ skinId: f.id }); T.atk(a, "heavy"); set("강공격", E.upper, a);
+      [a] = fresh({ skinId: f.id }); a.y = 90; T.atk(a, "light"); set("공중 공격", E.air, a);
+      [a] = fresh({ skinId: f.id }); a.ult = 100; T.atk(a, "ult"); T.adv(70);
+      [a] = fresh({ skinId: f.id }); a.idleT = 5.6; a.state = "Idle"; set("도발", E.taunt, a);
+    }
+    res.bad = Object.keys(want).filter(k => want[k] !== got[k]).map(k => `${k} ${got[k]}`);
+    // 몬스터 4종도 모든 동작을 오류 없이 그린다
+    for (const key of Object.keys(GAME_DATA.MONSTERS)) {
+      const [, m] = fresh({}, { monsterKey: key, isBoss: key.includes("Boss"), hidden: key === "HiddenBoss" });
+      for (const k of ["light", "heavy", "ult"]) { m.ult = 100; m.atkCd = 0; m.stun = 0; T.atk(m, k); T.adv(40); }
+      T.atk(T.f[0], "heavy"); T.adv(30);
+    }
+    // 전투 규칙: 쿨다운, 데미지는 그대로
+    let [a, b] = fresh({});
+    T.atk(a, "light"); res.light = [a.atkCd, 500 - b.hp];
+    [a, b] = fresh({}); T.atk(a, "heavy"); res.heavy = [a.atkCd, 500 - b.hp];
+    // 등장 연출은 실제 위치를 바꾸지 않는다
+    [a, b] = fresh({}); MOTION.enter(a); T.adv(2); res.entry = [a.x, a.y, Math.round(MOTION.entryOffset(a).y)];
+    // 벽에 부딪히면 표시만 하고 위치는 끝에 멈춘다
+    [a, b] = fresh({}); b.x = 512; b.vx = 700; b.stun = 0.4; T.adv(5); res.wall = [b.x, b.wallT > 0];
+    // 띄워진 뒤 착지하면 낙법 자세
+    [a, b] = fresh({}); T.atk(a, "heavy"); let up = false, crouch = false;
+    for (let i = 0; i < 80; i++) { T.adv(1); up = up || (b.airHurt && b.y > 40); if (up && b.y <= 0 && b.landT > 0) crouch = true; } res.launch = [up, crouch];
+    // 이펙트가 끝없이 쌓이지 않는다
+    for (let i = 0; i < 400; i++) FX.burst(0, 50, "fire", 10, 300);
+    res.max = FX.count(); T.adv(120); res.left = FX.count();
+    // K.O. 순간
+    [a, b] = fresh({}); b.hp = 3; T.atk(a, "heavy"); res.ko = FX.koFlash() > 0; T.adv(20);
+    const t0 = performance.now(); fresh({}); for (let i = 0; i < 120; i++) { if (i % 15 === 0) { T.f[0].atkCd = 0; T.atk(T.f[0], "light"); } T.adv(1); } res.ms = (performance.now() - t0) / 120;
+    T.clear();
+    return res;
+  });
+  check("파이터 9명의 동작마다 맞는 새 그림이 나옴", out.bad.length === 0, out.bad.join(", "));
+  check("약공격 쿨다운과 데미지 그대로", Math.abs(out.light[0] - 0.23) < 1e-6 && out.light[1] === 12, out.light.join());
+  check("강공격 쿨다운과 데미지 그대로", Math.abs(out.heavy[0] - 0.5) < 1e-6 && out.heavy[1] === 20, out.heavy.join());
+  check("등장 연출은 실제 위치를 바꾸지 않음", out.entry[0] === -40 && out.entry[1] === 0 && out.entry[2] > 100, out.entry.join());
+  check("벽 충돌", out.wall[0] === 520 && out.wall[1], out.wall.join());
+  check("공중에 뜬 뒤 낙법으로 착지", out.launch.every(Boolean), out.launch.join());
+  check("이펙트 개수 제한", out.max <= 260 && out.left === 0, `${out.max} → ${out.left}`);
+  check("K.O. 연출", out.ko);
+  check("한 프레임이 16ms 안에 끝남", out.ms < 16, `${out.ms.toFixed(1)}ms`);
+  check("실행 오류 없음", errors.length === 0, errors.slice(0, 3).join(" | "));
+  await browser.close();
+  console.log(failed ? `\n${failed}개 실패` : "\n모두 통과");
+  process.exit(failed ? 1 : 0);
+})();
