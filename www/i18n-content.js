@@ -36,6 +36,10 @@
     "적 스트라이커": ["Enemy Striker", "敵ストライカー", "敌方打击者"],
     "적 챔피언": ["Enemy Champ", "敵チャンピオン", "敌方冠军"],
     "AI 도전자": ["AI Challenger", "AI挑戦者", "AI 挑战者"],
+    "일식 마왕": ["Eclipse Overlord", "日蝕の魔王", "蚀日魔王"],
+    "일식을 벤 자": ["Eclipse Slayer", "日蝕を斬りし者", "斩蚀之人"],
+    "웨이브 15에 숨은 강적 격파": ["Beat the foe hidden in wave 15", "ウェーブ15に潜む強敵を撃破", "击败隐藏在第15波的强敌"],
+    "{0} · 다음 WAVE {1}": ["{0} · Next WAVE {1}", "{0} · 次は WAVE {1}", "{0} · 下一波 WAVE {1}"],
     // Stages
     "황혼 마을": ["Twilight Village", "黄昏の村", "黄昏村"],
     "빗속 옥상": ["Rainy Rooftop", "雨の屋上", "雨中天台"],

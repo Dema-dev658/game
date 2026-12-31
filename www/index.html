@@ -92,7 +92,7 @@
         </button>
         <button class="px-btn mode-card story-wide" data-mode="Match" style="background:#1D2736;border-color:#78D8FF;">
           <span class="px-icon lg" style="background-position:-42px 0"></span>
-          <div><div class="mc-title" id="lbl-mode-match" style="color:#78D8FF">📍 위치 매칭 (실제 대전)</div><div class="mc-sub" id="lbl-mode-match-sub">근처 플레이어 탐색 · 없으면 AI 선택 가능</div></div>
+          <div><div class="mc-title" id="lbl-mode-match" style="color:#78D8FF">🌐 온라인 대전 (실제 플레이어)</div><div class="mc-sub" id="lbl-mode-match-sub">자동 매칭 · 친구 방 코드 · 3판 2선승</div></div>
         </button>
         <button class="px-btn mode-card" data-mode="1v1">
           <span class="px-icon lg" style="background-position:-42px 0"></span>
@@ -289,21 +289,27 @@
     </div>
   </div>
 
-  <!-- Location Matchmaking Modal -->
+  <!-- Online Matchmaking Modal -->
   <div id="mm-overlay">
     <div id="mm-modal" class="px-win">
       <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
       <div class="px-titlebar">
-        <span id="lbl-mm-title">📍 위치 기반 매칭</span>
+        <span id="lbl-mm-title">🌐 온라인 대전</span>
         <button class="px-close" id="mm-close">X</button>
       </div>
       <div id="mm-body">
         <div class="mm-radar" id="mm-radar"><div class="mm-ring"></div><div class="mm-dot"></div></div>
-        <div id="mm-status" style="font-size:15px;font-weight:900;color:var(--amber);text-align:center;white-space:pre-line;">주변 실제 플레이어를 찾는 중...</div>
+        <div id="mm-status" style="font-size:15px;font-weight:900;color:var(--amber);text-align:center;white-space:pre-line;">대전 상대를 찾는 중...</div>
+        <div id="mm-code" style="display:none;"></div>
         <div id="mm-meta" style="font-size:12px;color:var(--muted);">00:00</div>
         <div id="mm-actions" style="display:none;gap:10px;width:100%;flex-direction:column;">
           <button class="px-btn active" id="mm-yes" style="justify-content:center;">예, AI와 플레이 하겠습니다</button>
           <button class="px-btn" id="mm-no" style="justify-content:center;">거절 (실제 사람 대기)</button>
+        </div>
+        <div class="mm-room">
+          <button class="px-btn" id="mm-room-create">친구 방 만들기</button>
+          <input type="text" id="mm-room-input" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="방 코드" />
+          <button class="px-btn" id="mm-room-join">입장</button>
         </div>
         <button class="px-btn" id="mm-cancel" style="width:100%;justify-content:center;border-color:var(--rose);">매칭 취소</button>
       </div>
@@ -349,6 +355,8 @@
 <script src="i18n-content.js"></script>
 <script src="lines.js"></script>
 <script src="audio.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="net.js"></script>
 <script src="engine.js"></script>
 </body>
 </html>
