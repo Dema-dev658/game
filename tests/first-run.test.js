@@ -29,6 +29,7 @@ function fakeFirebase(server) {
     if (server.mode === "auth500") return json(503, { error: { message: "UNAVAILABLE" } });
     if (url.includes("securetoken")) return json(200, { id_token: "x.e30.x", refresh_token: "r", expires_in: "3600" });
     const body = JSON.parse(route.request().postData() || "{}");
+    server.email = body.email;
     if (url.includes("signInWithPassword") && body.password !== "password1") return json(400, { error: { message: "INVALID_LOGIN_CREDENTIALS" } });
     return json(200, { localId: "u1", email: body.email, idToken: `x.${b64({ name: "Tester" })}.x`, refreshToken: "r", expiresIn: "3600" });
   };
@@ -119,6 +120,20 @@ const DONE = { lang: "ko", introSeen: true, tutorialDone: true, bgmMuted: true, 
     check(`[${mode}] 로그인 없이 로비로 들어간다`, !await isOpen(page, "acc-overlay") && await page.isVisible("#m-play"));
     await page.reload(); await page.waitForSelector("#loading-screen.hide", { state: "attached" });
     check(`[${mode}] 다음 실행 때 다시 묻는다`, await isOpen(page, "acc-overlay"));
+    await ctx.close();
+  }
+  { // 스토어 심사용 아이디는 실제 계정의 이메일로 바꿔 보내고, 비밀번호는 똑같이 확인한다
+    const { page, ctx, server } = await open(browser, url, { save: DONE });
+    await page.click(".acc-tabs button:first-child");
+    const f = page.locator("#acc-body input");
+    await f.nth(0).fill("test.@2dgames"); await f.nth(1).fill("wrong-pass");
+    await page.click("#acc-body button[type=submit]");
+    await page.waitForFunction(() => document.querySelector(".acc-msg").textContent);
+    check("[심사용] 비밀번호가 틀리면 못 들어간다", await isOpen(page, "acc-overlay") && /^[^@]+@[^@]+\.com$/.test(server.email), server.email);
+    await f.nth(1).fill("password1");
+    await page.click("#acc-body button[type=submit]");
+    await page.waitForFunction(() => !document.getElementById("acc-overlay").classList.contains("open"), null, { timeout: 5000 }).catch(() => {});
+    check("[심사용] 비밀번호가 맞으면 로비로 들어간다", !await isOpen(page, "acc-overlay"));
     await ctx.close();
   }
   { // 저장 서버만 안 될 때도 가입은 끝난다
