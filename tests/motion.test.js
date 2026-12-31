@@ -26,6 +26,8 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
   });
   await page.goto(pathToFileURL(path.join(WWW, "index.html")).href);
   await page.waitForFunction(() => window.__T && __T.mode === "Lobby" && document.getElementById("loading-screen").classList.contains("hide"));
+  await page.waitForTimeout(500);
+  check("로비에서는 뛰어드는 자세로 멈춰 있지 않음", await page.evaluate(() => MOTION.frame(__T.f[0])?.base.join() !== "0,1"));
   await page.click("#m-play"); await page.click('[data-mode="AI"]');
   await page.waitForFunction(() => __T.mode === "AI" && __T.phase === "Active");
   await page.evaluate(() => { window.__stop = true; Math.random = () => 0.5; });

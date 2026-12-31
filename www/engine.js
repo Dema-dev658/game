@@ -1641,7 +1641,9 @@
       else a.state = "Idle";
 
       if (a.stun > 0) wallHit(a);
-      MOTION.step(a, simDt, phase === "Active" && mode !== "Lobby" && mode !== "Tutorial", motionEvent);
+      const calm = mode === "Lobby" || mode === "Tutorial";
+      if (calm) a.entryT = 9; // 등장 동작이 없는 곳에서 뛰어드는 자세로 멈춰 있지 않게 한다
+      MOTION.step(a, simDt, phase === "Active" && !calm, motionEvent);
     }
 
     separateBodies();
