@@ -11,6 +11,7 @@
   const tx = (ko, ...args) => (I18N && I18N.tx ? I18N.tx(ko, ...args) : ko);
   const LINES = window.BATTLE_LINES;
   const SKILLS = window.FIGHTER_SKILLS;
+  const MOTION = window.MOTION, FX = window.FX; // 연출 전용 (motion.js, fx.js)
   const COMBO = window.COMBO; // 콤보 도전 모드 (combo.js)
   const DAILY = window.DAILY;
   AUDIO.init(save);
@@ -36,7 +37,8 @@
     "assets/fighters/sheet_monsters_boss.png",
     "assets/fighters/sheet_hidden_boss.png",
     "assets/ui/menu_icon_sheet_alpha.png",
-    "assets/ui/arcade_icon_sheet_alpha.png"
+    "assets/ui/arcade_icon_sheet_alpha.png",
+    ...FIGHTERS.filter(f => f.ext).map(f => f.ext)
   ];
 
   // World Constants
@@ -136,7 +138,7 @@
   }
 
   function makeActor(opts) {
-    return {
+    const a = {
       id: opts.id || ("act_" + Math.random()),
       name: opts.name || "1P",
       isPlayer: !!opts.isPlayer,
@@ -167,6 +169,8 @@
       scale: opts.scale || (opts.isBoss ? 1.38 : 1.0),
       title: opts.title || ""
     };
+    MOTION.init(a);
+    return a;
   }
 
   // Defeat fall, measured from each "Hurt" frame: [lying angle, reach below the centre at 0, 1/3, 2/3 and all of it]
@@ -270,6 +274,12 @@
       return { img, sx: def.col * 256, sy: useRow2 ? 256 : 0, sw: 256, sh: 256 };
     }
     // 8-frame 4x2 animated sheet
+    const mf = actor.m && actor.hp > 0 ? MOTION.frame(actor) : null;
+    if (mf) {
+      const extImg = mf.ext !== null && def.ext ? images[def.ext] : null;
+      if (extImg && extImg.complete && extImg.naturalWidth > 0) return { img: extImg, sx: (mf.ext % 4) * 320, sy: (mf.ext >> 2) * 320, sw: 320, sh: 320 }; // 팔다리를 뻗은 자세가 들어가도록 칸이 더 크다
+      return { img, sx: mf.base[0] * 256, sy: mf.base[1] * 256, sw: 256, sh: 256 };
+    }
     let col = 0, row = 0;
     if (actor.state === "Idle") { col = Math.floor(actor.stateTime * 3.5) % 2; row = 0; }
     else if (actor.state === "Walk") { const seq = [2, 0, 3]; col = seq[Math.floor(actor.stateTime * 9) % 3]; row = 0; }
@@ -329,8 +339,33 @@
       x: a.x, y: a.y, facing: a.facing, scale: a.scale,
       img: spr.img, sx: spr.sx, sy: spr.sy, sw: spr.sw, sh: spr.sh,
       color: colorOverride || (def ? def.vfx : "#EEB25C"),
+      rot: a.m ? a.m.rot + a.m.lean * 0.5 : 0,
       life: 0.20, max: 0.20
     });
+  }
+
+  const elOf = a => MOTION.styleOf(a).el;
+  // motion.js가 알려 주는 순간마다 이펙트와 소리를 붙인다
+  function motionEvent(name, a) {
+    const big = MOTION.styleOf(a).form === "heavy";
+    if (name === "step") {
+      FX.dust(a.x - a.facing * 14, 0, -a.facing, big ? 3 : 1, big ? 13 : 8);
+      if (MOTION.tired(a)) FX.sweat(a);
+    } else if (name === "land") { FX.wave(a.x, a.landHard ? 78 : 46); FX.dust(a.x, 0, 0, a.landHard ? 8 : 4); }
+    else if (name === "getup") { FX.wave(a.x, 70); FX.dust(a.x, 0, 0, 7); AUDIO.sfx("GetUp"); }
+    else if (name === "skid") FX.dust(a.x + a.facing * 22, 0, a.facing, 4);
+    else if (name === "enter") { a.showEntry = true; if (!a.isDummy) FX.burst(a.x, 40, elOf(a), 5, 200); }
+    else if (name === "arrive" && !a.isDummy) {
+      if (big) { FX.smash(a.x, elOf(a)); AUDIO.sfx("Land"); } else { FX.wave(a.x, 90); FX.dust(a.x, 0, 0, 7); }
+    } else if (name === "taunt") { FX.taunt(a); FX.burst(a.x + a.facing * 20, 110, elOf(a), 5, 150); AUDIO.sfx("Taunt"); }
+  }
+
+  // 세게 밀려 벽에 부딪힌 순간의 연출 (위치나 데미지는 그대로)
+  function wallHit(a) {
+    if (a.wallT > 0 || Math.abs(a.vx) < 200 || a.vx * a.x <= 0 || (a.x > STAGE_MIN_X && a.x < STAGE_MAX_X)) return;
+    a.wallT = 0.6; FX.wall(a); AUDIO.sfx("WallHit");
+    a.squashX = 0.72; a.squashY = 1.16;
+    if (save.screenShake !== false) { shakeTime = Math.max(shakeTime, 0.18); shakeMag = Math.max(shakeMag, 9); }
   }
 
   // Human attack input: turns toward an enemy behind you and buffers early presses
@@ -358,6 +393,7 @@
     atk.state = kind === "ult" ? "Ultimate" : "Attack";
     atk.stateTime = 0;
     atk.squashX = 1.18; atk.squashY = 0.88;
+    const inDash = atk.dashTimer > 0;
 
     const def = atk.monsterKey ? MONSTERS[atk.monsterKey] : getFighterDef(atk.skinId);
     const vfxCol = def ? def.vfx : "#EEB25C";
@@ -389,13 +425,26 @@
 
     spawnParticles(atk.x + atk.facing * 58, atk.y + 72, vfxCol, kind === "ult" ? 26 : 10, kind === "ult" ? 380 : 290);
     slashFX.push({
-      x: atk.x + atk.facing * 64, y: atk.y + 74, dir: atk.facing,
+      x: atk.x + atk.facing * 86, y: atk.y + 74, dir: atk.facing,
       r: kind === "ult" ? 96 : (kind === "heavy" ? 68 : 44 + atk.comboStep * 5),
       color: vfxCol, life: 0.17, max: 0.17
     });
     if (kind === "ult" || kind === "heavy" || atk.comboStep === 3) {
       ringFX.push({ x: atk.x + atk.facing * 62, y: atk.y + 72, r: 16, maxR: kind === "ult" ? 185 : 100, color: vfxCol, life: 0.24, max: 0.24 });
     }
+
+    const ms = MOTION.styleOf(atk);
+    MOTION.attack(atk, kind);
+    Object.assign(slashFX[slashFX.length - 1], { form: ms.form, el: ms.el, up: kind === "heavy" || atk.comboStep === 2 });
+    if (inDash && kind !== "ult") FX.dash(atk);
+    if (ms.form === "heavy" && kind !== "light") FX.smash(atk.x + atk.facing * 78, ms.el);
+    if (kind === "ult") {
+      const def8 = def && def.type === "8frame";
+      FX.ult(atk, ms.el, def ? images[def.sheet] : null, def8 ? [0, 0] : [def ? def.col || 0 : 0, 0], atk.name, vfxCol);
+      AUDIO.sfx("Charge");
+    } else if (kind === "heavy" && atk.move === "heavy") AUDIO.sfx("Uppercut");
+    else if (atk.move === "finish" && ms.form === "fist") AUDIO.sfx("Kick");
+    else if (atk.move === "dash") AUDIO.sfx("Slide");
 
     if (skill) startSkill(atk, kind, skill, vfxCol);
     else strike(atk, kind, hit, vfxCol);
@@ -477,12 +526,13 @@
       lightningFlash = Math.max(lightningFlash, 0.12);
     } else if (h.fx === "ice") beams.push({ x: x + f * 40, y: 0, dir: f, len: h.range, color, life: 0.70, max: 0.70, kind: "ice" });
     else if (h.fx === "slash" || h.fx === "cross") {
-      slashFX.push({ x: x + f * 95, y: y + (Math.random() - 0.5) * 40, dir: f, r: h.fx === "cross" ? 108 : 78, color, life: 0.22, max: 0.22, cross: h.fx === "cross" });
+      slashFX.push({ x: x + f * 95, y: y + (Math.random() - 0.5) * 40, dir: f, r: h.fx === "cross" ? 108 : 78, color, life: 0.22, max: 0.22, cross: h.fx === "cross", ...MOTION.styleOf(atk) });
     }
   }
 
   function strike(atk, kind, h, vfxCol) {
     const seekFoe = h.seek ? nearestFoe(atk, h.range) : null;
+    if (kind === "ult") MOTION.swing(atk);
     if (h.fx) strikeFx(atk, h, seekFoe, vfxCol);
 
     if (net && !net.host) return; // 온라인 판정은 호스트만 하고, 게스트는 결과를 받아 재생한다
@@ -522,7 +572,7 @@
 
   function resolveHit(atk, vic, o) {
     const now = performance.now() / 1000;
-    const hitX = (atk.x + vic.x) * 0.5;
+    const hitX = vic.x - atk.facing * Math.min(24, Math.abs(vic.x - atk.x) * 0.5); // 맞은 쪽에서 터져야 공격 동작이 가려지지 않는다
     const hitY = Math.max(atk.y, vic.y) + 68;
     if (!o.roll) {
       o.roll = {
@@ -543,6 +593,7 @@
         hitstop = 0.085; shakeTime = 0.22; shakeMag = 13; chromaFlash = 0.14;
         AUDIO.sfx("Parry");
         spawnStarburst(hitX, hitY, "#A8F4FF", 78, 8);
+        FX.parry(hitX, hitY); MOTION.hurt(atk, true);
         ringFX.push({ x: hitX, y: hitY, r: 14, maxR: 135, color: "#A8F4FF", life: 0.25, max: 0.25 });
         spawnParticles(hitX, hitY, "#A8F4FF", 18, 360);
         addPopup(hitX, hitY, "PARRY!", "#A8F4FF", true);
@@ -557,6 +608,7 @@
       if (o.breaksGuard) {
         vic.guarding = false; vic.stun = 0.85;
         AUDIO.sfx("GuardBreak");
+        FX.shatter(hitX, hitY);
         spawnStarburst(hitX, hitY, "#EEB25C", 64, 6);
         addPopup(hitX, hitY, "GUARD BREAK!", "#EEB25C", true);
       } else {
@@ -565,6 +617,7 @@
         vic.vx = atk.facing * o.kbX * 0.35;
         vic.flash = 0.09;
         AUDIO.sfx("Guard");
+        FX.guard(vic.x + vic.facing * 34, hitY, vic.facing); MOTION.block(vic);
         spawnParticles(hitX, hitY, "#A8F4FF", 6, 180);
         addPopup(hitX, hitY, `-${reduced}`, "#A8ACA6", false);
         return;
@@ -600,6 +653,8 @@
     }
     vic.squashX = 1.28; vic.squashY = 0.74;
     if (armor && vic.hp > 0) { Object.assign(vic, armor); vic.frozen = 0; vic.squashX = 1.08; vic.squashY = 0.94; }
+    if (!armor && !armored) MOTION.hurt(vic, isCrit || o.kind !== "light");
+    FX.hit(hitX, hitY, atk.facing, elOf(atk), { kind: o.kind, crit: isCrit });
     camZoom = Math.max(camZoom, isCrit || o.kind === "ult" ? 1.09 : 1.04);
 
     if (o.kind !== "ult") {
@@ -612,8 +667,8 @@
     shakeTime = save.screenShake === false ? 0 : (isCrit ? 0.24 : 0.16);
     shakeMag = save.screenShake === false ? 0 : (isCrit ? o.sh + 6 : o.sh);
     if (save.hitFlash !== false && (isCrit || o.kind === "heavy" || o.kind === "ult")) chromaFlash = 0.12;
-    spawnStarburst(hitX, hitY, isCrit ? "#EEB25C" : o.vfxCol, isCrit || o.kind === "ult" ? 76 : 44, isCrit ? 10 : 6);
-    ringFX.push({ x: hitX, y: hitY, r: 10, maxR: isCrit || o.kind === "ult" ? 145 : 78, color: isCrit ? "#EEB25C" : o.vfxCol, life: 0.22, max: 0.22 });
+    spawnStarburst(hitX, hitY, isCrit ? "#EEB25C" : o.vfxCol, isCrit || o.kind === "ult" ? 70 : (o.kind === "heavy" ? 42 : 30), isCrit ? 10 : 6);
+    ringFX.push({ x: hitX, y: hitY, r: 10, maxR: isCrit || o.kind === "ult" ? 130 : 56, color: isCrit ? "#EEB25C" : o.vfxCol, life: 0.22, max: 0.22 });
     spawnParticles(hitX, hitY, isCrit ? "#EEB25C" : o.vfxCol, isCrit || o.kind === "ult" ? 24 : 13, 380);
     addPopup(hitX, hitY, isCrit ? `CRIT -${finalDmg}!` : `-${finalDmg}`, isCrit ? "#EEB25C" : (o.kind === "heavy" ? "#EEB25C" : (o.kind === "ult" ? o.vfxCol : "#ECF4E4")), isCrit || o.kind !== "light");
 
@@ -624,6 +679,8 @@
         if (tutHits >= 3) nextTutorialStep();
       }
       comboCount += 1; comboTimer = 2.1;
+      const rank = { 5: "GOOD!", 10: "GREAT!!", 15: "AMAZING!!", 20: "UNSTOPPABLE!!!" }[comboCount];
+      if (rank) { addPopup(atk.x, atk.y + 78, rank, "#FFD978", true); FX.burst(atk.x, atk.y + 90, "gold", 14, 360); }
       if (!vic.isDummy) DAILY.hit(isCrit, comboCount);
       if (comboCount > save.stats.maxCombo) {
         save.stats.maxCombo = comboCount;
@@ -653,6 +710,7 @@
       vic.vx = atk.facing * 520;
       AUDIO.sfx("KO");
       spawnStarburst(vic.x, vic.y + 70, "#EEB25C", 110, 12);
+      FX.finish(vic.x, vic.y + 70, elOf(atk));
       spawnParticles(vic.x, vic.y + 70, "#EEB25C", 28, 460);
     }
   }
@@ -686,6 +744,7 @@
     a.vx = a.facing * DASH_SPD;
     a.squashX = 1.25; a.squashY = 0.82;
     AUDIO.sfx("Dash");
+    FX.dash(a);
     spawnParticles(a.x - a.facing * 24, a.y + 40, "#E4F0DC", 8, 200);
   }
 
@@ -753,7 +812,7 @@
     GIMMICK.reset();
     hideWinQuote();
     fighters = []; particles = []; popups = []; telegraphs = []; drops = [];
-    afterimages = []; slashFX = []; ringFX = []; starbursts = []; beams = []; skillQueue = [];
+    afterimages = []; slashFX = []; ringFX = []; starbursts = []; beams = []; skillQueue = []; FX.clear();
     comboCount = 0; slowMo = 0; hitstop = 0; shakeTime = 0; chromaFlash = 0; superFlash = 0; camZoom = 1;
     document.getElementById("combo-box").style.display = "none";
     document.getElementById("vs-overlay").classList.remove("open");
@@ -1348,7 +1407,7 @@
     document.getElementById("timer-val").textContent = "99";
     winFocus = null; skillQueue = [];
     GIMMICK.reset();
-    for (const f of fighters) { clearStatus(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.guarding = false; f.lunge = 0; f.lungeAtk = null; f.bufT = 0; f.aiTele = 0; f.aiGuard = 0; f.aiChain = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.homeX; f.facing = f.team === "A" ? 1 : -1; }
+    for (const f of fighters) { clearStatus(f); MOTION.enter(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.guarding = false; f.lunge = 0; f.lungeAtk = null; f.bufT = 0; f.aiTele = 0; f.aiGuard = 0; f.aiChain = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.homeX; f.facing = f.team === "A" ? 1 : -1; }
     if (net) net.hist.clear();
     snapCamera();
     phase = "Active"; AUDIO.sfx("Fight"); AUDIO.say("Fight"); showBanner(`ROUND ${p1Wins + p2Wins + 1}`, "FIGHT!", 1.1);
@@ -1393,8 +1452,9 @@
   // Fixed-Timestep 60Hz Update
   function step(dt) {
     if (superFlash > 0) superFlash = Math.max(0, superFlash - dt);
-    if (hitstop > 0) { hitstop -= dt; return; }
+    if (hitstop > 0) { hitstop -= dt; FX.step(dt, dt * 0.35); return; } // 멈춘 순간에도 파편은 천천히 퍼진다
     const simDt = slowMo > 0 ? dt * 0.25 : dt;
+    FX.step(dt, simDt);
     if (slowMo > 0) slowMo = Math.max(0, slowMo - dt);
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (chromaFlash > 0) chromaFlash = Math.max(0, chromaFlash - dt);
@@ -1473,7 +1533,7 @@
       if (a.isDummy && mode !== "Combo" && a.hp < a.maxHp && dummyHideTimer < 2.2) { a.hp = a.maxHp; a.x = mode === "Tutorial" ? 140 : 180; }
 
       if (a.hp <= 0) {
-        stepDown(a, simDt);
+        stepDown(a, simDt); wallHit(a);
         continue;
       }
       a.down = false;
@@ -1573,8 +1633,11 @@
       else if (a.stun > 0) a.state = "Hurt";
       else if ((a.state === "Attack" || a.state === "Ultimate") && a.stateTime < 0.28) { /* keep */ }
       else if (a.y > 4) a.state = "Jump";
-      else if (Math.abs(a.vx) > 25) a.state = "Walk";
+      else if (Math.abs(a.vx) > 25) { if (a.state !== "Walk") { a.state = "Walk"; a.stateTime = 0; } }
       else a.state = "Idle";
+
+      if (a.stun > 0) wallHit(a);
+      MOTION.step(a, simDt, phase === "Active" && mode !== "Lobby" && mode !== "Tutorial", motionEvent);
     }
 
     separateBodies();
@@ -2194,6 +2257,15 @@
       ctx.fillRect(-half - 60, -floorY / totalZoom - 60, (half + 60) * 2, H / totalZoom + 120);
     }
 
+    // 필살기 컷인, K.O. 순간의 붉은 배경, 바닥에 깔리는 이펙트 (fx.js)
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); FX.drawCut(ctx, W, H); ctx.restore();
+    const koShot = FX.koFlash() > 0 && save.hitFlash !== false;
+    if (koShot) {
+      ctx.fillStyle = "#C8324A"; ctx.fillRect(-half - 60, -floorY / totalZoom - 60, (half + 60) * 2, H / totalZoom + 120);
+      ctx.fillStyle = "#3A0E1C"; ctx.fillRect(-half - 60, 0, (half + 60) * 2, H / totalZoom);
+    }
+    FX.draw(ctx, camX, true);
+
     // 6) Boss Ground Telegraph Warning Strips (0.6s!)
     for (const tg of telegraphs) {
       const ratio = Math.min(1, tg.t / tg.dur);
@@ -2229,16 +2301,20 @@
       ctx.save();
       ctx.globalAlpha = Math.max(0, (af.life / af.max) * 0.52);
       ctx.translate(af.x - camX, -af.y - sz * 0.46);
+      ctx.rotate((af.rot || 0) * af.facing);
       ctx.scale(af.facing, 1);
-      ctx.drawImage(af.img, af.sx, af.sy, af.sw, af.sh, -sz * 0.5, -sz * 0.5, sz, sz);
+      const ghost = FX.tint(af, af.color);
+      const gs = sz * af.sw / 256;
+      if (ghost) ctx.drawImage(ghost, -gs * 0.5, -gs * 0.5, gs, gs);
       ctx.restore();
     }
 
     // 9) Fighters, Monsters & Bosses (with Dynamic Shadows + Aura + 360° Somersault + Fallback!)
     const nowSecFull = performance.now() / 1000;
     for (const a of fighters) {
-      const ax = a.x - camX;
-      const ay = -a.y;
+      const enter = phase === "Active" && a.showEntry && a.hp > 0 ? MOTION.entryOffset(a) : { x: 0, y: 0 };
+      const ax = a.x - camX + enter.x;
+      const ay = -a.y - enter.y;
       const sz = 160 * a.scale;
       const fallen = a.hp <= 0 && a.down;
       // Beaten monsters fade away once they have settled
@@ -2250,7 +2326,7 @@
       ctx.fillStyle = "rgba(10, 6, 14, 0.58)";
       ctx.beginPath();
       ctx.globalAlpha = downAlpha;
-      ctx.ellipse(ax, 4, (fallen ? 44 + 22 * Math.sin(a.downRot) : 44) * a.scale * shScale, 11 * shScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(ax + (fallen ? 0 : a.facing * a.m.ox * 0.6), 4, (fallen ? 44 + 22 * Math.sin(a.downRot) : 44) * a.scale * shScale, 11 * shScale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
 
@@ -2278,31 +2354,28 @@
       }
 
       const spr = getSpriteRect(a);
-      const breathY = a.state === "Idle" ? Math.sin(a.breath) * 3.5 : (a.state === "Walk" ? Math.abs(Math.sin(a.stateTime * 14)) * -6 : 0);
       ctx.save();
       const vp = a.state === "Victory" && a.hp > 0 ? victoryPose(a) : null;
-      ctx.translate(ax, ay - sz * (fallen ? downLift(a) : 0.46) + breathY - (vp ? vp.y : 0));
+      ctx.translate(ax, ay - sz * (fallen ? downLift(a) : 0.46) - (vp ? vp.y : 0));
       if (a.hp <= 0) {
         if (fallen) ctx.scale(1, downFlat(a));
         ctx.rotate(-a.facing * (fallen ? a.downRot : 0.16));
         ctx.globalAlpha = downAlpha;
       } else if (vp) {
         ctx.rotate(vp.rot);
-      } else if (a.somersault > 0) {
-        ctx.rotate(a.somersault * Math.PI * 2 * a.somersaultDir);
-      } else if (a.state === "Hurt") {
-        ctx.rotate(-a.facing * 0.16);
-      } else if (a.state === "Walk") {
-        ctx.rotate(a.facing * 0.06);
       }
-      ctx.scale(a.facing * a.squashX, a.squashY);
+      if (a.hp <= 0 || vp) ctx.scale(a.facing * a.squashX, a.squashY);
+      else MOTION.apply(ctx, a, sz * 0.46);
 
       if (spr.img && spr.img.complete && spr.img.naturalWidth > 0) {
-        ctx.drawImage(spr.img, spr.sx, spr.sy, spr.sw, spr.sh, -sz * 0.5, -sz * 0.5, sz, sz);
-        if (a.flash > 0 && save.hitFlash !== false) {
-          ctx.globalCompositeOperation = "lighter";
-          ctx.globalAlpha = 0.65;
-          ctx.drawImage(spr.img, spr.sx, spr.sy, spr.sw, spr.sh, -sz * 0.5, -sz * 0.5, sz, sz);
+        const ds = sz * spr.sw / 256;
+        const shade = koShot ? FX.tint(spr, "#14060C") : null;
+        if (shade) ctx.drawImage(shade, -ds * 0.5, -ds * 0.5, ds, ds);
+        else ctx.drawImage(spr.img, spr.sx, spr.sy, spr.sw, spr.sh, -ds * 0.5, -ds * 0.5, ds, ds);
+        if (a.flash > 0 && !shade && save.hitFlash !== false) {
+          const white = FX.tint(spr, "#FFFFFF");
+          ctx.globalAlpha = Math.min(0.8, Math.max(0, a.flash - 0.03) * 9);
+          if (white) ctx.drawImage(white, -ds * 0.5, -ds * 0.5, ds, ds);
         }
       } else {
         // Failsafe 16-bit silhouette if an image ever fails to decode
@@ -2421,16 +2494,7 @@
       ctx.globalAlpha = alpha;
       ctx.translate(sl.x - camX, -sl.y);
       ctx.scale(sl.dir, 1);
-      ctx.strokeStyle = sl.color;
-      ctx.lineWidth = 9 * alpha + 2;
-      ctx.beginPath();
-      ctx.arc(-14, 0, sl.r, -Math.PI * 0.44, Math.PI * 0.44);
-      ctx.stroke();
-      ctx.strokeStyle = "#FFFFFF";
-      ctx.lineWidth = 3.5 * alpha;
-      ctx.beginPath();
-      ctx.arc(-10, 0, sl.r * 0.88, -Math.PI * 0.36, Math.PI * 0.36);
-      ctx.stroke();
+      FX.slash(ctx, sl, alpha);
       if (sl.cross) {
         ctx.strokeStyle = sl.color; ctx.lineWidth = 10 * alpha;
         ctx.beginPath(); ctx.moveTo(-75, -75); ctx.lineTo(75, 75); ctx.moveTo(75, -75); ctx.lineTo(-75, 75); ctx.stroke();
@@ -2439,6 +2503,7 @@
       }
       ctx.restore();
     }
+    FX.draw(ctx, camX, false);
     for (const sb of starbursts) {
       const alpha = Math.max(0, sb.life / sb.max);
       const rad = sb.size * (1.25 - alpha * 0.4);
