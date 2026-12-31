@@ -1,4 +1,4 @@
-// 사운드 테스트: 로비, 전투, 보스에서 음악이 바뀌는지, 효과음 파일이 모두 재생되는지 확인한다.
+// 사운드 테스트: 음악과 스테이지 배경음 전환, 효과음 파일, 상황별 효과음 연결을 확인한다.
 // 실행: npm i --no-save playwright && npx playwright install chromium && node tests/audio.test.js
 const fs = require("fs");
 const http = require("http");
@@ -14,12 +14,12 @@ const check = (name, ok, info = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${info === "" ? "" : `  (${info})`}`);
 };
 
-async function open(browser, url) {
+async function open(browser, url, extra = {}) {
   const page = await (await browser.newContext({ viewport: { width: 1100, height: 680 } })).newPage();
   page.errors = [];
   page.on("pageerror", e => page.errors.push(String(e)));
-  await page.addInitScript(() => {
-    localStorage.setItem("ArcadeFight2D_Standalone_v1", JSON.stringify({ lang: "ko", tutorialDone: true, introSeen: true }));
+  await page.addInitScript(extra => {
+    localStorage.setItem("ArcadeFight2D_Standalone_v1", JSON.stringify({ lang: "ko", tutorialDone: true, introSeen: true, ...extra }));
     // Records every sound that starts, with its length and loudness
     window.__S = [];
     const start = AudioBufferSourceNode.prototype.start;
@@ -27,14 +27,14 @@ async function open(browser, url) {
       const d = this.buffer.getChannelData(0);
       let pk = 0;
       for (let i = 0; i < d.length; i += 7) pk = Math.max(pk, Math.abs(d[i]));
-      window.__S.push({ loop: this.loop, sec: this.buffer.duration, pk });
+      window.__S.push({ loop: this.loop && this.buffer.duration > 13, amb: this.loop && this.buffer.duration <= 13, sec: this.buffer.duration, pk });
       return start.apply(this, a);
     };
-  });
+  }, extra);
   await page.route("**/cloud-config.js", r => r.fulfill({ contentType: "text/javascript", body: "" })); // 로그인 화면 없이 시작
   await page.route("**/engine.js", route => {
     const src = fs.readFileSync(path.join(WWW, "engine.js"), "utf8"), end = src.lastIndexOf("})();");
-    const hook = "window.__T = { get mode(){return mode}, get phase(){return phase}, set phase(v){phase=v}, get f(){return fighters}, set f(v){fighters=v}, startMode, startLobby, spawnWave, startStoryChapter };\n";
+    const hook = "window.__T = { get mode(){return mode}, get phase(){return phase}, set phase(v){phase=v}, get f(){return fighters}, set f(v){fighters=v}, set time(v){roundTimer=v}, set stage(v){stageOverride=v}, startMode, startLobby, spawnWave, startStoryChapter };\n";
     route.fulfill({ contentType: "text/javascript", body: src.slice(0, end) + hook + src.slice(end) });
   });
   await page.route(/^https:/, r => r.abort());
@@ -74,15 +74,45 @@ const track = async (page, want) => page.waitForFunction(w => AUDIO.getTrack() =
     const loops = await page.evaluate(() => __S.filter(s => s.loop).map(s => s.sec.toFixed(2)));
     check("음악은 바뀔 때만 새로 시작", loops.length === 6, loops.join(", "));
 
-    const bad = await page.evaluate(async () => {
-      const out = [];
-      for (const n of ["Whoosh", "WhooshHeavy", "PunchLight", "PunchHeavy", "Crit", "Guard", "Parry", "GuardBreak", "Dash", "Jump", "Land", "SuperFlash", "Ultimate", "KO", "Coin", "Victory", "Click", "BossWarn", "Fight"]) {
-        __S.length = 0; AUDIO.sfx(n);
-        if (__S.length !== 1 || __S[0].pk < 0.02) out.push(n);
-      }
-      return out;
-    });
-    check("효과음 19가지가 파일로 재생됨", bad.length === 0, bad.join(", "));
+    const names = fs.readdirSync(path.join(WWW, "assets/audio/sfx")).map(f => f.replace(".wav", ""));
+    const listed = [...fs.readFileSync(path.join(WWW, "audio.js"), "utf8").match(/SFX_NAMES = \[([\s\S]*?)\];/)[1].matchAll(/"(\w+)"/g)].map(m => m[1]);
+    check("효과음 목록과 파일이 일치", names.slice().sort().join() === listed.slice().sort().join(), `${names.length}개`);
+    const used = [...["engine.js", "opening.js", "account-ui.js"].map(f => fs.readFileSync(path.join(WWW, f), "utf8")).join("\n").matchAll(/AUDIO\.sfx\("(\w+)"/g)].map(m => m[1]);
+    const cues = [...fs.readFileSync(path.join(WWW, "opening.js"), "utf8").match(/const CUES = \{([\s\S]*?)\};/)[1].matchAll(/"(\w+)"/g)].map(m => m[1]);
+    const unknown = [...new Set([...used, ...cues])].filter(n => !listed.includes(n));
+    check("코드가 부르는 효과음이 모두 있음", unknown.length === 0, unknown.join(", "));
+    const bad = await page.evaluate(names => names.filter(n => { __S.length = 0; AUDIO.sfx(n); return __S.length !== 1 || __S[0].pk < 0.02; }), names);
+    check("효과음이 모두 파일로 재생됨", bad.length === 0, bad.join(", "));
+
+    // 상황별 효과음: AUDIO.sfx 호출 이름을 기록한다
+    await page.evaluate(() => { window.__N = []; const s = AUDIO.sfx; AUDIO.sfx = (n, o) => { __N.push(n); s(n, o); }; });
+    const heard = (name, act, want) => page.evaluate(act).then(() => page.waitForFunction(w => __N.includes(w), want, { timeout: 6000 })).then(() => check(name, true), () => check(name, false, want));
+    const clear = () => page.evaluate(() => { __N.length = 0; });
+    await page.evaluate(() => __T.startMode("AI"));
+    await heard("대전 소개 소리", () => {}, "VS");
+    await page.waitForFunction(() => __T.phase === "Active", null, { timeout: 8000 });
+    await heard("필살기 준비 소리", () => { __T.f[0].ult = 100; }, "UltReady");
+    await heard("체력 부족 심장 소리", () => { __T.f[0].hp = 10; __T.f[0].invuln = 5; }, "LowHP");
+    await clear(); await page.keyboard.down("KeyA");
+    await heard("발소리", () => { __T.f[0].invuln = 5; __T.f[0].stun = 0; }, "Step");
+    await page.keyboard.up("KeyA");
+    await heard("마지막 10초 소리", () => { __T.f[0].invuln = 9; __T.time = 10; }, "Tick");
+    await clear();
+    await heard("쓰러지는 소리", () => { __T.f[1].hp = 0; __T.f[1].vy = 300; }, "BodyFall");
+    const amb = await page.evaluate(() => new Promise(r => { __S.length = 0; __T.stage = "RooftopRain"; setTimeout(() => r(__S.filter(s => s.amb).length), 800); }));
+    check("스테이지가 바뀌면 배경음도 바뀜", amb === 1, amb);
+    await page.evaluate(() => __T.startLobby());
+
+    const op = await open(browser, `http://localhost:${server.address().port}/`, { introSeen: false });
+    await op.waitForFunction(() => OPENING.isPicking());
+    await op.keyboard.press("Digit1"); // 언어를 고르면 컷신이 시작된다
+    await op.waitForFunction(() => OPENING.isActive() && AUDIO.getTrack() === "story", null, { timeout: 8000 }).catch(() => {});
+    check("오프닝 음악", await op.evaluate(() => AUDIO.getTrack()) === "story", await op.evaluate(() => AUDIO.getTrack()));
+    for (let i = 0; i < 40 && await op.evaluate(() => OPENING.isActive() && OPENING.scene() !== "war"); i++) { await op.keyboard.press("Space"); await op.waitForTimeout(60); }
+    check("전쟁 장면에서 음악이 바뀜", await track(op, "boss"));
+    await op.keyboard.press("Escape");
+    check("오프닝을 건너뛰면 로비 음악", await track(op, "lobby"));
+    check("오프닝 오류 없음", op.errors.length === 0, op.errors.join(" | "));
     const off = await page.evaluate(() => { AUDIO.toggleSFX(); __S.length = 0; AUDIO.sfx("KO"); AUDIO.toggleSFX(); return __S.length; });
     check("효과음 끄기", off === 0);
     check("스크립트 오류 없음", page.errors.length === 0, page.errors.join(" | "));

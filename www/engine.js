@@ -12,6 +12,7 @@
   const LINES = window.BATTLE_LINES;
   const SKILLS = window.FIGHTER_SKILLS;
   const COMBO = window.COMBO; // 콤보 도전 모드 (combo.js)
+  const DAILY = window.DAILY;
   AUDIO.init(save);
   if (I18N) I18N.setLang(save.lang || I18N.detectLang());
 
@@ -190,7 +191,7 @@
       a.downHits += 1;
       a.vy = a.downHits === 1 ? Math.min(230, -a.vy * 0.34) : 0;
       a.squashX = a.downHits === 1 ? 0.80 : 0.92; a.squashY = a.downHits === 1 ? 1.10 : 1.03;
-      AUDIO.sfx("Land");
+      AUDIO.sfx(a.downHits === 1 ? "BodyFall" : "Land");
       for (const side of [-1, 1]) for (let i = 0; i < (a.downHits === 1 ? 6 : 3); i++) {
         particles.push({ x: a.x + side * (20 + Math.random() * 40), y: 5, vx: side * (60 + Math.random() * 140), vy: 50 + Math.random() * 90, life: 0.34, max: 0.34, color: "rgba(236,244,228,0.6)", sz: 6 });
       }
@@ -305,8 +306,9 @@
 
   function recordWin() {
     save.stats.wins += 1;
+    DAILY.win();
     save.stats.streak += 1;
-    store.checkAchievements(t => showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4));
+    store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); });
     store.save();
   }
 
@@ -421,6 +423,7 @@
       const foe = nearestFoe(atk, mv.reach);
       if (foe) {
         const dir = foe.x >= atk.x ? 1 : -1;
+        AUDIO.sfx("Blink");
         pushAfterimage(atk);
         spawnParticles(atk.x, atk.y + 80, vfxCol, 20, 320);
         atk.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, foe.x + dir * 72));
@@ -453,8 +456,10 @@
     }
   }
 
+  const FX_SOUND = { beam: "Beam", pillar: "Flame", bolt: "Bolt", ice: "Ice", slash: "Slash", cross: "Slash" };
   function strikeFx(atk, h, seekFoe, color) {
     const f = atk.facing, x = atk.x, y = atk.y + 74;
+    if (FX_SOUND[h.fx]) AUDIO.sfx(FX_SOUND[h.fx]);
     if (h.fx === "beam") beams.push({ x: x + f * 52, y, dir: f, len: h.range, color, life: 0.30, max: 0.30 });
     else if (h.fx === "pillar") beams.push({ x: x + f * 60, y: 0, dir: f, color, life: 0.36, max: 0.36, kind: "pillar" });
     else if (h.fx === "bolt") {
@@ -533,7 +538,8 @@
         addPopup(hitX, hitY, "PARRY!", "#A8F4FF", true);
         if (vic.isPlayer) {
           save.stats.parries += 1;
-          store.checkAchievements(t => showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4));
+          DAILY.parry();
+          store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); });
           store.save();
         }
         return;
@@ -608,9 +614,10 @@
         if (tutHits >= 3) nextTutorialStep();
       }
       comboCount += 1; comboTimer = 2.1;
+      if (!vic.isDummy) DAILY.hit(isCrit, comboCount);
       if (comboCount > save.stats.maxCombo) {
         save.stats.maxCombo = comboCount;
-        store.checkAchievements(t => showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4));
+        store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); });
         store.save();
       }
       const cb = document.getElementById("combo-box");
@@ -630,6 +637,7 @@
     }
 
     if (vic.hp <= 0 && !vic.isDummy) {
+      DAILY.ko(!!atk.isPlayer, o.kind, vic.isBoss);
       slowMo = 0.65; shakeTime = 0.34; shakeMag = 18; chromaFlash = 0.22;
       vic.vy = Math.max(vic.vy, 380);
       vic.vx = atk.facing * 520;
@@ -888,7 +896,7 @@
     drawPortrait(document.getElementById("vs-p1-cv"), p1Skin, false);
     drawPortrait(document.getElementById("vs-p2-cv"), p2Skin, true);
     ov.classList.add("open");
-    AUDIO.sfx("Fight");
+    AUDIO.sfx("VS");
     scheduleMatch(() => { ov.classList.remove("open"); if (cb) cb(); }, 1350);
   }
 
@@ -908,6 +916,7 @@
     document.getElementById("btn-lobby").style.display = "none";
     renderRoundOrbs();
     updateHUDText();
+    DAILY.render();
     if (window.LOGIN_GATE) window.LOGIN_GATE.check();
     if (!updateChecked) { updateChecked = true; setTimeout(checkForUpdates, 1200); }
   }
@@ -1125,7 +1134,7 @@
     awardCoins(total);
     AUDIO.sfx("Victory");
     showBanner("ECLIPSE BROKEN!", `${LINES.ui("hbReward")} +${total} C`, 2.4);
-    store.checkAchievements(t => showBanner("업적 달성!", `${tx("[{0}] 칭호 해금!", tx(t.name))} +${total} C`, 2.4));
+    store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", `${tx("[{0}] 칭호 해금!", tx(t.name))} +${total} C`, 2.4); });
     store.save();
     startVictory("A", false);
     scheduleMatch(() => playCutscene(LINES.ui("hbEnding"), LINES.hiddenOutro(save.equippedSkin), () => {
@@ -1140,8 +1149,10 @@
   function nextWave(rewardText) {
     const p1 = fighters.find(f => f.isPlayer);
     waveNum += 1;
+    DAILY.wave();
     if (p1) p1.hp = Math.min(p1.maxHp, p1.hp + 50);
     showBanner(`WAVE ${waveNum - 1} CLEAR!`, tx("{0} · 다음 WAVE {1}", rewardText, waveNum), 1.8);
+    AUDIO.sfx("WaveClear");
     spawnWave(waveNum);
     updateHUDText();
   }
@@ -1162,6 +1173,7 @@
       if (mode === "Lobby" && me) startLobby();
       else updateHUDText();
     },
+    earn: awardCoins,
     welcome() { showBanner("WELCOME!", "좌측 메뉴에서 모드를 선택하세요!", 2.0); }
   };
 
@@ -1337,6 +1349,7 @@
       if (p1Wins < 2 && p2Wins < 2) {
         const head = aWon === null ? "DRAW" : (timeOver ? "TIME OVER" : "ROUND K.O.!");
         showBanner(`${head} (${p1Wins} : ${p2Wins})`, "다음 라운드 준비!", 1.8);
+        AUDIO.sfx("WaveClear");
         if (aWon !== null) startVictory(aWon ? "A" : "B", false);
         if (net && !net.host) return; // 게스트는 호스트의 go 신호를 기다린다
         scheduleMatch(() => { if (net) NET.send({ k: "go" }); startNextRound(); }, 1850);
@@ -1348,7 +1361,7 @@
       recordWin(); awardCoins(50); AUDIO.sfx("Victory");
       showBanner(timeOver ? "TIME OVER · VICTORY!" : "VICTORY!", "보상 +50 C", 2.4);
     } else {
-      awardCoins(15);
+      awardCoins(15); AUDIO.sfx(mode === "1v1" ? "Victory" : "Defeat");
       showBanner(timeOver ? "TIME OVER · DEFEAT" : "DEFEAT", "참가 보상 +15 C", 2.4);
     }
     startVictory(aWon ? "A" : "B");
@@ -1555,7 +1568,7 @@
           else awardCoins(20);
           addPopup(d.x, d.y + 40, d.label, d.color, true);
           spawnParticles(d.x, d.y + 30, d.color, 14, 240);
-          AUDIO.sfx("Coin");
+          if (d.kind !== "coin") AUDIO.sfx(d.kind === "heal" ? "Heal" : "PowerUp");
           drops.splice(i, 1);
           break;
         }
@@ -1603,7 +1616,9 @@
     if (csActive && csLines[csPos]) {
       const full = csLines[csPos].text;
       if (csChar < full.length) {
+        const before = csChar;
         csChar = Math.min(full.length, csChar + dt * 42);
+        if (Math.floor(before / 3) !== Math.floor(csChar / 3)) AUDIO.sfx("Type");
         document.getElementById("cs-text").textContent = full.slice(0, Math.floor(csChar));
       }
     }
@@ -1616,16 +1631,18 @@
         const ch = window.GAME_DATA.STORY_CHAPTERS[storyIdx];
         if (aliveA.length === 0) {
           phase = "Over";
+          AUDIO.sfx("Defeat");
           showBanner("DEFEAT", "이 챕터를 다시 시작합니다!", 2.2);
           startVictory("B");
           endMatch(() => startStoryChapter(storyIdx), 4600);
         } else if (aliveB.length === 0) {
           phase = "Over";
+          DAILY.win();
           awardCoins(ch.reward);
           AUDIO.sfx("Victory");
           if (ch.outro) {
             save.stats.storyClears = (save.stats.storyClears || 0) + 1;
-            store.checkAchievements(t => showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4));
+            store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); });
             store.save();
             startVictory("A", false);
             scheduleMatch(() => playCutscene("ENDING · 평화를 되찾은 마을", ch.outro, startLobby), 2600);
@@ -1638,6 +1655,7 @@
       } else if (mode === "Wave") {
         if (aliveA.length === 0) {
           phase = "Over";
+          AUDIO.sfx("Defeat");
           showBanner("GAME OVER", tx("도달 WAVE {0}", waveNum), 2.4);
           startVictory("B");
           endMatch(startLobby, 4800);
@@ -1647,7 +1665,7 @@
           if (!beatHidden) awardCoins(reward);
           if (waveNum > save.stats.bestWave) {
             save.stats.bestWave = waveNum;
-            store.checkAchievements(t => showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4));
+            store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); });
             store.save();
           }
           if (beatHidden) clearHiddenBoss(reward);
@@ -1760,7 +1778,7 @@
       a.aiTele = 0; a.aiPat = null; a.chargeT = 0; a.aiCd = 1.1; a.patIdx = 0; a.invuln = 1.0; a.vx = 0;
       telegraphs = [];
       superFlash = 0.30; shakeTime = save.screenShake === false ? 0 : 0.4; shakeMag = 14;
-      AUDIO.sfx("SuperFlash");
+      AUDIO.sfx("BossRoar");
       ringFX.push({ x: a.x, y: 90, r: 20, maxR: 320, color: "#B67CFF", life: 0.5, max: 0.5 });
       spawnParticles(a.x, 100, "#B67CFF", 34, 460);
       showBanner("PHASE 2", LINES.ui("hbRage"), 1.9);
@@ -1783,12 +1801,13 @@
       else if (pat === "Ult") performAttack(a, "ult");
       else if (pat === "Charge") { a.chargeT = 0.34; AUDIO.sfx("Dash"); }
       else if (pat === "Blink") {
+        AUDIO.sfx("Blink");
         spawnParticles(a.x, 90, "#B67CFF", 20, 320);
         pushAfterimage(a);
         a.x = a.blinkX; a.facing = foe.x >= a.x ? 1 : -1; a.invuln = 0.12;
         performAttack(a, "heavy");
       } else if (pat === "Nova") {
-        AUDIO.sfx("Ultimate");
+        AUDIO.sfx("Explosion");
         a.state = "Ultimate"; a.stateTime = 0;
         shakeTime = save.screenShake === false ? 0 : 0.35; shakeMag = 15;
         for (let i = -5; i <= 5; i++) ringFX.push({ x: i * 100, y: 12, r: 8, maxR: 88, color: "#B67CFF", life: 0.32, max: 0.32 });
@@ -2591,14 +2610,16 @@
       AUDIO.sfx("Click");
       if (eq) return;
       if (owned) {
+        AUDIO.sfx("Equip");
         save.equippedSkin = id; store.save();
         const p1 = fighters.find(a => a.isPlayer); if (p1) p1.skinId = id;
         updateHUDText(); renderShopList(); selectShopSkin(id);
       } else if (save.coins >= f.price) {
         save.coins -= f.price; save.ownedSkins[id] = true; save.equippedSkin = id; store.save();
         const p1 = fighters.find(a => a.isPlayer); if (p1) p1.skinId = id;
-        AUDIO.sfx("Coin"); updateHUDText(); renderShopList(); selectShopSkin(id);
+        AUDIO.sfx("Buy"); updateHUDText(); renderShopList(); selectShopSkin(id);
       } else {
+        AUDIO.sfx("Denied");
         showBanner(t("noCoins"), `${t("needCoins")}: ${f.price} C`, 1.2);
       }
     };
@@ -2654,13 +2675,13 @@
     if (OPENING) op.textContent = OPENING.replayLabel();
   }
   function openSettings() {
-    AUDIO.sfx("Click");
+    AUDIO.sfx("Open");
     document.getElementById("play-panel").classList.remove("open");
     syncSettingsUI();
     document.getElementById("settings-overlay").classList.add("open");
   }
   function closeSettings() {
-    AUDIO.sfx("Click");
+    AUDIO.sfx("Close");
     document.getElementById("settings-overlay").classList.remove("open");
   }
   document.getElementById("btn-settings").onclick = openSettings;
@@ -2988,7 +3009,7 @@
         setMMLobby(l);
         if (!mmEl("mm-code").textContent) setMMStatus(l.names.length > 1 ? "mmGathering" : "mmWaitingReal");
       },
-      onMatch: match => { closeMatchmakingUI(); startOnline(match); },
+      onMatch: match => { AUDIO.sfx("MatchFound"); closeMatchmakingUI(); startOnline(match); },
       onMessage: onNetMessage,
       onClose: seat => onSeatGone(seat, false),
       onSolo: playAIInstead,
@@ -3004,6 +3025,7 @@
     mmEl("mm-meta").textContent = "00:00";
     mmTimerId = setInterval(() => {
       mmSec += 1;
+      if (mmSec % 2 === 0) AUDIO.sfx("Search");
       mmEl("mm-meta").textContent = `${String(Math.floor(mmSec / 60)).padStart(2, "0")}:${String(mmSec % 60).padStart(2, "0")}`;
     }, 1000);
     if (!NET.supported()) { setMMStatus("mmOffline"); askAI(); return; }
@@ -3159,9 +3181,15 @@
     resize();
     document.getElementById("load-status").textContent = t("loadDone");
     renderStages();
-    // 첫 실행 순서: 오프닝 컷신 → 튜토리얼 → 로그인(startLobby 안의 LOGIN_GATE)
+    // 첫 실행 순서: 언어 선택 → 오프닝 컷신 → 튜토리얼 → 로그인(startLobby 안의 LOGIN_GATE)
     const enter = fromOpening => { if (!save.tutorialDone) startOpeningStoryTutorial(fromOpening); else startLobby(); };
-    if (OPENING && !save.introSeen) OPENING.play(() => { save.introSeen = true; store.save(); enter(true); });
+    if (OPENING && !save.introSeen) {
+      OPENING.askLanguage(code => {
+        if (I18N) save.lang = I18N.setLang(code);
+        store.save(); updateHUDText(); renderStages();
+        OPENING.play(() => { save.introSeen = true; store.save(); enter(true); });
+      });
+    }
     else enter(false);
     setTimeout(() => document.getElementById("loading-screen").classList.add("hide"), 350);
   }
@@ -3194,6 +3222,34 @@
     AUDIO.setTrack(boss ? "boss" : "fight");
   }
 
+  // Sounds that follow the game state instead of a single event (also covers online play)
+  const heard = { ult: 0, combo: 0, time: 99, beat: 0, step: 0 };
+  function syncSounds(dt) {
+    const opening = OPENING && OPENING.isActive();
+    AUDIO.setAmbience(opening ? null : getStage().id);
+    const p1 = fighters.find(f => f.isPlayer);
+    if (opening || !p1 || isFrozen()) return;
+
+    if (p1.ult >= 100 && heard.ult < 100 && p1.hp > 0) AUDIO.sfx("UltReady");
+    heard.ult = p1.ult;
+
+    // Every 5 hits, a little higher each time
+    if (comboCount > heard.combo && comboCount % 5 === 0) AUDIO.sfx("Combo", { rate: Math.min(1.6, 1 + comboCount / 60) });
+    heard.combo = comboCount;
+
+    if (phase !== "Active") return;
+    const timed = mode === "AI" || mode === "1v1" || mode === "2v2" || mode === "Online";
+    if (timed && roundTimer < heard.time && roundTimer > 0 && roundTimer <= 10) AUDIO.sfx("Tick", { rate: roundTimer <= 3 ? 1.3 : 1 });
+    heard.time = roundTimer;
+
+    heard.beat -= dt;
+    if (p1.hp > 0 && p1.hp / p1.maxHp <= 0.25 && heard.beat <= 0) { AUDIO.sfx("LowHP"); heard.beat = 0.95; }
+
+    heard.step -= dt;
+    if (p1.state === "Walk" && p1.y <= 4 && p1.dashTimer <= 0 && heard.step <= 0) { AUDIO.sfx("Step"); heard.step = 0.27; }
+  }
+
+  let lastSoundT = lastT;
   function loop(now) {
     try {
       const dt = Math.min(0.05, (now - lastT) / 1000);
@@ -3211,6 +3267,7 @@
       console.error("[GameLoop]", err);
     }
     syncMusic();
+    syncSounds(Math.min(0.05, (now - lastSoundT) / 1000)); lastSoundT = now;
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);

@@ -61,7 +61,7 @@ window.OPENING = (() => {
     const s = Math.min(w / W, h / H);
     cv.style.width = `${Math.ceil(W * s)}px`; cv.style.height = `${Math.ceil(H * s)}px`;
   }
-  window.addEventListener("resize", () => { if (active) resize(); });
+  window.addEventListener("resize", () => { if (active || picking) resize(); });
 
   // ---- Images --------------------------------------------------------------
   const IMG = {};
@@ -315,14 +315,15 @@ window.OPENING = (() => {
   // ---- Playback ------------------------------------------------------------
   // 장면마다 나는 소리 [초, 소리, 흔들림]
   const CUES = {
-    alarm: [[0, "BossWarn", 0], [1.6, "BossWarn", 0], [3.2, "BossWarn", 0]],
-    war: [[0, "KO", 7], [0.62, "PunchHeavy", 4], [1.24, "GuardBreak", 6], [2.2, "KO", 7], [3.1, "PunchHeavy", 4], [4.3, "GuardBreak", 5]],
-    crack: [[0, "GuardBreak", 9], [0.6, "WhooshHeavy", 4]],
-    fall: [[0, "WhooshHeavy", 0], [1.4, "Whoosh", 0], [2.8, "SuperFlash", 0]],
-    black: [[0, "Land", 8]],
-    village: [[0.35, "Whoosh", 0]]
+    alarm: [[0, "PhoneAlert", 0], [1.2, "Siren", 0], [1.7, "Jet", 0], [5.2, "Siren", 0]],
+    war: [[0, "Explosion", 7], [0.3, "Jet", 0], [0.62, "Explosion", 4], [1.24, "Explosion", 6], [2.2, "Quake", 7], [3.1, "Explosion", 4], [4.3, "Explosion", 5], [4.8, "Jet", 0]],
+    crack: [[0, "Quake", 9], [0.6, "WhooshHeavy", 4]],
+    fall: [[0, "Fall", 0], [1.9, "Glitch", 0], [3.0, "Glitch", 0], [3.4, "Fall", 0], [4.6, "Glitch", 0]],
+    black: [[0, "BodyFall", 8]],
+    wake: [[0.2, "Wake", 0]],
+    village: [[0.35, "GetUp", 0]]
   };
-  const MUSIC = { street: "lobby", alarm: "boss", war: "boss", crack: "boss", fall: "boss" };
+  const MUSIC = { street: "story", alarm: "none", war: "boss", crack: "boss", fall: "boss", black: "none", wake: "none" };
   let active = false, pos = 0, sceneT = 0, beatT = 0, chars = 0, typedT = 0, shake = 0, lastT = 0, done = null, cueAt = 0, padPrev = [];
 
   function startBeat(i) {
@@ -344,6 +345,7 @@ window.OPENING = (() => {
   function finish() {
     if (!active) return;
     active = false;
+    AUDIO.stopSFX();
     root.classList.remove("open");
     window.removeEventListener("keydown", onKey, true);
     const cb = done; done = null;
@@ -377,7 +379,7 @@ window.OPENING = (() => {
       SCENES[b.scene](sceneT);
       if (b.text) {
         const full = pick(b.text);
-        if (chars < full.length) { chars = Math.min(full.length, chars + dt * 30); txt.textContent = full.slice(0, Math.floor(chars)); }
+        if (chars < full.length) { const before = chars; chars = Math.min(full.length, chars + dt * 30); if (Math.floor(before / 3) !== Math.floor(chars / 3)) AUDIO.sfx("Type"); txt.textContent = full.slice(0, Math.floor(chars)); }
         else { typedT += dt; if (typedT > 2.2 + full.length * 0.045) advance(); }
       } else if (beatT >= b.dur) advance();
       pollPad();
@@ -399,8 +401,78 @@ window.OPENING = (() => {
     lastT = performance.now();
     requestAnimationFrame(frame);
   }
-  root.addEventListener("click", () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); advance(); });
-  skipBtn.addEventListener("click", e => { e.stopPropagation(); AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); finish(); });
+  // ---- Language select -----------------------------------------------------
+  // 컷신보다 먼저 한 번 묻는다. 기기 언어를 미리 골라 두고, 클릭·방향키·숫자키·패드로 고른다
+  const LANGS = [["ko", "한국어"], ["en", "English"], ["ja", "日本語"], ["zh", "中文"]];
+  const CHOOSE = { ko: "언어를 선택하세요", en: "Choose your language", ja: "言語を選んでください", zh: "请选择语言" };
+  const langTitle = el("div", { id: "op-lang-title" });
+  const langBtns = LANGS.map(([code, label], i) => {
+    const b = el("button", { type: "button", className: "px-btn", textContent: label });
+    b.dataset.lang = code;
+    b.addEventListener("pointerenter", () => { if (picking) focusLang(i); });
+    b.addEventListener("click", e => { e.stopPropagation(); chooseLang(i); }); // 이어서 시작되는 컷신이 같은 클릭으로 넘어가지 않게 한다
+    return b;
+  });
+  const langBox = el("div", { id: "op-lang", className: "px-win" }, langTitle, el("div", { id: "op-lang-list" }, ...langBtns));
+  root.append(langBox);
+  let picking = false, langIdx = 0, onLang = null, langPad = [];
 
-  return { play, load, isActive: () => active, track: () => MUSIC[BEATS[pos].scene] || "lobby", replayLabel: () => pick(UI.replay), scene: () => BEATS[pos].scene, count: BEATS.length };
+  function focusLang(i) {
+    langIdx = (i + LANGS.length) % LANGS.length;
+    langBtns.forEach((b, k) => b.classList.toggle("active", k === langIdx));
+    langTitle.textContent = CHOOSE[LANGS[langIdx][0]];
+  }
+  function chooseLang(i) {
+    if (!picking) return;
+    picking = false;
+    AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Coin");
+    window.removeEventListener("keydown", onLangKey, true);
+    root.classList.remove("open", "lang");
+    const cb = onLang; onLang = null;
+    cb(LANGS[i][0]);
+  }
+  function onLangKey(e) {
+    e.stopImmediatePropagation();
+    AUDIO.unlockAndPlayBGM();
+    const move = { ArrowUp: -1, ArrowLeft: -1, KeyW: -1, KeyA: -1, ArrowDown: 1, ArrowRight: 1, KeyS: 1, KeyD: 1 }[e.code];
+    if (move) { e.preventDefault(); AUDIO.sfx("Click"); focusLang(langIdx + move); return; }
+    if (e.repeat) return;
+    if (["Enter", "Space", "KeyJ"].includes(e.code)) { e.preventDefault(); chooseLang(langIdx); return; }
+    const n = ["1", "2", "3", "4"].indexOf(e.key);
+    if (n >= 0) chooseLang(n);
+  }
+  function langFrame(now) {
+    if (!picking) return;
+    try {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = false;
+      street(CAM0 + (now - lastT) / 1000 * 12, false);
+      R(0, 0, W, H, "rgba(14,11,26,0.55)");
+      const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+      const cur = pads.map(p => [0, 12, 13, 14, 15].map(b => !!p.buttons[b]?.pressed));
+      const tap = b => cur.some((v, i) => v[b] && langPad[i] && !langPad[i][b]);
+      const ok = tap(0), step = tap(1) || tap(3) ? -1 : tap(2) || tap(4) ? 1 : 0;
+      langPad = cur;
+      if (step) focusLang(langIdx + step);
+      if (ok) { chooseLang(langIdx); return; }
+    } catch (err) { console.error("[Opening]", err); } // 배경을 못 그려도 고를 수는 있어야 한다
+    requestAnimationFrame(langFrame);
+  }
+  function askLanguage(cb) {
+    if (picking || active) return;
+    load();
+    picking = true; onLang = cb; langPad = [];
+    root.classList.add("open", "lang");
+    resize(); focusLang(Math.max(0, LANGS.findIndex(l => l[0] === lang())));
+    window.addEventListener("keydown", onLangKey, true);
+    lastT = performance.now();
+    requestAnimationFrame(langFrame);
+  }
+
+  root.addEventListener("click", () => {
+    if (!active) return;
+    AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); advance();
+  });
+  skipBtn.addEventListener("click", e => { e.stopPropagation(); AUDIO.unlockAndPlayBGM(); finish(); AUDIO.sfx("Click"); });
+
+  return { play, askLanguage, isPicking: () => picking, load, isActive: () => active, track: () => MUSIC[BEATS[pos].scene] || "lobby", replayLabel: () => pick(UI.replay), scene: () => BEATS[pos].scene, count: BEATS.length };
 })();
