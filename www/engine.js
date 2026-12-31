@@ -20,7 +20,13 @@
     "assets/fighters/sheet_cyberninja.png",
     "assets/fighters/sheet_crimsonstriker.png",
     "assets/fighters/sheet_goldenchamp.png",
-    "assets/fighters/sheet_new_fighters.png",
+    "assets/fighters/sheet_shadowbrawler.png",
+    "assets/fighters/sheet_frostknight.png",
+    "assets/fighters/sheet_thundermonk.png",
+    "assets/fighters/sheet_mechaboxer.png",
+    "assets/fighters/sheet_golem.png",
+    "assets/fighters/sheet_goblin.png",
+    "assets/fighters/sheet_oni.png",
     "assets/fighters/sheet_monsters_boss.png",
     "assets/fighters/sheet_hidden_boss.png",
     "assets/ui/menu_icon_sheet_alpha.png",
@@ -187,12 +193,13 @@
       const vd = actor.monsterKey ? MONSTERS[actor.monsterKey] : getFighterDef(actor.skinId);
       return { img: images[vd.sheet], sx: (vd.type === "8frame" ? vp.col : vd.col) * 256, sy: vp.row * 256, sw: 256, sh: 256 };
     }
-    if (actor.monsterKey) {
-      const m = MONSTERS[actor.monsterKey];
+    const mon = actor.monsterKey ? MONSTERS[actor.monsterKey] : null;
+    if (mon && mon.type !== "8frame") {
+      const m = mon;
       const useRow2 = m.row2Hurt ? (actor.state === "Hurt") : (actor.state === "Attack" || actor.state === "Ultimate");
       return { img: images[m.sheet], sx: m.col * 256, sy: useRow2 ? 256 : 0, sw: 256, sh: 256 };
     }
-    const def = getFighterDef(actor.skinId);
+    const def = mon || getFighterDef(actor.skinId);
     const img = images[def.sheet];
     if (def.type === "duo") {
       const useRow2 = (actor.state === "Attack" || actor.state === "Ultimate");

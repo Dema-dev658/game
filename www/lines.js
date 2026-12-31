@@ -8,11 +8,11 @@ window.BATTLE_LINES = (() => {
     CyberNinja:     { seq: [[0, 1, 0.55], [1, 1, 9]],                                                        loop: 1, motion: "flip",  fx: "ghost" },
     CrimsonStriker: { seq: [[1, 1, 0.22], [2, 1, 0.62], [0, 0, 0.7]],                                        loop: 0, motion: "rise",  fx: "ember" },
     GoldenChamp:    { seq: [[1, 1, 0.55], [0, 0, 0.35], [1, 1, 0.55], [2, 1, 0.35]],                         loop: 0, motion: "flex",  fx: "confetti" },
-    ShadowBrawler:  { seq: [[0, 1, 0.38], [0, 0, 9]],                                                        loop: 1, motion: "sway",  fx: "ghost" },
-    FrostKnight:    { seq: [[0, 1, 0.45], [0, 0, 9]],                                                        loop: 1, motion: "still", fx: "snow" },
-    ThunderMonk:    { seq: [[0, 0, 0.9], [0, 1, 0.22]],                                                      loop: 0, motion: "float", fx: "spark" },
-    MechaBoxer:     { seq: [[0, 1, 0.40], [0, 0, 0.9]],                                                      loop: 0, motion: "hover", fx: "ember" },
-    MONSTER:        { seq: [[0, 0, 0.45], [0, 1, 0.45]],                                                     loop: 0, motion: "hop",   fx: "spark" },
+    ShadowBrawler:  { seq: [[2, 1, 0.38], [0, 0, 9]],                                                        loop: 1, motion: "sway",  fx: "ghost" },
+    FrostKnight:    { seq: [[2, 1, 0.45], [0, 0, 9]],                                                        loop: 1, motion: "still", fx: "snow" },
+    ThunderMonk:    { seq: [[0, 0, 0.9], [2, 1, 0.22]],                                                      loop: 0, motion: "float", fx: "spark" },
+    MechaBoxer:     { seq: [[2, 1, 0.40], [0, 0, 0.9]],                                                      loop: 0, motion: "hover", fx: "ember" },
+    MONSTER:        { seq: [[0, 0, 0.45], [2, 1, 0.45]],                                                     loop: 0, motion: "hop",   fx: "spark" },
     HiddenBoss:     { seq: [[0, 1, 0.5], [0, 0, 9]],                                                         loop: 1, motion: "float", fx: "ghost" }
   };
 
