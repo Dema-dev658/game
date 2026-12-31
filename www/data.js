@@ -127,8 +127,10 @@ window.SAVE_STORE = (() => {
     }
   } catch (_) {}
 
+  let saveHook = null;
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {}
+    if (saveHook) saveHook();
   }
   function checkAchievements(onUnlock) {
     for (const t of window.GAME_DATA.TITLES) {
@@ -139,5 +141,9 @@ window.SAVE_STORE = (() => {
       }
     }
   }
-  return { get: () => data, save, checkAchievements };
+  return {
+    get: () => data, save, checkAchievements,
+    defaults: () => JSON.parse(JSON.stringify(defaults)),
+    onSave: cb => { saveHook = cb; }
+  };
 })();

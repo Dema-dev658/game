@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>2D ARCADE FIGHT — 16-Bit Retro Fighter</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="account.css" />
 </head>
 <body>
 <div id="game-wrap">
@@ -74,6 +75,7 @@
         <button class="px-btn" id="m-shop"><span class="px-icon" style="background-position:-28px -28px"></span><span id="lbl-shop">상점</span></button>
         <button class="px-btn" id="m-inv"><span class="px-icon" style="background-position:-56px -28px"></span><span id="lbl-inv">인벤토리</span></button>
         <button class="px-btn" id="m-dummy"><span class="px-icon" style="background-position:-84px -28px"></span><span id="lbl-dummy">샌드백</span></button>
+        <button class="px-btn" id="m-account" style="display:none;"><span class="acc-icon"></span><span id="lbl-account">로그인</span></button>
       </div>
     </div>
 
@@ -342,6 +344,9 @@
 <script src="audio.js"></script>
 <script src="vendor/peerjs.min.js"></script>
 <script src="net.js"></script>
+<script src="cloud-config.js"></script>
 <script src="engine.js"></script>
+<script src="account.js"></script>
+<script src="account-ui.js"></script>
 </body>
 </html>
