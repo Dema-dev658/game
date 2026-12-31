@@ -1,5 +1,5 @@
 // 스테이지 기믹 테스트: 여섯 기믹의 명중과 회피, 온라인 두 화면의 일치를 확인한다.
-// 실행: npm i --no-save peer@1 playwright && npx playwright install chromium && node tests/gimmicks.test.js [offline|online] [스테이지,...]
+// 실행: npm i --no-save peer@1 playwright && npx playwright install chromium && node tests/gimmicks.test.js [offline|online|team] [스테이지,...]
 // 온라인은 다른 무거운 테스트와 동시에 돌리면 거짓 실패가 난다. 나눠 돌릴 때는 PORT를 다르게 준다.
 const fs = require("fs");
 const path = require("path");
@@ -17,7 +17,7 @@ const check = (name, ok, info = "") => {
 };
 const until = (p, fn, arg, ms = 15000) => p.waitForFunction(fn, arg, { timeout: ms, polling: 10 }).then(() => true, () => false);
 
-async function open(browser, stage, { delay = 0, size = [1100, 680], lang = "ko" } = {}) {
+async function open(browser, stage, { delay = 0, size = [1100, 680], lang = "ko", port = PORT } = {}) {
   const page = await (await browser.newContext({ viewport: { width: size[0], height: size[1] } })).newPage();
   page.errors = [];
   page.on("pageerror", e => page.errors.push(String(e)));
@@ -34,7 +34,7 @@ async function open(browser, stage, { delay = 0, size = [1100, 680], lang = "ko"
         setTimeout(() => { if (this.readyState === "open") send.call(this, d); }, at - performance.now());
       };
     }
-  }, { stage, delay, port: PORT, lang });
+  }, { stage, delay, port, lang });
   await page.route("**/cloud-config.js", r => r.fulfill({ contentType: "text/javascript", body: "" }));
   await page.route("**/engine.js", route => {
     const src = fs.readFileSync(path.join(WWW, "engine.js"), "utf8"), end = src.lastIndexOf("})();");
@@ -166,7 +166,7 @@ async function online(browser) {
     });
     if (x.id !== "wind" && x.id !== "train") {
       await until(guest, () => !!__T.G.state());
-      await guest.evaluate(() => { const s = __T.G.state().p.s[0]; window.__hold = setInterval(() => { const me = __T.f[0], dx = s - me.x; const k = dx > 14 ? "KeyD" : dx < -14 ? "KeyA" : null; for (const c of ["KeyA", "KeyD"]) window.dispatchEvent(new KeyboardEvent(c === k ? "keydown" : "keyup", { code: c, key: c, bubbles: true })); }, 16); });
+      await guest.evaluate(() => { const x0 = __T.f[0].x, s = [...__T.G.state().p.s].sort((m, n) => Math.abs(m - x0) - Math.abs(n - x0))[0]; /* 먼 자리는 상대에게 막혀 제때 못 갈 수 있어 가장 가까운 자리로 간다 */ window.__hold = setInterval(() => { const me = __T.f[0], dx = s - me.x; const k = dx > 14 ? "KeyD" : dx < -14 ? "KeyA" : null; for (const c of ["KeyA", "KeyD"]) window.dispatchEvent(new KeyboardEvent(c === k ? "keydown" : "keyup", { code: c, key: c, bubbles: true })); }, 16); });
     }
     await until(host, () => __T.G.state() === null);
     await guest.evaluate(() => { clearInterval(window.__hold); for (const c of ["KeyA", "KeyD"]) window.dispatchEvent(new KeyboardEvent("keyup", { code: c, key: c, bubbles: true })); });
@@ -181,11 +181,43 @@ async function online(browser) {
   }
 }
 
+// 2:2 온라인: 네 화면 모두에 같은 기믹이 같은 자리와 시각에 나오고, 맞은 뒤 체력도 같아야 한다
+async function team(browser) {
+  require("peer").PeerServer({ port: PORT + 1, host: "127.0.0.1", path: "/" });
+  for (const stage of PICK || ["VolcanoForge", "NeonSubway"]) {
+    console.log(`\n== 2:2 온라인 ${stage} (편도 지연 40ms) ==`);
+    const ps = [];
+    for (let i = 0; i < 4; i++) ps.push(await open(browser, stage, { delay: 40, port: PORT + 1 }));
+    for (const p of ps) { await p.click("#m-play"); await p.click('[data-mode="2v2"]'); await sleep(500); }
+    const on = await Promise.all(ps.map(p => until(p, () => __T.mode === "Online" && __T.phase === "Active")));
+    check("네 명 매칭", on.every(Boolean));
+    if (!on.every(Boolean)) continue;
+    const host = ps[(await Promise.all(ps.map(p => p.evaluate(() => __T.net.host)))).indexOf(true)];
+    await sleep(2500); // 핑 측정
+    await host.evaluate(() => { for (const f of __T.f) { f.hp = 100; f.burn = 0; } __T.G.start(); });
+    await sleep(600);
+    const all = f => Promise.all(ps.map(p => p.evaluate(f)));
+    const seen = await all(() => { const g = __T.G.state(), k = __T.net.flip; return g && { key: [g.def.id, g.p.d * k, g.p.s.map(x => Math.round(x * k))].join(), t: g.t }; });
+    check("네 화면에 같은 기믹, 같은 위치와 방향", seen.every(s => s && s.key === seen[0].key), seen.map(s => s && s.key).join(" / "));
+    if (seen.every(Boolean)) { const ts = seen.map(s => s.t); check("기믹 시각 차이는 지연 정도", Math.max(...ts) - Math.min(...ts) < 0.3, `${Math.round((Math.max(...ts) - Math.min(...ts)) * 1000)}ms`); }
+    if (SHOTS) await ps[1].screenshot({ path: `${SHOTS}/team-${stage}.png` });
+    await until(host, () => __T.G.state() === null);
+    check("모든 화면에서 끝남", (await Promise.all(ps.map(p => until(p, () => __T.G.state() === null)))).every(Boolean));
+    await sleep(1500);
+    const hp = await all(() => __T.f.slice().sort((a, b) => a.seat - b.seat).map(f => Math.round(f.hp)).join());
+    check("네 화면의 체력 일치", hp.every(h => h === hp[0]), hp.join(" | "));
+    const errs = ps.flatMap(p => p.errors);
+    check("실행 오류 없음", errs.length === 0, errs.join(" | "));
+    for (const p of ps) await p.context().close();
+  }
+}
+
 (async () => {
   const pick = process.argv[2];
   const browser = await chromium.launch({ args: ["--disable-features=WebRtcHideLocalIpsWithMdns", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
-  if (pick !== "online") await offline(browser);
-  if (pick !== "offline") await online(browser);
+  if (!pick || pick === "offline") await offline(browser);
+  if (!pick || pick === "online") await online(browser);
+  if (!pick || pick === "team") await team(browser);
   await browser.close();
   console.log(failed ? `\n${failed}개 실패` : "\n모두 통과");
   process.exit(failed ? 1 : 0);
