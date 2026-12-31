@@ -7,6 +7,8 @@
   const I18N = window.I18N;
   const NET = window.NET;
   const t = k => (I18N ? I18N.t(k) : k);
+  // Translates Korean content text (story, names, banners); unknown text is returned as is
+  const tx = (ko, ...args) => (I18N && I18N.tx ? I18N.tx(ko, ...args) : ko);
   const LINES = window.BATTLE_LINES;
   const SKILLS = window.FIGHTER_SKILLS;
   AUDIO.init(save);
@@ -66,10 +68,12 @@
   let csActive = false, csLines = [], csPos = 0, csChar = 0, csCb = null;
   let tutActive = false, tutStep = 0, tutHits = 0, tutMoved = false, tutJumped = false;
   let pendingTimers = [];
-  let net = null; // 온라인 대전 중에만 존재 (아래 "Online Versus" 참고)
+  let paused = false, deckH = 80;
+  const PAUSABLE_MODES = ["Tutorial", "Story", "AI", "1v1", "2v2", "Wave"];
   let winFocus = null, matchEndFn = null, quoteShownAt = 0; // Victory pose + quote
   let stageOverride = null; // Hidden boss arena (does not touch the saved stage)
   const HIDDEN_WAVE = 15;
+  let net = null; // 온라인 대전 중에만 존재 (아래 "Online Versus" 참고)
 
   for (let i = 0; i < 48; i++) {
     weather.push({ x: Math.random() * 1400 - 700, y: Math.random() * 600 - 480, s: 1.5 + Math.random() * 2.5, vy: 40 + Math.random() * 240, vx: (Math.random() - 0.5) * 35 });
@@ -96,12 +100,12 @@
     return FIGHTERS.find(f => f.id === id) || FIGHTERS[0];
   }
   function getStage() {
-    return STAGES.find(s => s.id === (net ? net.stage : (stageOverride || save.selectedStage))) || STAGES[0];
+    return STAGES.find(s => s.id === (stageOverride || (net ? net.stage : save.selectedStage))) || STAGES[0];
   }
 
   function showBanner(title, sub = "", dur = 1.6) {
-    document.getElementById("cb-title").textContent = title;
-    document.getElementById("cb-sub").textContent = sub;
+    document.getElementById("cb-title").textContent = tx(title);
+    document.getElementById("cb-sub").textContent = tx(sub);
     document.getElementById("center-banner").style.display = "block";
     bannerTimer = dur;
   }
@@ -142,6 +146,8 @@
       state: "Idle", stateTime: 0, comboStep: 0, comboReset: 0, atkCd: 0,
       squashX: 1, squashY: 1, breath: Math.random() * 6,
       aiCd: 0.7, aiTele: 0, aiPat: null, bossCount: 0,
+      aiGuard: 0, aiBack: 0, aiChain: 0, aiReact: false,
+      mx: 0, bufKind: null, bufT: 0, lunge: 0, lungeAtk: null, gpGuard: false,
       hidden: !!opts.hidden, enraged: false, chargeT: 0, blinkX: 0, patIdx: 0,
       winPose: false, winT: 0,
       scale: opts.scale || (opts.isBoss ? 1.38 : 1.0),
@@ -234,7 +240,7 @@
 
   function addPopup(x, y, text, color = "#ECF4E4", big = false) {
     if (save.showDamage === false) return;
-    popups.push({ x: x + (Math.random() - 0.5) * 28, y: y + 120, vy: 92, text, color, life: 0.78, max: 0.78, big });
+    popups.push({ x: x + (Math.random() - 0.5) * 28, y: y + 120, vy: 92, text: tx(text), color, life: 0.78, max: 0.78, big });
   }
 
   function spawnDrop() {
@@ -258,7 +264,7 @@
   function recordWin() {
     save.stats.wins += 1;
     save.stats.streak += 1;
-    store.checkAchievements(t => showBanner("업적 달성!", `[${t.name}] 칭호 해금!`, 2.4));
+    store.checkAchievements(t => showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4));
     store.save();
   }
 
@@ -271,6 +277,19 @@
       color: colorOverride || (def ? def.vfx : "#EEB25C"),
       life: 0.20, max: 0.20
     });
+  }
+
+  // Human attack input: turns toward an enemy behind you and buffers early presses
+  function tryAttack(a, kind) {
+    if (!a || paused || phase !== "Active" || a.hp <= 0) return;
+    if (kind === "ult" && a.ult < 100) return;
+    if (a.stun > 0 || a.atkCd > 0) { a.bufKind = kind; a.bufT = 0.18; return; }
+    a.bufKind = null; a.bufT = 0;
+    if (a.mx === 0) {
+      const near = fighters.filter(f => f !== a && f.hp > 0 && f.team !== a.team && Math.abs(f.x - a.x) <= 130);
+      if (near.length && !near.some(f => (f.x - a.x) * a.facing >= -26)) a.facing *= -1;
+    }
+    performAttack(a, kind);
   }
 
   // Combat Execution
@@ -298,11 +317,11 @@
       atk.atkCd = 0.23;
       hit = { dmg: 9 + atk.comboStep * 3, range: 108, kbX: 240, kbY: 90, hitSt: 0.045, sh: 5 };
       if (atk.comboStep === 3) Object.assign(hit, { kbX: 470, kbY: 210, sh: 10, hitSt: 0.062 });
-      AUDIO.sfx("PunchLight");
+      AUDIO.sfx("Whoosh");
     } else if (kind === "heavy") {
       atk.atkCd = 0.50;
       if (!skill) hit = { dmg: 20, range: 118, kbX: 300, kbY: 480 };
-      AUDIO.sfx("PunchHeavy");
+      AUDIO.sfx("WhooshHeavy");
       if (atk.isPlayer && tutActive && tutStep === 2) nextTutorialStep();
     } else if (kind === "ult") {
       atk.ult = 0;
@@ -310,7 +329,7 @@
       chromaFlash = 0.20; superFlash = 0.26;
       AUDIO.sfx("SuperFlash");
       AUDIO.sfx("Ultimate");
-      showBanner("SUPER ART!", `${atk.name} · ${SKILLS.text(skill.name)}`, 0.85);
+      showBanner("SUPER ART!", `${tx(atk.name)} · ${SKILLS.text(skill.name)}`, 0.85);
     }
 
     spawnParticles(atk.x + atk.facing * 58, atk.y + 72, vfxCol, kind === "ult" ? 26 : 10, kind === "ult" ? 380 : 290);
@@ -386,7 +405,7 @@
     });
     for (const q of due) {
       q.atk.state = q.kind === "ult" ? "Ultimate" : "Attack"; q.atk.stateTime = 0.08;
-      AUDIO.sfx("PunchHeavy");
+      AUDIO.sfx("WhooshHeavy");
       strike(q.atk, q.kind, q.h, q.vfxCol);
     }
   }
@@ -471,7 +490,7 @@
         addPopup(hitX, hitY, "PARRY!", "#A8F4FF", true);
         if (vic.isPlayer) {
           save.stats.parries += 1;
-          store.checkAchievements(t => showBanner("업적 달성!", `[${t.name}] 칭호 해금!`, 2.4));
+          store.checkAchievements(t => showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4));
           store.save();
         }
         return;
@@ -498,19 +517,27 @@
     const isCrit = o.roll.crit;
     const finalDmg = Math.max(1, Math.round((isCrit ? Math.round(o.dmg * 1.45) : o.dmg) * (passiveOf(vic).guard || 1)));
     vic.hp = Math.max(0, vic.hp - finalDmg);
-    vic.vx = atk.facing * o.kbX * (isCrit ? 1.18 : 1);
-    // Air-juggle boost if opponent is already airborne!
-    if (vic.y > 16) vic.vy = Math.max(vic.vy, 340);
-    if (o.kbY > 0) vic.vy = Math.max(vic.vy, o.kbY);
-    vic.stun = o.freeze || (o.kind === "heavy" || o.kind === "ult" ? 0.38 : 0.22);
-    vic.frozen = o.freeze || 0;
+    AUDIO.sfx(o.kind === "light" ? "PunchLight" : "PunchHeavy");
+    vic.flash = 0.13;
+    // Bosses always shrug off light hits, golems do while winding up; heavies still interrupt golems
+    const armored = o.kind === "light" && vic.hp > 0 && (vic.isBoss || (vic.monsterKey === "EnemyMelee" && vic.aiTele > 0));
+    if (!armored) {
+      vic.vx = atk.facing * o.kbX * (isCrit ? 1.18 : 1);
+      // Air-juggle boost if opponent is already airborne!
+      if (vic.y > 16) vic.vy = Math.max(vic.vy, 340);
+      if (o.kbY > 0) vic.vy = Math.max(vic.vy, vic.isBoss ? o.kbY * 0.4 : o.kbY);
+      vic.stun = o.freeze || (o.kind === "heavy" || o.kind === "ult" ? 0.38 : 0.22);
+      vic.frozen = o.freeze || 0;
+      vic.state = "Hurt"; vic.stateTime = 0;
+      vic.lunge = 0; vic.lungeAtk = null;
+      if (!vic.isBoss) { vic.aiTele = 0; vic.aiPat = null; vic.aiChain = 0; vic.aiReact = true; }
+    }
     if (!vic.hidden) vic.slow = Math.max(vic.slow, o.slow || 0);
     if (o.burn) vic.burn = Math.max(vic.burn, o.burn);
     if (o.drain) {
       const heal = Math.min(atk.maxHp - atk.hp, Math.round(finalDmg * o.drain));
       if (heal > 0) { atk.hp += heal; addPopup(atk.x, atk.y + 70, `+${heal}`, "#70A87A", false); }
     }
-    vic.state = "Hurt"; vic.stateTime = 0; vic.flash = 0.13;
     vic.squashX = 1.28; vic.squashY = 0.74;
     if (armor && vic.hp > 0) { Object.assign(vic, armor); vic.frozen = 0; vic.squashX = 1.08; vic.squashY = 0.94; }
     camZoom = Math.max(camZoom, isCrit || o.kind === "ult" ? 1.09 : 1.04);
@@ -539,7 +566,7 @@
       comboCount += 1; comboTimer = 2.1;
       if (comboCount > save.stats.maxCombo) {
         save.stats.maxCombo = comboCount;
-        store.checkAchievements(t => showBanner("업적 달성!", `[${t.name}] 칭호 해금!`, 2.4));
+        store.checkAchievements(t => showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4));
         store.save();
       }
       const cb = document.getElementById("combo-box");
@@ -551,8 +578,8 @@
         if (dummyComboHits > dummyBestHits) dummyBestHits = dummyComboHits;
         if (dummyComboDmg > dummyBestDmg) dummyBestDmg = dummyComboDmg;
         document.getElementById("train-stats").style.display = "block";
-        document.getElementById("ts-dmg").textContent = `콤보 데미지: ${dummyComboDmg} (최고 ${dummyBestDmg})`;
-        document.getElementById("ts-combo").textContent = `현재 ${dummyComboHits} HIT · 최대 ${dummyBestHits} HIT`;
+        document.getElementById("ts-dmg").textContent = tx("콤보 데미지: {0} (최고 {1})", dummyComboDmg, dummyBestDmg);
+        document.getElementById("ts-combo").textContent = tx("현재 {0} HIT · 최대 {1} HIT", dummyComboHits, dummyBestHits);
       }
     }
 
@@ -567,7 +594,7 @@
   }
 
   function doJump(a) {
-    if (phase !== "Active" || a.stun > 0 || a.jumpsUsed >= 2) return;
+    if (paused || phase !== "Active" || a.stun > 0 || a.jumpsUsed >= 2) return;
     netSendAct(a, "jump");
     if (tutActive && tutStep === 0 && a.isPlayer) {
       tutJumped = true;
@@ -586,7 +613,7 @@
   }
 
   function doDash(a) {
-    if (phase !== "Active" || a.stun > 0 || a.dashCd > 0) return;
+    if (paused || phase !== "Active" || a.stun > 0 || a.dashCd > 0) return;
     netSendAct(a, "dash");
     if (tutActive && tutStep === 2 && a.isPlayer) nextTutorialStep();
     a.dashTimer = 0.16; a.invuln = 0.16; a.dashCd = 0.85;
@@ -597,7 +624,7 @@
   }
 
   function startGuard(a) {
-    if (!a || phase !== "Active" || a.stun > 0) return;
+    if (!a || paused || phase !== "Active" || a.stun > 0) return;
     if (!a.guarding) {
       a.guarding = true;
       a.guardStart = performance.now() / 1000;
@@ -654,6 +681,7 @@
   // Mode Setup
   function clearArena() {
     clearMatchTimers();
+    setPaused(false);
     winFocus = null; matchEndFn = null; stageOverride = null;
     hideWinQuote();
     fighters = []; particles = []; popups = []; telegraphs = []; drops = [];
@@ -709,9 +737,11 @@
   }
 
   function playCutscene(chapterTitle, lines, onDone) {
-    csActive = true; csLines = lines; csPos = 0; csChar = 0; csCb = onDone;
+    csActive = true;
+    csLines = lines.map(l => ({ ...l, speaker: tx(l.speaker), text: tx(l.text) }));
+    csPos = 0; csChar = 0; csCb = onDone;
     phase = "Countdown";
-    document.getElementById("cs-chap").textContent = chapterTitle;
+    document.getElementById("cs-chap").textContent = tx(chapterTitle);
 
     // Pre-populate BOTH left and right portraits so neither side starts blank!
     const lCv = document.getElementById("cs-left-cv");
@@ -790,8 +820,8 @@
 
   function playVSIntro(p1Name, p1Skin, p2Name, p2Skin, cb) {
     const ov = document.getElementById("vs-overlay");
-    document.getElementById("vs-p1-name").textContent = p1Name;
-    document.getElementById("vs-p2-name").textContent = p2Name;
+    document.getElementById("vs-p1-name").textContent = tx(p1Name);
+    document.getElementById("vs-p2-name").textContent = tx(p2Name);
     drawPortrait(document.getElementById("vs-p1-cv"), p1Skin, false);
     drawPortrait(document.getElementById("vs-p2-cv"), p2Skin, true);
     ov.classList.add("open");
@@ -861,7 +891,7 @@
       });
     } else {
       updateTutorialUI();
-      showBanner("NICE!", `다음 단계 (${tutStep + 1}/4)`, 0.9);
+      showBanner("NICE!", tx("다음 단계 ({0}/4)", tutStep + 1), 0.9);
     }
   }
 
@@ -918,7 +948,7 @@
     document.getElementById("btn-lobby").style.display = "flex";
 
     mode = m; p1Wins = 0; p2Wins = 0; waveNum = 1; roundTimer = 99; timerAcc = 0; dropTimer = 12;
-    document.getElementById("timer-val").textContent = "99";
+    document.getElementById("timer-val").textContent = m === "Story" || m === "Wave" ? "∞" : "99";
     document.getElementById("p1-name").textContent = net ? net.me.name : "1P";
     const tDef = TITLES.find(t => t.id === save.equippedTitle);
     const myTitle = tDef ? tDef.name : "";
@@ -955,12 +985,12 @@
       const oppName = net ? net.opp.name : (m === "1v1" ? "2P" : "AI 도전자");
       const oppTitle = net ? TITLES.find(t => t.id === net.opp.title) : null;
       fighters.push(makeActor({ name: myName, isPlayer: true, team: "A", skinId: save.equippedSkin, x: -220, facing: 1, title: myTitle }));
-      fighters.push(makeActor({ name: m === "1v1" ? "2P (화살표+,./)" : oppName, isP2Local: m === "1v1", isRemote: !!net, team: "B", skinId: oppSkin, x: 220, facing: -1, title: oppTitle ? oppTitle.name : "" }));
+      fighters.push(makeActor({ name: m === "1v1" ? "2P" : oppName, isP2Local: m === "1v1", isRemote: !!net, team: "B", skinId: oppSkin, x: 220, facing: -1, title: oppTitle ? oppTitle.name : "" }));
       snapCamera();
       renderRoundOrbs();
       playVSIntro(myName, save.equippedSkin, oppName, oppSkin, () => {
         if (net) { if (net.host) { NET.send({ k: "go" }); startNextRound(); } return; }
-        phase = "Active"; showBanner("FIGHT!", m === "1v1" ? "2P 조작: 화살표 + , . /" : "ROUND 1", 1.2);
+        phase = "Active"; showBanner("FIGHT!", m === "1v1" ? "2P: ← → ↑ · ↓ 가드 · 오른쪽 Shift 대시 · , . / 공격" : "ROUND 1", 1.2);
       });
     }
     updateHUDText();
@@ -1011,7 +1041,7 @@
     awardCoins(total);
     AUDIO.sfx("Victory");
     showBanner("ECLIPSE BROKEN!", `${LINES.ui("hbReward")} +${total} C`, 2.4);
-    store.checkAchievements(t => showBanner("업적 달성!", `[${t.name}] 칭호 해금! +${total} C`, 2.4));
+    store.checkAchievements(t => showBanner("업적 달성!", `${tx("[{0}] 칭호 해금!", tx(t.name))} +${total} C`, 2.4));
     store.save();
     startVictory("A", false);
     scheduleMatch(() => playCutscene(LINES.ui("hbEnding"), LINES.hiddenOutro(save.equippedSkin), () => {
@@ -1027,7 +1057,7 @@
     const p1 = fighters.find(f => f.isPlayer);
     waveNum += 1;
     if (p1) p1.hp = Math.min(p1.maxHp, p1.hp + 35);
-    showBanner(`WAVE ${waveNum - 1} CLEAR!`, `${rewardText} · 다음 WAVE ${waveNum}`, 1.8);
+    showBanner(`WAVE ${waveNum - 1} CLEAR!`, tx("{0} · 다음 WAVE {1}", rewardText, waveNum), 1.8);
     spawnWave(waveNum);
     updateHUDText();
   }
@@ -1035,7 +1065,7 @@
   function updateHUDText() {
     const def = getFighterDef(save.equippedSkin);
     const mKo = mode === "Lobby" ? t("modeLobby") : (mode === "Tutorial" ? t("modeTutorial") : (mode === "Story" ? `${t("modeStoryTag")}${storyIdx + 1}` : (mode === "Wave" ? `${t("modeWaveTag")}${waveNum}` : (mode === "2v2" ? t("mode2v2Tag") : (mode === "Online" ? t("modeOnlineTag") : t("mode1v1Tag"))))));
-    document.getElementById("mode-tag").textContent = `${mKo} · ${def.name}`;
+    document.getElementById("mode-tag").textContent = `${mKo} · ${tx(def.name)}`;
     document.getElementById("coin-tag").textContent = `${save.coins} C`;
     document.getElementById("shop-coins").textContent = `${save.coins} C`;
   }
@@ -1070,36 +1100,65 @@
     }
     const p1 = fighters.find(f => f.isPlayer);
     const p2 = fighters.find(f => f.isP2Local);
+    if (e.code === "Escape" || e.code === "KeyP") {
+      if (paused && !document.getElementById("settings-overlay").classList.contains("open")) { setPaused(false); return; }
+      const uiOpen = ["settings-overlay", "mm-overlay", "play-panel"].some(id => document.getElementById(id).classList.contains("open"));
+      if (!uiOpen && canPause()) { setPaused(true); return; }
+      if (e.code === "KeyP") return;
+    }
+    if (isFrozen()) { if (e.code === "Escape") closeSettings(); return; }
     if (e.code === "KeyB" && mode === "Lobby") { openShop("Shop"); return; }
     if (e.code === "Escape") { closeShop(); closeSettings(); stopMatchmaking(); document.getElementById("play-panel").classList.remove("open"); return; }
     if (p1) {
-      if (e.code === "KeyJ") { performAttack(p1, "light"); pulseBtn("btn-j"); }
-      if (e.code === "KeyK") { performAttack(p1, "heavy"); pulseBtn("btn-k"); }
-      if (e.code === "KeyE") { performAttack(p1, "ult"); pulseBtn("btn-e"); }
+      if (e.code === "KeyJ") { tryAttack(p1, "light"); pulseBtn("btn-j"); }
+      if (e.code === "KeyK") { tryAttack(p1, "heavy"); pulseBtn("btn-k"); }
+      if (e.code === "KeyE") { tryAttack(p1, "ult"); pulseBtn("btn-e"); }
       if (e.code === "Space") { doJump(p1); pulseBtn("btn-sp"); }
-      if (e.code === "ShiftLeft" || e.code === "ShiftRight") { doDash(p1); pulseBtn("btn-sh"); }
+      if (e.code === "ShiftLeft" || (e.code === "ShiftRight" && !p2)) { doDash(p1); pulseBtn("btn-sh"); }
       if (e.code === "KeyF") { startGuard(p1); document.getElementById("btn-f").classList.add("pressed"); }
     }
     if (p2) {
-      if (e.code === "Comma") performAttack(p2, "light");
-      if (e.code === "Period") performAttack(p2, "heavy");
-      if (e.code === "Slash") performAttack(p2, "ult");
+      if (e.code === "Comma") tryAttack(p2, "light");
+      if (e.code === "Period") tryAttack(p2, "heavy");
+      if (e.code === "Slash") tryAttack(p2, "ult");
       if (e.code === "ArrowUp") doJump(p2);
+      if (e.code === "ArrowDown") startGuard(p2);
+      if (e.code === "ShiftRight") doDash(p2);
     }
   });
   window.addEventListener("keyup", e => {
     keys[e.code] = false;
     const p1 = fighters.find(f => f.isPlayer);
     if (e.code === "KeyF" && p1) { p1.guarding = false; document.getElementById("btn-f").classList.remove("pressed"); }
+    const p2 = fighters.find(f => f.isP2Local);
+    if (e.code === "ArrowDown" && p2) p2.guarding = false;
   });
-  window.addEventListener("blur", () => {
+  window.addEventListener("blur", releaseInputs);
+  function releaseInputs() {
     for (const k in keys) keys[k] = false;
     touchActs.left = touchActs.right = touchActs.guard = false;
-    const p1 = fighters.find(f => f.isPlayer);
-    if (p1) p1.guarding = false;
+    for (const f of fighters) if (f.isPlayer || f.isP2Local) { f.guarding = false; f.bufT = 0; }
     document.getElementById("btn-f")?.classList.remove("pressed");
     document.getElementById("btn-left")?.classList.remove("pressed");
     document.getElementById("btn-right")?.classList.remove("pressed");
+  }
+
+  // Pause (offline modes only)
+  function canPause() { return PAUSABLE_MODES.includes(mode) && phase === "Active" && !csActive; }
+  function isFrozen() { return paused || (canPause() && document.getElementById("settings-overlay").classList.contains("open")); }
+  function setPaused(v) {
+    if (v === paused) return;
+    paused = v;
+    document.getElementById("pause-overlay").classList.toggle("open", v);
+    if (v) { releaseInputs(); AUDIO.sfx("Click"); }
+  }
+  document.getElementById("btn-pause").onclick = () => { if (canPause()) setPaused(true); };
+  document.getElementById("pause-resume").onclick = () => { AUDIO.sfx("Click"); setPaused(false); };
+  document.getElementById("pause-settings").onclick = () => openSettings();
+  document.getElementById("pause-lobby").onclick = () => { AUDIO.sfx("Click"); startLobby(); };
+  document.addEventListener("visibilitychange", () => {
+    AUDIO.setHidden(document.hidden);
+    if (document.hidden && canPause()) setPaused(true);
   });
 
   function pulseBtn(id) {
@@ -1118,9 +1177,9 @@
       const p1 = fighters.find(f => f.isPlayer); if (!p1) return;
       if (act === "left" || act === "right") touchActs[act] = true;
       else if (act === "guard") { touchActs.guard = true; startGuard(p1); }
-      else if (act === "light") performAttack(p1, "light");
-      else if (act === "heavy") performAttack(p1, "heavy");
-      else if (act === "ult") performAttack(p1, "ult");
+      else if (act === "light") tryAttack(p1, "light");
+      else if (act === "heavy") tryAttack(p1, "heavy");
+      else if (act === "ult") tryAttack(p1, "ult");
       else if (act === "dash") doDash(p1);
       else if (act === "jump") doJump(p1);
     };
@@ -1136,21 +1195,38 @@
   });
 
   // Gamepad Polling (Xbox / PlayStation controllers!)
-  let prevGpBtns = {};
-  function pollGamepad(p1) {
-    const gps = navigator.getGamepads ? navigator.getGamepads() : [];
-    const gp = gps[0]; if (!gp || !p1) return 0;
-    const ax = Math.abs(gp.axes[0]) > 0.25 ? Math.sign(gp.axes[0]) : 0;
-    const tap = idx => gp.buttons[idx]?.pressed && !prevGpBtns[idx];
-    if (tap(2)) performAttack(p1, "light");
-    if (tap(3)) performAttack(p1, "heavy");
-    if (tap(1)) performAttack(p1, "ult");
-    if (tap(0)) doJump(p1);
-    if (tap(5)) doDash(p1);
-    if (gp.buttons[4]?.pressed) startGuard(p1);
-    else if (prevGpBtns[4] && !keys["KeyF"] && !touchActs.guard) p1.guarding = false;
-    gp.buttons.forEach((b, i) => prevGpBtns[i] = !!b.pressed);
-    return ax;
+  const prevGpBtns = [{}, {}];
+  let prevGpStart = [];
+  const getPads = () => (navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []);
+  function pollGamepad(a, slot) {
+    const gp = getPads()[slot];
+    if (!gp) return 0;
+    const prev = prevGpBtns[slot];
+    const down = idx => !!gp.buttons[idx]?.pressed;
+    const tap = idx => down(idx) && !prev[idx];
+    if (tap(2)) tryAttack(a, "light");
+    if (tap(3)) tryAttack(a, "heavy");
+    if (tap(1)) tryAttack(a, "ult");
+    if (tap(0)) doJump(a);
+    if (tap(5)) doDash(a);
+    if (down(4)) { startGuard(a); a.gpGuard = true; }
+    else if (a.gpGuard) {
+      a.gpGuard = false;
+      if (!(a.isPlayer ? keys["KeyF"] || touchActs.guard : keys["ArrowDown"])) a.guarding = false;
+    }
+    gp.buttons.forEach((b, i) => { prev[i] = b.pressed; });
+    if (down(14)) return -1;
+    if (down(15)) return 1;
+    return Math.abs(gp.axes[0]) > 0.25 ? Math.sign(gp.axes[0]) : 0;
+  }
+  // Start button toggles pause, so it has to work while the simulation is frozen
+  function pollGamepadPause() {
+    const now = getPads().map(gp => !!gp.buttons[9]?.pressed);
+    if (now.some((v, i) => v && !prevGpStart[i])) {
+      if (paused) setPaused(false);
+      else if (canPause()) setPaused(true);
+    }
+    prevGpStart = now;
   }
 
   function startNextRound() {
@@ -1158,7 +1234,7 @@
     roundTimer = 99; timerAcc = 0;
     document.getElementById("timer-val").textContent = "99";
     winFocus = null; skillQueue = [];
-    for (const f of fighters) { clearStatus(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.team === "A" ? -220 : 220; f.facing = f.team === "A" ? 1 : -1; }
+    for (const f of fighters) { clearStatus(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.guarding = false; f.lunge = 0; f.lungeAtk = null; f.bufT = 0; f.aiTele = 0; f.aiGuard = 0; f.aiChain = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.team === "A" ? -220 : 220; f.facing = f.team === "A" ? 1 : -1; }
     if (net) net.hist.clear();
     snapCamera();
     phase = "Active"; AUDIO.sfx("Fight"); showBanner(`ROUND ${p1Wins + p2Wins + 1}`, "FIGHT!", 1.1);
@@ -1234,7 +1310,7 @@
 
     // Round Timer & Random Arena Power-Up Drops
     if (mode !== "Lobby" && mode !== "Tutorial" && phase === "Active") {
-      timerAcc += simDt;
+      if (mode !== "Story" && mode !== "Wave") timerAcc += simDt;
       if (timerAcc >= 1) {
         timerAcc -= 1;
         roundTimer = Math.max(0, roundTimer - 1);
@@ -1279,19 +1355,38 @@
         continue;
       }
 
-      if (a.dashTimer > 0) {
+      // Human input: movement axis, gamepad, buffered attacks
+      if (a.isPlayer || a.isP2Local) {
+        let mx = a.isPlayer
+          ? (keys["KeyD"] || touchActs.right ? 1 : 0) - (keys["KeyA"] || touchActs.left ? 1 : 0)
+          : (keys["ArrowRight"] ? 1 : 0) - (keys["ArrowLeft"] ? 1 : 0);
+        const gpX = pollGamepad(a, a.isPlayer ? 0 : 1); if (gpX !== 0) mx = gpX;
+        a.mx = mx;
+        if (a.bufT > 0) {
+          a.bufT -= simDt;
+          if (a.stun <= 0 && a.atkCd <= 0) tryAttack(a, a.bufKind);
+        }
+      }
+
+      if (a.lunge > 0 && a.stun <= 0) {
+        a.lunge -= simDt;
+        if (Math.random() < 0.6) pushAfterimage(a);
+        if (a.lungeAtk) {
+          const touching = fighters.some(f => f.team !== a.team && f.hp > 0 && (f.x - a.x) * a.facing > 0 && Math.abs(f.x - a.x) < 80);
+          if (touching || a.lunge <= 0) { const k = a.lungeAtk; a.lungeAtk = null; a.lunge = 0; a.vx *= 0.3; performAttack(a, k); }
+        }
+      } else if (a.dashTimer > 0) {
         a.dashTimer -= simDt;
         if (Math.random() < 0.72) pushAfterimage(a);
       } else if (a.stun <= 0 && phase === "Active") {
         if (a.isPlayer) {
-          let mx = (keys["KeyD"] || touchActs.right ? 1 : 0) - (keys["KeyA"] || touchActs.left ? 1 : 0);
-          const gpX = pollGamepad(a); if (gpX !== 0) mx = gpX;
+          const mx = a.mx;
           document.getElementById("btn-left").classList.toggle("pressed", mx < 0);
           document.getElementById("btn-right").classList.toggle("pressed", mx > 0);
           if (net) net.mx = mx;
           if (a.guarding) a.vx *= 0.7;
           else {
-            a.vx = mx * MOVE_SPD;
+            a.vx = mx * MOVE_SPD * swingSlow(a);
             if (mx !== 0) {
               a.facing = mx > 0 ? 1 : -1;
               if (tutActive && tutStep === 0 && !tutMoved) {
@@ -1302,9 +1397,11 @@
             }
           }
         } else if (a.isP2Local) {
-          const mx = (keys["ArrowRight"] ? 1 : 0) - (keys["ArrowLeft"] ? 1 : 0);
-          a.vx = mx * MOVE_SPD;
-          if (mx !== 0) a.facing = mx > 0 ? 1 : -1;
+          if (a.guarding) a.vx *= 0.7;
+          else {
+            a.vx = a.mx * MOVE_SPD * swingSlow(a);
+            if (a.mx !== 0) a.facing = a.mx > 0 ? 1 : -1;
+          }
         } else if (a.isRemote) {
           stepRemote(a);
         } else if (!a.isDummy) {
@@ -1312,6 +1409,7 @@
         }
         if (a.slow > 0) a.vx *= 0.55;
       } else {
+        a.aiCd -= simDt;
         a.vx *= 0.84;
       }
 
@@ -1354,6 +1452,9 @@
       else if (Math.abs(a.vx) > 25) a.state = "Walk";
       else a.state = "Idle";
     }
+
+    separateBodies();
+    faceDuelOpponent();
 
     // Power-Up Drop Collection
     for (let i = drops.length - 1; i >= 0; i--) {
@@ -1427,21 +1528,21 @@
         const ch = window.GAME_DATA.STORY_CHAPTERS[storyIdx];
         if (aliveA.length === 0) {
           phase = "Over";
-          showBanner("DEFEAT", "다시 도전해 보세요!", 2.2);
+          showBanner("DEFEAT", "이 챕터를 다시 시작합니다!", 2.2);
           startVictory("B");
-          endMatch(startLobby, 4600);
+          endMatch(() => startStoryChapter(storyIdx), 4600);
         } else if (aliveB.length === 0) {
           phase = "Over";
           awardCoins(ch.reward);
           AUDIO.sfx("Victory");
           if (ch.outro) {
             save.stats.storyClears = (save.stats.storyClears || 0) + 1;
-            store.checkAchievements(t => showBanner("업적 달성!", `[${t.name}] 칭호 해금!`, 2.4));
+            store.checkAchievements(t => showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4));
             store.save();
             startVictory("A", false);
             scheduleMatch(() => playCutscene("ENDING · 평화를 되찾은 마을", ch.outro, startLobby), 2600);
           } else {
-            showBanner(`CHAPTER ${ch.chapter} CLEAR!`, `+${ch.reward} C · 다음 챕터로 이동`, 1.8);
+            showBanner(`CHAPTER ${ch.chapter} CLEAR!`, tx("+{0} C · 다음 챕터로 이동", ch.reward), 1.8);
             startVictory("A");
             endMatch(() => startStoryChapter(storyIdx + 1), 4600);
           }
@@ -1449,7 +1550,7 @@
       } else if (mode === "Wave") {
         if (aliveA.length === 0) {
           phase = "Over";
-          showBanner("GAME OVER", `도달 WAVE ${waveNum}`, 2.4);
+          showBanner("GAME OVER", tx("도달 WAVE {0}", waveNum), 2.4);
           startVictory("B");
           endMatch(startLobby, 4800);
         } else if (aliveB.length === 0) {
@@ -1458,7 +1559,7 @@
           if (!beatHidden) awardCoins(reward);
           if (waveNum > save.stats.bestWave) {
             save.stats.bestWave = waveNum;
-            store.checkAchievements(t => showBanner("업적 달성!", `[${t.name}] 칭호 해금!`, 2.4));
+            store.checkAchievements(t => showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4));
             store.save();
           }
           if (beatHidden) clearHiddenBoss(reward);
@@ -1492,23 +1593,68 @@
 
       const dashPct = Math.max(0, Math.min(100, (1 - p1.dashCd / 0.85) * 100));
       document.getElementById("dash-fill").style.width = `${dashPct}%`;
-      document.getElementById("dash-txt").textContent = p1.dashCd > 0 ? `${p1.dashCd.toFixed(1)}s` : "준비";
+      document.getElementById("dash-txt").textContent = p1.dashCd > 0 ? `${p1.dashCd.toFixed(1)}s` : t("dashReady");
 
       const p1Pct = `${Math.max(0, (p1.hp / p1.maxHp) * 100)}%`;
       document.getElementById("p1-hp").style.width = p1Pct;
       const p1Trail = document.getElementById("p1-hp-trail");
       if (p1Trail) p1Trail.style.width = p1Pct;
+      document.getElementById("p1-hp").classList.toggle("low", p1.hp > 0 && p1.hp / p1.maxHp <= 0.25);
 
       const opp = fighters.find(f => f.team === "B" && !f.isDummy && f.hp > 0) || fighters.find(f => f.team === "B" && !f.isDummy);
       if (opp) {
-        document.getElementById("p2-name").textContent = opp.name;
+        document.getElementById("p2-name").textContent = tx(opp.name);
         const p2Pct = `${Math.max(0, (opp.hp / opp.maxHp) * 100)}%`;
         document.getElementById("p2-hp").style.width = p2Pct;
         const p2Trail = document.getElementById("p2-hp-trail");
         if (p2Trail) p2Trail.style.width = p2Pct;
+        document.getElementById("p2-hp").classList.toggle("low", opp.hp > 0 && opp.hp / opp.maxHp <= 0.25);
+        const p2Ult = document.getElementById("p2-ult");
+        p2Ult.style.width = `${Math.round(opp.ult)}%`;
+        p2Ult.classList.toggle("full", opp.ult >= 100);
       }
     }
   }
+
+  // Attacking on the ground costs some walk speed so swings don't slide
+  function swingSlow(a) {
+    return a.y <= 4 && (a.state === "Attack" || a.state === "Ultimate") && a.stateTime < 0.18 ? 0.45 : 1;
+  }
+
+  // Soft body collision: fighters no longer stand inside each other
+  function separateBodies() {
+    for (let i = 0; i < fighters.length; i++) {
+      for (let j = i + 1; j < fighters.length; j++) {
+        const a = fighters[i], b = fighters[j];
+        if (a.hp <= 0 || b.hp <= 0 || a.isDummy || b.isDummy) continue;
+        if (a.dashTimer > 0 || b.dashTimer > 0 || Math.abs(a.y - b.y) > 60) continue;
+        const minD = (a.team === b.team ? 56 : 48) * Math.max(a.scale, b.scale);
+        const dx = b.x - a.x, overlap = minD - Math.abs(dx);
+        if (overlap <= 0) continue;
+        const dir = dx >= 0 ? 1 : -1, push = Math.min(overlap * 0.5, 5);
+        const wa = a.isBoss ? 0 : (b.isBoss ? 2 : 1), wb = b.isBoss ? 0 : (a.isBoss ? 2 : 1);
+        a.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x - dir * push * wa));
+        b.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, b.x + dir * push * wb));
+      }
+    }
+  }
+
+  // In a duel an idle fighter keeps facing the opponent
+  function faceDuelOpponent() {
+    if (phase !== "Active" || (mode !== "AI" && mode !== "1v1" && mode !== "Online") || fighters.length !== 2) return;
+    fighters.forEach((a, i) => {
+      const foe = fighters[1 - i];
+      if (!(a.isPlayer || a.isP2Local) || a.hp <= 0 || foe.hp <= 0) return;
+      if (a.mx !== 0 || a.y > 4 || a.stun > 0 || a.dashTimer > 0 || a.lunge > 0 || a.state === "Attack" || a.state === "Ultimate") return;
+      if (Math.abs(foe.x - a.x) > 8) a.facing = foe.x > a.x ? 1 : -1;
+    });
+  }
+
+  const AI_LEVELS = {
+    easy:   { mult: 0.76, tele: 0.34, guard: 0.08, heavy: 0.12, chain: 0,    dash: 0.2, react: 0.12, jump: 0.15, ultTele: 0.50, parry: 0,    crowd: 1 },
+    normal: { mult: 1.0,  tele: 0.24, guard: 0.20, heavy: 0.20, chain: 0.45, dash: 0.7, react: 0.38, jump: 0.30, ultTele: 0.36, parry: 0,    crowd: 2 },
+    hard:   { mult: 1.24, tele: 0.16, guard: 0.32, heavy: 0.26, chain: 0.8,  dash: 1.4, react: 0.60, jump: 0.45, ultTele: 0.26, parry: 0.35, crowd: 3 }
+  };
 
   // Hidden Boss AI: every attack is telegraphed and locks its direction when the warning appears.
   // Phase 1: Slam / Charge / Blink. Phase 2 (50% HP): adds an arena-wide Nova to jump over and a Super.
@@ -1592,41 +1738,98 @@
       const d = Math.abs(f.x - a.x);
       if (d < bestD) { bestD = d; best = f; }
     }
-    if (!best) { a.vx = 0; return; }
+    if (!best) { a.vx = 0; a.guarding = false; return; }
     if (a.hidden) { updateHiddenBoss(a, best, bestD, dt); return; }
-    a.facing = best.x >= a.x ? 1 : -1;
+    const lv = AI_LEVELS[save.aiDifficulty] || AI_LEVELS.normal;
+    const isFighter = !a.monsterKey;
+
+    if (a.aiGuard > 0) {
+      a.aiGuard = a.guarding ? a.aiGuard - dt : 0;
+      a.guarding = a.aiGuard > 0;
+      a.vx *= 0.7;
+      return;
+    }
+    // Right after hitstun a fighter may block the rest of the string (a heavy breaks it) or hit back
+    if (a.aiReact) {
+      a.aiReact = false;
+      const roll = isFighter ? Math.random() : 1;
+      if (roll < lv.react) {
+        a.guarding = true; a.aiGuard = 0.35 + Math.random() * 0.3; a.aiCd = 0;
+        a.guardStart = performance.now() / 1000 - (Math.random() < lv.parry ? 0 : 1);
+        return;
+      }
+      if (roll < lv.react * 1.5 && bestD < 110) { a.facing = best.x >= a.x ? 1 : -1; performAttack(a, "light"); a.aiCd = 0.3; return; }
+    }
+    // A boss commits to the direction its floor warning shows
+    if (!(a.isBoss && a.aiTele > 0)) a.facing = best.x >= a.x ? 1 : -1;
 
     if (a.aiTele > 0) {
       a.vx = 0; a.aiTele -= dt;
       if (a.aiTele <= 0) {
-        if (a.aiPat === "Charge") a.vx = a.facing * 520;
-        performAttack(a, a.aiPat === "Slam" || a.aiPat === "Charge" ? "heavy" : "light");
+        const pat = a.aiPat;
         a.aiPat = null;
+        if (pat === "Charge") { a.vx = a.facing * 520; a.lunge = 0.16; a.lungeAtk = "heavy"; }
+        else if (pat === "Ult") performAttack(a, "ult");
+        else {
+          performAttack(a, pat === "Slam" || pat === "Heavy" ? "heavy" : "light");
+          if (a.aiChain > 0 && bestD < 130) { a.aiChain -= 1; a.aiTele = 0.25; }
+        }
       }
       return;
     }
 
-    const diff = save.aiDifficulty || "normal";
-    const diffMult = diff === "easy" ? 0.76 : (diff === "hard" ? 1.24 : 1.0);
     const spdBase = a.monsterKey === "EnemyRusher" ? 275 : (a.isBoss ? 180 : 225);
-    const spd = spdBase * diffMult;
-    if (bestD > 94) {
-      a.vx = a.facing * spd;
-    } else {
-      a.vx = 0; a.aiCd -= dt;
-      if (a.aiCd <= 0) {
-        if (a.isBoss) {
-          a.bossCount += 1;
-          const pat = a.bossCount % 2 === 1 ? "Slam" : "Charge";
-          a.aiPat = pat; a.aiTele = 0.60; a.aiCd = 1.65 / diffMult;
-          telegraphs.push({ x: pat === "Charge" ? a.x + a.facing * 85 : a.x, w: pat === "Charge" ? 180 : 220, label: pat === "Charge" ? "! 돌진" : "! 강타", t: 0, dur: 0.60 });
-          AUDIO.sfx("BossWarn");
-        } else {
-          a.aiTele = diff === "easy" ? 0.34 : (diff === "hard" ? 0.16 : 0.24);
-          a.aiCd = (1.05 + Math.random() * 0.5) / diffMult;
-        }
-      }
+    const spd = spdBase * lv.mult;
+    if (a.aiBack > 0) { a.aiBack -= dt; a.vx = -a.facing * spd * 0.9; return; }
+
+    if (isFighter && a.ult >= 100 && bestD < 190 && Math.abs(best.y - a.y) < 100) {
+      a.vx = 0; a.aiPat = "Ult"; a.aiTele = lv.ultTele; a.aiChain = 0;
+      return;
     }
+
+    const chargeNext = a.isBoss && a.bossCount % 2 === 1 && bestD < 190;
+    if (a.isBoss && bestD > 94) a.aiCd -= dt;
+    if (bestD > 94 && !(chargeNext && a.aiCd <= 0)) {
+      // Wait behind an ally instead of walking into its back
+      const queued = fighters.some(f => f !== a && f.hp > 0 && f.team === a.team && !f.isPlayer &&
+        (f.x - a.x) * a.facing > 0 && Math.abs(f.x - a.x) < 62 && Math.abs(f.x - best.x) < bestD);
+      a.vx = queued ? 0 : a.facing * spd;
+      if (isFighter && !queued) {
+        if (bestD > 280 && Math.random() < lv.dash * dt) doDash(a);
+        else if (bestD < 260 && a.y <= 4 && Math.random() < lv.jump * dt) doJump(a);
+      }
+      return;
+    }
+
+    a.vx = 0;
+    if (bestD <= 94) a.aiCd -= dt;
+    if (a.aiCd > 0) return;
+    if (a.isBoss) {
+      a.bossCount += 1;
+      const charge = a.bossCount % 2 === 0;
+      a.aiPat = charge ? "Charge" : "Slam"; a.aiTele = 0.60; a.aiCd = 1.65 / lv.mult;
+      // The strip covers the area the attack really reaches
+      telegraphs.push({ x: a.x + a.facing * (charge ? 90 : 48), w: charge ? 220 : 140, label: charge ? "! 돌진" : "! 강타", t: 0, dur: 0.60 });
+      AUDIO.sfx("BossWarn");
+      return;
+    }
+    // Only a few enemies may swing at once, so groups stay readable
+    const busy = fighters.filter(f => f !== a && f.team === a.team && !f.isPlayer && f.hp > 0 && (f.aiTele > 0 || f.state === "Attack")).length;
+    if (busy >= lv.crowd) { a.aiCd = 0.12; return; }
+
+    if (isFighter) {
+      const roll = Math.random();
+      if (roll < lv.guard) {
+        a.guarding = true; a.aiGuard = 0.4 + Math.random() * 0.4; a.aiCd = 0.25;
+        a.guardStart = performance.now() / 1000 - (Math.random() < lv.parry ? 0 : 1);
+        return;
+      }
+      if (roll < lv.guard + 0.12) { a.aiBack = 0.26; a.aiCd = 0.3; return; }
+      a.aiPat = Math.random() < lv.heavy ? "Heavy" : "Light";
+      a.aiChain = a.aiPat === "Light" && Math.random() < lv.chain ? 1 + Math.floor(Math.random() * 2) : 0;
+    }
+    a.aiTele = lv.tele;
+    a.aiCd = (1.05 + Math.random() * 0.5) / lv.mult;
   }
 
   // 번개, 불기둥, 얼음 송곳 (원점은 바닥)
@@ -1673,11 +1876,11 @@
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
     // Guarantee floor sits cleanly ABOVE the bottom control deck on every screen size!
-    const floorY = Math.min(Math.round(H * 0.78), H - 116);
+    const floorY = Math.min(Math.round(H * 0.78), H - deckH - 36);
     const respScale = W < 760 ? Math.max(0.68, W / 820) : 1.0;
     const totalZoom = camZoom * respScale;
-    const sx = shakeTime > 0 ? (Math.random() * 2 - 1) * shakeMag : 0;
-    const sy = shakeTime > 0 ? (Math.random() * 2 - 1) * shakeMag : 0;
+    const sx = shakeTime > 0 && save.screenShake !== false ? (Math.random() * 2 - 1) * shakeMag : 0;
+    const sy = shakeTime > 0 && save.screenShake !== false ? (Math.random() * 2 - 1) * shakeMag : 0;
 
     ctx.save();
     ctx.translate(W * 0.5 + sx, floorY + sy);
@@ -1821,16 +2024,16 @@
     // 6) Boss Ground Telegraph Warning Strips (0.6s!)
     for (const tg of telegraphs) {
       const ratio = Math.min(1, tg.t / tg.dur);
-      const tx = tg.x - camX;
+      const tgX = tg.x - camX;
       ctx.fillStyle = "rgba(218, 62, 88, 0.45)";
-      ctx.fillRect(tx - tg.w * 0.5, -10, tg.w, 22);
+      ctx.fillRect(tgX - tg.w * 0.5, -10, tg.w, 22);
       ctx.fillStyle = "rgba(238, 178, 92, 0.78)";
-      ctx.fillRect(tx - (tg.w * ratio) * 0.5, -6, tg.w * ratio, 14);
+      ctx.fillRect(tgX - (tg.w * ratio) * 0.5, -6, tg.w * ratio, 14);
       ctx.strokeStyle = "#EEB25C"; ctx.lineWidth = 2;
-      ctx.strokeRect(tx - tg.w * 0.5, -10, tg.w, 22);
+      ctx.strokeRect(tgX - tg.w * 0.5, -10, tg.w, 22);
       if (tg.overhead) continue; // label is drawn above the fighters instead
       ctx.fillStyle = "#EEB25C"; ctx.font = "900 18px monospace"; ctx.textAlign = "center";
-      ctx.fillText(tg.label, tx, -26);
+      ctx.fillText(tx(tg.label), tgX, -26);
     }
 
     // 7) Arena Power-Up Drops
@@ -1843,7 +2046,7 @@
       ctx.strokeStyle = "#E4F0DC"; ctx.lineWidth = 2;
       ctx.strokeRect(dx - 14, dy - 14, 28, 28);
       ctx.fillStyle = "#ECF4E4"; ctx.font = "900 12px monospace"; ctx.textAlign = "center";
-      ctx.fillText(d.label, dx, dy - 24);
+      ctx.fillText(tx(d.label), dx, dy - 24);
     }
 
     // 8) Colored Character-Accurate Dash Afterimages
@@ -1956,6 +2159,15 @@
         ctx.fillText("★ BOSS", ax, ay - sz - 22);
       }
 
+      if (a.isP2Local) {
+        ctx.fillStyle = "#8CC696"; ctx.font = "900 13px monospace"; ctx.textAlign = "center";
+        ctx.fillText("▼ 2P", ax, ay - sz - 8);
+      } else if (a.aiTele > 0 && !a.isBoss && a.team === "B" && a.hp > 0) {
+        // Wind-up cue: this is the moment to guard or parry
+        ctx.fillStyle = a.aiPat === "Ult" ? "#FF5844" : "#EEB25C"; ctx.font = "900 26px monospace"; ctx.textAlign = "center";
+        ctx.fillText("!", ax, ay - sz - 18);
+      }
+
       // Guard / Perfect-Parry Energy Shield
       if (a.guarding) {
         const inParryWin = (nowSecFull - a.guardStart) <= 0.18;
@@ -1986,7 +2198,7 @@
         ctx.strokeStyle = "#EEB25C"; ctx.lineWidth = 1.5;
         ctx.strokeRect(ax - 46, 12, 92, 18);
         ctx.fillStyle = "#EEB25C"; ctx.font = "900 11px monospace"; ctx.textAlign = "center";
-        ctx.fillText(a.title, ax, 25);
+        ctx.fillText(tx(a.title), ax, 25);
       }
     }
 
@@ -2123,7 +2335,7 @@
     }
 
     // Chromatic Impact Flash Overlay
-    if (chromaFlash > 0) {
+    if (chromaFlash > 0 && save.hitFlash !== false) {
       ctx.fillStyle = `rgba(238, 178, 92, ${(chromaFlash * 1.3).toFixed(2)})`;
       ctx.fillRect(0, 0, W, H);
     }
@@ -2179,10 +2391,10 @@
         const row = document.createElement("div");
         row.className = "skin-card" + (eq ? " selected" : "");
         row.style.flexDirection = "row"; row.style.justifyContent = "space-between";
-        row.innerHTML = `<div><div class="sk-name" style="color:${owned ? t.color : "#888"}">${t.name}</div><div style="font-size:11px;color:var(--muted)">${t.cond} (${cur}/${t.target})</div></div>`;
+        row.innerHTML = `<div><div class="sk-name" style="color:${owned ? t.color : "#888"}">${tx(t.name)}</div><div style="font-size:11px;color:var(--muted)">${tx(t.cond)} (${cur}/${t.target})</div></div>`;
         const b = document.createElement("button");
         b.className = "px-btn" + (eq ? " active" : "");
-        b.textContent = eq ? "해제" : (owned ? "장착" : "잠김");
+        b.textContent = eq ? I18N.t("unlock") : (owned ? I18N.t("equip") : I18N.t("locked"));
         b.onclick = () => {
           if (!owned) return;
           AUDIO.sfx("Click");
@@ -2202,7 +2414,7 @@
       const owned = !!save.ownedSkins[f.id], eq = save.equippedSkin === f.id;
       const card = document.createElement("div");
       card.className = "skin-card" + (selectedSkin === f.id ? " selected" : "");
-      card.innerHTML = `<div class="sk-top"><span>${f.rarity}</span><span style="color:${eq ? "var(--amber)" : "var(--muted)"}">${eq ? "장착중" : (owned ? "보유함" : f.price + " C")}</span></div><canvas width="72" height="72"></canvas><div class="sk-name">${f.name}</div>`;
+      card.innerHTML = `<div class="sk-top"><span>${tx(f.rarity)}</span><span style="color:${eq ? "var(--amber)" : "var(--muted)"}">${eq ? t("equipped") : (owned ? t("owned") : f.price + " C")}</span></div><canvas width="72" height="72"></canvas><div class="sk-name">${tx(f.name)}</div>`;
       drawPortrait(card.querySelector("canvas"), f.id, false, false);
       card.onclick = () => { AUDIO.sfx("Click"); selectShopSkin(f.id); renderShopList(); };
       list.appendChild(card);
@@ -2222,15 +2434,15 @@
   function selectShopSkin(id) {
     selectedSkin = id;
     const f = getFighterDef(id);
-    document.getElementById("prev-rarity").textContent = f.rarity;
+    document.getElementById("prev-rarity").textContent = `${tx(f.rarity)}`;
+    document.getElementById("prev-name").textContent = tx(f.name);
+    document.getElementById("prev-desc").textContent = tx(f.desc);
     renderSkillInfo(id);
-    document.getElementById("prev-name").textContent = f.name;
-    document.getElementById("prev-desc").textContent = f.desc;
     drawPortrait(document.getElementById("previewCanvas"), id, false, false);
 
     const btn = document.getElementById("prev-action");
     const owned = !!save.ownedSkins[id], eq = save.equippedSkin === id;
-    btn.textContent = eq ? "장착중" : (owned ? "장착하기" : `구매 (${f.price} C)`);
+    btn.textContent = eq ? t("equipped") : (owned ? t("equip") : `${t("buy")} (${f.price} C)`);
     btn.onclick = () => {
       AUDIO.sfx("Click");
       if (eq) return;
@@ -2243,7 +2455,7 @@
         const p1 = fighters.find(a => a.isPlayer); if (p1) p1.skinId = id;
         AUDIO.sfx("Coin"); updateHUDText(); renderShopList(); selectShopSkin(id);
       } else {
-        showBanner("코인 부족", `필요: ${f.price} C`, 1.2);
+        showBanner(t("noCoins"), `${t("needCoins")}: ${f.price} C`, 1.2);
       }
     };
   }
@@ -2254,7 +2466,7 @@
     for (const s of STAGES) {
       const b = document.createElement("button");
       b.className = "px-btn stage-btn" + (save.selectedStage === s.id ? " active" : "");
-      b.textContent = s.name;
+      b.textContent = tx(s.name);
       b.onclick = () => { AUDIO.sfx("Click"); save.selectedStage = s.id; store.save(); renderStages(); };
       sg.appendChild(b);
     }
@@ -2325,7 +2537,7 @@
     if (I18N) {
       save.lang = I18N.setLang(e.target.value);
       store.save();
-      updateHUDText();
+      updateHUDText(); renderStages();
       if (tutActive) updateTutorialUI();
     }
   };
@@ -2416,7 +2628,7 @@
   function stepRemote(a) {
     if (net.remoteGuard) startGuard(a); else a.guarding = false;
     if (a.guarding) { a.vx *= 0.7; return; }
-    a.vx = net.remoteMx * MOVE_SPD;
+    a.vx = net.remoteMx * MOVE_SPD * swingSlow(a);
     a.facing = net.remoteFacing;
   }
 
@@ -2603,7 +2815,7 @@
     if (I18N) {
       save.lang = I18N.nextLang();
       store.save();
-      updateHUDText();
+      updateHUDText(); renderStages();
       if (tutActive) updateTutorialUI();
       if (document.getElementById("shop-overlay").classList.contains("open")) {
         document.getElementById("shop-title").textContent = shopMode === "Shop" ? t("shopTitle") : t("invTitle");
@@ -2619,6 +2831,7 @@
   function resize() {
     canvas.width = Math.max(320, window.innerWidth || document.documentElement.clientWidth || 1280);
     canvas.height = Math.max(240, window.innerHeight || document.documentElement.clientHeight || 760);
+    deckH = document.getElementById("control-deck").offsetHeight || 80;
   }
   window.addEventListener("resize", resize); resize();
 
@@ -2653,8 +2866,8 @@
         const notesEl = document.getElementById("upd-notes");
         const dlBtn = document.getElementById("upd-download");
         const closeFn = () => ov.classList.remove("open");
-        verEl.textContent = `업데이트 필요! v${curVer} → v${latestVer}`;
-        notesEl.textContent = (rel.body || "새로운 버그 수정 및 콘텐츠가 업데이트되었습니다.").slice(0, 320);
+        verEl.textContent = tx("업데이트 필요! v{0} → v{1}", curVer, latestVer);
+        notesEl.textContent = (rel.body || t("updDefaultNotes")).slice(0, 320);
         dlBtn.onclick = () => {
           AUDIO.sfx("Click");
           window.open(rel.html_url || fallbackUrl, "_blank", "noopener,noreferrer");
@@ -2671,7 +2884,7 @@
     if (booted) return;
     booted = true;
     resize();
-    document.getElementById("load-status").textContent = "준비 완료!";
+    document.getElementById("load-status").textContent = t("loadDone");
     renderStages();
     if (!save.tutorialDone) startOpeningStoryTutorial();
     else startLobby();
@@ -2700,6 +2913,8 @@
     try {
       const dt = Math.min(0.05, (now - lastT) / 1000);
       lastT = now; acc += dt;
+      pollGamepadPause();
+      if (isFrozen()) acc = 0;
       while (acc >= FIXED_DT) { step(FIXED_DT); acc -= FIXED_DT; }
       render();
 
