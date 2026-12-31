@@ -13,7 +13,7 @@ window.BATTLE_LINES = (() => {
     ThunderMonk:    { seq: [[0, 0, 0.9], [2, 1, 0.22]],                                                      loop: 0, motion: "float", fx: "spark" },
     MechaBoxer:     { seq: [[2, 1, 0.40], [0, 0, 0.9]],                                                      loop: 0, motion: "hover", fx: "ember" },
     MONSTER:        { seq: [[0, 0, 0.45], [2, 1, 0.45]],                                                     loop: 0, motion: "hop",   fx: "spark" },
-    HiddenBoss:     { seq: [[0, 1, 0.5], [0, 0, 9]],                                                         loop: 1, motion: "float", fx: "ghost" }
+    HiddenBoss:     { seq: [[2, 1, 0.5], [0, 0, 9]],                                                         loop: 1, motion: "float", fx: "ghost" }
   };
 
   const NAMES = {
