@@ -167,7 +167,7 @@
       state: "Idle", stateTime: 0, comboStep: 0, comboReset: 0, atkCd: 0,
       squashX: 1, squashY: 1, breath: Math.random() * 6,
       aiCd: 0.7, aiTele: 0, aiPat: null, bossCount: 0,
-      aiGuard: 0, aiBack: 0, aiChain: 0, aiReact: false,
+      aiGuard: 0, aiBack: 0, aiChain: 0, aiReact: false, aiSaw: false, aiPunish: false,
       mx: 0, bufKind: null, bufT: 0, lunge: 0, lungeAtk: null, gpGuard: false,
       hidden: !!opts.hidden, enraged: false, chargeT: 0, blinkX: 0, patIdx: 0,
       winPose: false, winT: 0, down: false, downT: 0, downRot: 0, downHits: 0,
@@ -457,9 +457,11 @@
     else strike(atk, kind, hit, vfxCol);
   }
 
-  // 데미지 배율은 사람이 조작하는 파이터에게만 적용한다. AI는 난이도 설정으로 세기를 정한다.
+  // 파이터별 데미지 배율은 사람이 조작할 때만 적용한다. AI는 적과 아군 모두 난이도의 배율을 쓰고,
+  // 온라인의 AI와 패턴이 정해진 히든 보스는 배율이 없다.
   function damagePower(a) {
-    return !a.monsterKey && (a.isPlayer || a.isP2Local || a.isRemote) ? SKILLS.get(a.skinId).power : 1;
+    if (!a.monsterKey && (a.isPlayer || a.isP2Local || a.isRemote)) return SKILLS.get(a.skinId).power;
+    return net || a.hidden ? 1 : aiLevel().dmg;
   }
   function passiveOf(a) {
     return (!a.monsterKey && SKILLS.get(a.skinId).passive) || {};
@@ -1406,7 +1408,7 @@
     document.getElementById("timer-val").textContent = "99";
     winFocus = null; skillQueue = [];
     GIMMICK.reset();
-    for (const f of fighters) { clearStatus(f); MOTION.enter(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.guarding = false; f.lunge = 0; f.lungeAtk = null; f.bufT = 0; f.aiTele = 0; f.aiGuard = 0; f.aiChain = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.homeX; f.facing = f.team === "A" ? 1 : -1; }
+    for (const f of fighters) { clearStatus(f); MOTION.enter(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.guarding = false; f.lunge = 0; f.lungeAtk = null; f.bufT = 0; f.aiTele = 0; f.aiGuard = 0; f.aiChain = 0; f.aiPunish = false; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.homeX; f.facing = f.team === "A" ? 1 : -1; }
     if (net) net.hist.clear();
     snapCamera();
     phase = "Active"; AUDIO.sfx("Fight"); AUDIO.say("Fight"); showBanner(`ROUND ${p1Wins + p2Wins + 1}`, "FIGHT!", 1.1);
@@ -1842,11 +1844,14 @@
     });
   }
 
+  // mult 이동 속도와 보스 주기, cd 공격 간격(작을수록 자주), dmg AI의 데미지 배율, react/counter 맞은 직후 막거나 되받아칠 확률,
+  // punish 상대가 굳었거나 계속 막고 있을 때 바로 알맞게 공격할 확률
   const AI_LEVELS = {
-    easy:   { mult: 0.76, tele: 0.34, guard: 0.08, heavy: 0.12, chain: 0,    dash: 0.2, react: 0.12, jump: 0.15, ultTele: 0.50, parry: 0,    crowd: 1 },
-    normal: { mult: 1.0,  tele: 0.24, guard: 0.20, heavy: 0.20, chain: 0.45, dash: 0.7, react: 0.38, jump: 0.30, ultTele: 0.36, parry: 0,    crowd: 2 },
-    hard:   { mult: 1.24, tele: 0.16, guard: 0.32, heavy: 0.26, chain: 0.8,  dash: 1.4, react: 0.60, jump: 0.45, ultTele: 0.26, parry: 0.35, crowd: 3 }
+    easy:   { mult: 0.84, cd: 1.10, dmg: 1.0,  tele: 0.30, guard: 0.10, heavy: 0.15, chain: 0.2,  dash: 0.4, react: 0.24, counter: 0.14, punish: 0.15, jump: 0.15, ultTele: 0.46, parry: 0,    crowd: 1 },
+    normal: { mult: 1.06, cd: 0.66, dmg: 1.12, tele: 0.22, guard: 0.20, heavy: 0.22, chain: 0.6,  dash: 1.0, react: 0.50, counter: 0.30, punish: 0.5,  jump: 0.30, ultTele: 0.34, parry: 0.1,  crowd: 2 },
+    hard:   { mult: 1.28, cd: 0.56, dmg: 1.16, tele: 0.16, guard: 0.26, heavy: 0.28, chain: 0.85, dash: 1.8, react: 0.62, counter: 0.32, punish: 0.85, jump: 0.45, ultTele: 0.26, parry: 0.35, crowd: 3 }
   };
+  const aiLevel = () => AI_LEVELS[save.aiDifficulty] || AI_LEVELS.normal;
 
   // Hidden Boss AI: every attack is telegraphed and locks its direction when the warning appears.
   // Phase 1: Slam / Charge / Blink. Phase 2 (50% HP): adds an arena-wide Nova to jump over and a Super.
@@ -1933,7 +1938,7 @@
     }
     if (!best) { a.vx = 0; a.guarding = false; return; }
     if (a.hidden) { updateHiddenBoss(a, best, bestD, dt); return; }
-    const lv = AI_LEVELS[save.aiDifficulty] || AI_LEVELS.normal;
+    const lv = aiLevel();
     const isFighter = !a.monsterKey;
 
     if (a.aiGuard > 0) {
@@ -1951,7 +1956,7 @@
         a.guardStart = performance.now() / 1000 - (Math.random() < lv.parry ? 0 : 1);
         return;
       }
-      if (roll < lv.react * 1.5 && bestD < 110) { a.facing = best.x >= a.x ? 1 : -1; performAttack(a, "light"); a.aiCd = 0.3; return; }
+      if (roll < lv.react + lv.counter && bestD < 110) { a.facing = best.x >= a.x ? 1 : -1; performAttack(a, "light"); a.aiCd = 0.3; return; }
     }
     // A boss commits to the direction its floor warning shows
     if (!(a.isBoss && a.aiTele > 0)) a.facing = best.x >= a.x ? 1 : -1;
@@ -1996,11 +2001,15 @@
 
     a.vx = 0;
     if (bestD <= 94) a.aiCd -= dt;
+    // An opening (a stunned foe, or one that keeps blocking) is noticed once, then punished without waiting
+    const opening = isFighter && (best.stun > 0.12 || (best.guarding && performance.now() / 1000 - best.guardStart > 0.35));
+    if (!opening) a.aiSaw = false;
+    else if (!a.aiSaw) { a.aiSaw = true; if (Math.random() < lv.punish) { a.aiPunish = true; a.aiCd = Math.min(a.aiCd, 0.08); } }
     if (a.aiCd > 0) return;
     if (a.isBoss) {
       a.bossCount += 1;
       const charge = a.bossCount % 2 === 0;
-      a.aiPat = charge ? "Charge" : "Slam"; a.aiTele = 0.60; a.aiCd = 1.65 / lv.mult;
+      a.aiPat = charge ? "Charge" : "Slam"; a.aiTele = 0.60; a.aiCd = 1.9 * lv.cd;
       // The strip covers the area the attack really reaches
       telegraphs.push({ x: a.x + a.facing * (charge ? 90 : 48), w: charge ? 220 : 140, label: charge ? "! 돌진" : "! 강타", overhead: true, t: 0, dur: 0.60 });
       AUDIO.sfx("BossWarn");
@@ -2010,7 +2019,11 @@
     const busy = fighters.filter(f => f !== a && f.team === a.team && !f.isPlayer && f.hp > 0 && (f.aiTele > 0 || f.state === "Attack")).length;
     if (busy >= lv.crowd) { a.aiCd = 0.12; return; }
 
-    if (isFighter) {
+    if (isFighter && a.aiPunish) {
+      a.aiPunish = false;
+      a.aiPat = best.guarding ? "Heavy" : "Light"; // a heavy breaks the guard
+      a.aiChain = a.aiPat === "Light" ? 1 : 0;
+    } else if (isFighter) {
       const roll = Math.random();
       if (roll < lv.guard) {
         a.guarding = true; a.aiGuard = 0.4 + Math.random() * 0.4; a.aiCd = 0.25;
@@ -2022,7 +2035,7 @@
       a.aiChain = a.aiPat === "Light" && Math.random() < lv.chain ? 1 + Math.floor(Math.random() * 2) : 0;
     }
     a.aiTele = lv.tele;
-    a.aiCd = (1.05 + Math.random() * 0.5) / lv.mult;
+    a.aiCd = (1.05 + Math.random() * 0.5) * lv.cd;
   }
 
   // Painted stage backdrops. The bottom edge of the picture sits on the back edge of the floor.

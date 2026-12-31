@@ -244,7 +244,7 @@ window.STORY = (() => {
         ["me", T("네 불 때문에 내가 살던 거리가 무너졌어. 여기서 끄겠어!", "Your fire brought down the street I lived on. I'm putting it out right here!", "お前の火のせいで、ぼくの街は崩れた。ここで消してやる!", "因为你的火，我生活的街道塌了。我要在这里熄灭它！")],
         ["EnemyBoss", T("바닥에 붉은 경고선(!)이 뜨면 각오해라! 남김없이 태워 주마!", "When the red warning (!) lights the floor, brace yourself! I'll burn you to ash!", "床に赤い警告(!)が出たら覚悟しろ! 跡形もなく燃やしてやる!", "地面出现红色警告(!)时就做好觉悟吧！我要把你烧得一干二净！")]
       ],
-      waves: [[{ monsterKey: "EnemyBoss", maxHp: 240, isBoss: true }]],
+      waves: [[{ monsterKey: "EnemyBoss", maxHp: 340, isBoss: true }]],
       last: [
         ["EnemyBoss", T("크윽… 이 주먹은… 하나의 무게가 아니구나….", "Ugh... that fist... it carries the weight of more than one...", "ぐっ… この拳… 一人の重さではないな…。", "呃……这拳头……不是一个人的重量……")],
         ["me", T("응. 다 같이 온 거니까.", "Right. We all came here together.", "うん。みんなで来たんだ。", "嗯。因为我们是一起来的。")]
