@@ -5,7 +5,7 @@ const path = require("path");
 const { pathToFileURL } = require("url");
 const { chromium } = require("playwright");
 const { PeerServer } = require("peer");
-const WWW = path.join(__dirname, "..", "www"), PORT = 9391;
+const WWW = path.join(__dirname, "..", "www"), PORT = 9401;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
 const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${info === "" ? "" : `  (${info})`}`); };
@@ -87,7 +87,7 @@ const compare = page => page.evaluate(async () => {
   const [la, lb] = await Promise.all([a, b].map(p => p.evaluate(async () => (await window.REPLAY.debug.all()).map(m => m.result))));
   check("상대가 나간 대전은 남은 쪽에만 저장된다", la.length === 2 && la[0] === "win" && lb.length === 1, `${la} / ${lb}`);
   check("오류가 없다", a.errors.length + b.errors.length === 0, [...a.errors, ...b.errors].slice(0, 3).join(" | "));
-  await browser.close(); server.close();
+  await browser.close(); 
   console.log(failed ? `\n${failed} FAILED` : "\nALL PASSED");
   process.exit(failed ? 1 : 0);
 })();
