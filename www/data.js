@@ -65,7 +65,7 @@ window.GAME_DATA = {
       intro: [
         { speaker: "사이버 닌자", side: "right", skin: "CyberNinja", text: "거기 멈춰. 오니 보스에게 가려면 먼저 나를 넘어서야 할 거다." },
         { speaker: "플레이어", side: "left", skin: "PLAYER", text: "오니의 편에 선 건가? 그렇다면 봐주지 않겠다!" },
-        { speaker: "사이버 닌자", side: "right", skin: "CyberNinja", text: "후후, 패링(F)과 대시(Shift)가 통할지 시험해 보지. 덤벼라!" }
+        { speaker: "사이버 닌자", side: "right", skin: "CyberNinja", text: "후후, 패링({guard})과 대시({dash})가 통할지 시험해 보지. 덤벼라!" }
       ],
       enemies: [
         { name: "사이버 닌자", skinId: "CyberNinja", x: 230, maxHp: 120 },
@@ -117,6 +117,7 @@ window.SAVE_STORE = (() => {
     tutorialDone: false,
     introSeen: false,
     endings: {}, // 본 파이터 엔딩
+    controls: {}, // 바꾼 조작 키 (controls.js)
     lang: ""
   };
   let data = JSON.parse(JSON.stringify(defaults));
