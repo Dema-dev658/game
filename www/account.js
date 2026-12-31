@@ -242,7 +242,8 @@ window.ACCOUNT = (() => {
       return JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, c => c.charCodeAt(0)))).name || "";
     } catch (_) { return ""; }
   }
-  async function signIn(email, password) {
+  async function signIn(id, password) {
+    const email = (CFG.loginAliases || {})[id.toLowerCase()] || id;
     const auth = await authCall("signInWithPassword", { email, password, returnSecureToken: true });
     await openSession(auth, auth.email || email, nickFromToken(auth.idToken) || auth.displayName || "PLAYER");
   }
