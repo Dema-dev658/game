@@ -9,7 +9,6 @@ window.I18N = (() => {
       pauseResume: "계속하기",
       pauseSettings: "설정",
       pauseLobby: "로비로 나가기",
-      pauseKeys: "1P  A D 이동 · Space 점프 · J 평타 · K 강공 · E 필살 · F 가드 · 왼쪽 Shift 대시\n2P  ← → 이동 · ↑ 점프 · , 평타 · . 강공 · / 필살 · ↓ 가드 · 오른쪽 Shift 대시\nP / Esc 일시정지",
       menu: "MENU",
       play: "플레이",
       shop: "상점",
@@ -53,13 +52,13 @@ window.I18N = (() => {
       skip: "건너뛰기",
       tutNext: "[SPACE / 클릭] 다음 ▶",
       tut1Title: "TUTORIAL 1 / 4 · 이동 & 덤블링 점프",
-      tut1Msg: "[A / D]로 이동하고 [Space]로 360° 덤블링 점프!",
+      tut1Msg: "[{left} / {right}]로 이동하고 [{jump}]로 360° 덤블링 점프!",
       tut2Title: "TUTORIAL 2 / 4 · 평타 3연타 콤보",
-      tut2Msg: "목인 샌드백 앞에서 [J] 키로 3회 공격!",
+      tut2Msg: "목인 샌드백 앞에서 [{light}] 키로 3회 공격!",
       tut3Title: "TUTORIAL 3 / 4 · 강공격 & 무적 대시",
-      tut3Msg: "[K] 강공격 어퍼컷 또는 [Shift] 무적 대시 사용!",
+      tut3Msg: "[{heavy}] 강공격 어퍼컷 또는 [{dash}] 무적 대시 사용!",
       tut4Title: "TUTORIAL 4 / 4 · 가드 & 패링 자세",
-      tut4Msg: "[F] 키를 눌러 가드(적중 직전 패링) 해보기!",
+      tut4Msg: "[{guard}] 키를 눌러 가드(적중 직전 패링) 해보기!",
       trainStats: "TRAINING STATS",
       loading: "16비트 스프라이트 불러오는 중...",
       loadDone: "준비 완료!",
@@ -141,7 +140,6 @@ window.I18N = (() => {
       pauseResume: "Resume",
       pauseSettings: "Settings",
       pauseLobby: "Quit to Lobby",
-      pauseKeys: "1P  A D move · Space jump · J light · K heavy · E super · F guard · Left Shift dash\n2P  ← → move · ↑ jump · , light · . heavy · / super · ↓ guard · Right Shift dash\nP / Esc pause",
       menu: "MENU",
       play: "Play",
       shop: "Shop",
@@ -185,13 +183,13 @@ window.I18N = (() => {
       skip: "Skip",
       tutNext: "[SPACE / Click] Next ▶",
       tut1Title: "TUTORIAL 1 / 4 · Move & Flip Jump",
-      tut1Msg: "Move with [A / D] and press [Space] to somersault jump!",
+      tut1Msg: "Move with [{left} / {right}] and press [{jump}] to somersault jump!",
       tut2Title: "TUTORIAL 2 / 4 · 3-Hit Combo",
-      tut2Msg: "Hit the Training Dummy 3 times with [J]!",
+      tut2Msg: "Hit the Training Dummy 3 times with [{light}]!",
       tut3Title: "TUTORIAL 3 / 4 · Heavy & Invuln Dash",
-      tut3Msg: "Use [K] Heavy Uppercut or [Shift] Invincible Dash!",
+      tut3Msg: "Use [{heavy}] Heavy Uppercut or [{dash}] Invincible Dash!",
       tut4Title: "TUTORIAL 4 / 4 · Guard & Parry",
-      tut4Msg: "Hold [F] to Guard (time it right for Perfect Parry)!",
+      tut4Msg: "Hold [{guard}] to Guard (time it right for Perfect Parry)!",
       trainStats: "TRAINING STATS",
       loading: "Loading 16-bit sprites...",
       loadDone: "Ready!",
@@ -273,7 +271,6 @@ window.I18N = (() => {
       pauseResume: "つづける",
       pauseSettings: "設定",
       pauseLobby: "ロビーに戻る",
-      pauseKeys: "1P  A D 移動 · Space ジャンプ · J 弱 · K 強 · E 必殺 · F ガード · 左Shift ダッシュ\n2P  ← → 移動 · ↑ ジャンプ · , 弱 · . 強 · / 必殺 · ↓ ガード · 右Shift ダッシュ\nP / Esc ポーズ",
       menu: "メニュー",
       play: "プレイ",
       shop: "ショップ",
@@ -317,13 +314,13 @@ window.I18N = (() => {
       skip: "スキップ",
       tutNext: "[SPACE / クリック] 次へ ▶",
       tut1Title: "TUTORIAL 1 / 4 · 移動 & 宙返りジャンプ",
-      tut1Msg: "[A / D]で移動し、[Space]で360°宙返りジャンプ！",
+      tut1Msg: "[{left} / {right}]で移動し、[{jump}]で360°宙返りジャンプ！",
       tut2Title: "TUTORIAL 2 / 4 · 3連コンボ",
-      tut2Msg: "サンドバッグの前で[J]を3回押して攻撃！",
+      tut2Msg: "サンドバッグの前で[{light}]を3回押して攻撃！",
       tut3Title: "TUTORIAL 3 / 4 · 強攻撃 & 無敵ダッシュ",
-      tut3Msg: "[K]強攻撃または[Shift]無敵ダッシュを使おう！",
+      tut3Msg: "[{heavy}]強攻撃または[{dash}]無敵ダッシュを使おう！",
       tut4Title: "TUTORIAL 4 / 4 · ガード & パリィ",
-      tut4Msg: "[F]キーでガード(直前でジャストパリィ)！",
+      tut4Msg: "[{guard}]キーでガード(直前でジャストパリィ)！",
       trainStats: "TRAINING STATS",
       loading: "16ビットスプライト読込中...",
       loadDone: "準備完了！",
@@ -405,7 +402,6 @@ window.I18N = (() => {
       pauseResume: "继续",
       pauseSettings: "设置",
       pauseLobby: "返回大厅",
-      pauseKeys: "1P  A D 移动 · Space 跳跃 · J 轻击 · K 重击 · E 必杀 · F 防御 · 左Shift 冲刺\n2P  ← → 移动 · ↑ 跳跃 · , 轻击 · . 重击 · / 必杀 · ↓ 防御 · 右Shift 冲刺\nP / Esc 暂停",
       menu: "菜单",
       play: "开始游戏",
       shop: "商店",
@@ -449,13 +445,13 @@ window.I18N = (() => {
       skip: "跳过",
       tutNext: "[SPACE / 点击] 下一句 ▶",
       tut1Title: "TUTORIAL 1 / 4 · 移动与空翻跳",
-      tut1Msg: "按 [A / D] 移动，按 [Space] 进行360°空翻跳！",
+      tut1Msg: "按 [{left} / {right}] 移动，按 [{jump}] 进行360°空翻跳！",
       tut2Title: "TUTORIAL 2 / 4 · 轻击3连招",
-      tut2Msg: "在木人桩前按 [J] 攻击3次！",
+      tut2Msg: "在木人桩前按 [{light}] 攻击3次！",
       tut3Title: "TUTORIAL 3 / 4 · 重击与无敌冲刺",
-      tut3Msg: "使用 [K] 重击或 [Shift] 无敌冲刺！",
+      tut3Msg: "使用 [{heavy}] 重击或 [{dash}] 无敌冲刺！",
       tut4Title: "TUTORIAL 4 / 4 · 格挡与弹反",
-      tut4Msg: "按住 [F] 格挡（命中瞬间可完美弹反）！",
+      tut4Msg: "按住 [{guard}] 格挡（命中瞬间可完美弹反）！",
       trainStats: "TRAINING STATS",
       loading: "正在加载16位像素素材...",
       loadDone: "准备就绪！",
@@ -556,7 +552,8 @@ window.I18N = (() => {
     return cur;
   }
   function t(key) {
-    return (DICT[cur] && DICT[cur][key]) || (DICT.ko && DICT.ko[key]) || key;
+    const s = (DICT[cur] && DICT[cur][key]) || (DICT.ko && DICT.ko[key]) || key;
+    return window.CONTROLS ? window.CONTROLS.fill(s) : s; // {light} 같은 자리에 지금 키를 넣는다
   }
 
   function applyDOM() {
@@ -613,7 +610,6 @@ window.I18N = (() => {
     setText("pause-resume", "pauseResume");
     setText("pause-settings", "pauseSettings");
     setText("pause-lobby", "pauseLobby");
-    setText("pause-keys", "pauseKeys");
     setText("mm-ask", "mmNoPlayer");
     setText("mm-start", "mmStart");
     setText("mm-room-1", "mmRoomCreate1");
@@ -626,18 +622,19 @@ window.I18N = (() => {
     const roomInput = document.getElementById("mm-room-input");
     if (roomInput) roomInput.placeholder = t("mmRoomPh");
 
-    const setBtn = (id, labelKey, keyTxt) => {
+    const setBtn = (id, labelKey) => {
       const el = document.getElementById(id);
-      if (el) el.innerHTML = `<i class="act-ic"></i><span class="act-lb">${t(labelKey)}</span><kbd>${keyTxt}</kbd>`;
+      if (el) el.innerHTML = `<i class="act-ic"></i><span class="act-lb">${t(labelKey)}</span><kbd></kbd>`;
     };
-    setBtn("btn-left", "btnLeft", "A");
-    setBtn("btn-right", "btnRight", "D");
-    setBtn("btn-j", "btnLight", "J");
-    setBtn("btn-k", "btnHeavy", "K");
-    setBtn("btn-e", "btnUlt", "E");
-    setBtn("btn-f", "btnGuard", "F");
-    setBtn("btn-sh", "btnDash", "Sh");
-    setBtn("btn-sp", "btnJump", "Sp");
+    setBtn("btn-left", "btnLeft");
+    setBtn("btn-right", "btnRight");
+    setBtn("btn-j", "btnLight");
+    setBtn("btn-k", "btnHeavy");
+    setBtn("btn-e", "btnUlt");
+    setBtn("btn-f", "btnGuard");
+    setBtn("btn-sh", "btnDash");
+    setBtn("btn-sp", "btnJump");
+    if (window.CONTROLS) window.CONTROLS.relabel();
   }
 
   return { ORDER, LABELS, DICT, detectLang, setLang, getLang, nextLang, t, applyDOM };

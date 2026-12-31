@@ -216,7 +216,7 @@ window.COMBO = (() => {
 
   // 터치 기기에는 키보드가 없으므로 버튼 이름을 크게 보여 준다
   const touch = window.matchMedia("(pointer: coarse)").matches;
-  const KEYCAP = { J: "J", K: "K", E: "E", S: "Space", D: "Shift" };
+  const ACT = { J: "light", K: "heavy", E: "ult", S: "jump", D: "dash" };
   function renderPanel() {
     el.title.textContent = `${idx + 1}/${TASKS[skin].length} ${txt(task[2])}${cleared(skin, idx) ? " ★" : ""}`;
     el.demo.textContent = txt(demo ? UI.stop : UI.demo);
@@ -227,7 +227,7 @@ window.COMBO = (() => {
     const own = SKILLS.get(skin);
     steps.forEach((s, i) => {
       const c = make("div", `ct-step k-${s.key}` + (i < pos ? " done" : (i === pos && state === "play" ? " now" : "")), el.steps);
-      make("b", "", c, touch ? txt(UI[s.key]) : KEYCAP[s.key]);
+      make("b", "", c, touch ? txt(UI[s.key]) : window.CONTROLS.label(ACT[s.key]));
       const sk = s.key === "E" ? own.ult : (s.key === "K" ? own.heavy : null);
       if (sk || !touch) make("span", "", c, sk ? SKILLS.text(sk.name) : txt(UI[s.key]));
       if (s.conds.length) make("em", "", c, s.conds.map(k => txt(UI[k])).join(" "));
@@ -421,13 +421,14 @@ window.COMBO = (() => {
       e.stopPropagation(); // 창 뒤의 파이터가 움직이지 않게 한다
       return;
     }
-    if (demo && /^(Key[ADJKEF]|Space|Shift(Left|Right))$/.test(e.code)) stopDemo();
+    if (demo && window.CONTROLS.action("p1", e.code, true)) stopDemo();
   }
 
   function init(engineApi) {
     api = engineApi;
     build(); relabel();
     window.addEventListener("keydown", onKey, true);
+    window.CONTROLS.onChange(() => { if (state !== "off") renderPanel(); });
     document.getElementById("control-deck").addEventListener("pointerdown", stopDemo, true);
   }
 

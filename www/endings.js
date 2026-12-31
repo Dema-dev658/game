@@ -530,7 +530,7 @@ window.ENDINGS = (() => {
     AUDIO.unlockAndPlayBGM();
     if (e.repeat) return;
     if (e.code === "Escape") { skip(); return; }
-    if (["Space", "Enter", "KeyJ"].includes(e.code)) { e.preventDefault(); AUDIO.sfx("Click"); advance(); }
+    if (["Space", "Enter"].includes(e.code) || CONTROLS.is(e.code, "light")) { e.preventDefault(); AUDIO.sfx("Click"); advance(); }
   }
   function pollPad() {
     const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];

@@ -181,7 +181,7 @@ html, body {
 .ps-dmg u { display: block; height: 100%; background: var(--amber); }
 .ps-row { display: flex; gap: 8px; font-size: 12px; line-height: 1.35; }
 .ps-row p { margin: 1px 0 0; font-size: 11px; color: var(--muted); }
-.ps-key { flex: none; width: 20px; height: 20px; display: grid; place-items: center; background: var(--amber); color: var(--ink); font-weight: 900; font-size: 11px; }
+.ps-key { flex: none; min-width: 20px; padding: 0 3px; height: 20px; display: grid; place-items: center; background: var(--amber); color: var(--ink); font-weight: 900; font-size: 11px; }
 #previewCanvas { flex: none; width: 128px; height: 128px; image-rendering: pixelated; background: #120D18; border: 2px solid var(--wood); }
 
 /* Bottom Arcade Control Deck (PC Key Visual + Mobile Touch) */

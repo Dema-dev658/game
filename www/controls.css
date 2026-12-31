@@ -1,0 +1,20 @@
+/* 2D ARCADE FIGHT — 조작 키 바꾸기 */
+#set-controls { background: var(--panel-hi); padding: 7px 14px 10px; font-size: 12px; }
+#controls-overlay { position: absolute; inset: 0; z-index: 77; background: rgba(14, 11, 26, 0.80); display: none; align-items: center; justify-content: center; }
+#controls-overlay.open { display: flex; }
+#controls-overlay > .px-win { width: min(560px, 94vw); max-height: 94vh; overflow-y: auto; }
+.kc-body { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px; }
+.kc-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.kc-tabs .px-btn { justify-content: center; font-size: 12px; padding: 9px 4px 12px; white-space: nowrap; }
+.kc-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kc-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; padding: 6px 8px 6px 12px; border: 0; background: var(--panel); color: var(--cream); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.kc-item:hover, .kc-item:focus-visible { background: var(--panel-hi); outline: none; }
+.kc-item.wait { outline: 3px solid var(--amber); }
+.kc-item kbd { min-width: 30px; padding: 6px 8px; font: 700 12px/1.1 Galmuri11, monospace; text-align: center; white-space: nowrap; color: var(--ink); background: var(--cream); }
+.kc-item kbd.mine { background: #8CFFBE; }
+.kc-item.wait kbd { background: var(--amber); }
+.kc-msg { min-height: 3em; font-size: 12px; line-height: 1.5; color: var(--muted); word-break: keep-all; overflow-wrap: anywhere; }
+.kc-msg.bad { color: #FF8A98; }
+.kc-foot { display: flex; justify-content: space-between; gap: 10px; }
+@media (max-width: 420px) { .kc-item { padding-left: 8px; font-size: 11px; } .kc-item kbd { padding: 6px 5px; font-size: 11px; } }
+@media (max-height: 480px) { .kc-body { gap: 8px; padding: 8px 12px; } .kc-item { min-height: 32px; padding-top: 2px; padding-bottom: 2px; } .kc-msg { min-height: 1.5em; } }

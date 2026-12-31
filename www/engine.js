@@ -14,6 +14,7 @@
   const MOTION = window.MOTION, FX = window.FX; // 연출 전용 (motion.js, fx.js)
   const COMBO = window.COMBO; // 콤보 도전 모드 (combo.js)
   const DAILY = window.DAILY;
+  const CONTROLS = window.CONTROLS; // 바꿀 수 있는 조작 키 (controls.js)
   AUDIO.init(save);
   if (I18N) I18N.setLang(save.lang || I18N.detectLang());
 
@@ -1156,7 +1157,7 @@
       snapCamera();
       renderRoundOrbs();
       playVSIntro("1P", save.equippedSkin, oppName, oppSkin, () => {
-        phase = "Active"; AUDIO.say("Fight"); showBanner("FIGHT!", m === "1v1" ? "2P: ← → ↑ · ↓ 가드 · 오른쪽 Shift 대시 · , . / 공격" : "ROUND 1", 1.2);
+        phase = "Active"; AUDIO.say("Fight"); showBanner("FIGHT!", m === "1v1" ? "2P: {2left} {2right} {2jump} · {2guard} 가드 · {2dash} 대시 · {2light} {2heavy} {2ult} 공격" : "ROUND 1", 1.2);
       });
     }
     updateHUDText();
@@ -1253,6 +1254,7 @@
 
   // Input Handling (Keyboard + Gamepad + Touch Arcade Deck)
   const keys = {};
+  const held = (slot, act) => !!keys[CONTROLS.code(slot, act)];
   const touchActs = { left: false, right: false, guard: false };
   const isTyping = e => !!e.target && (e.target.tagName === "TEXTAREA" || (e.target.tagName === "INPUT" && !/^(range|checkbox)$/.test(e.target.type)));
   window.addEventListener("keydown", e => {
@@ -1261,7 +1263,7 @@
     if (e.repeat) return;
     keys[e.code] = true;
     if (csActive) {
-      if (e.code === "Space" || e.code === "Enter" || e.code === "KeyJ") advanceCutscene();
+      if (e.code === "Space" || e.code === "Enter" || CONTROLS.is(e.code, "light")) advanceCutscene();
       if (e.code === "Escape") finishCutscene();
       return;
     }
@@ -1272,38 +1274,42 @@
     }
     const p1 = fighters.find(f => f.isPlayer);
     const p2 = fighters.find(f => f.isP2Local);
-    if (e.code === "Escape" || e.code === "KeyP") {
+    const pauseKey = e.code === "KeyP" && !CONTROLS.used("KeyP");
+    if (e.code === "Escape" || pauseKey) {
       if (paused && !document.getElementById("settings-overlay").classList.contains("open")) { setPaused(false); return; }
       const uiOpen = ["settings-overlay", "mm-overlay", "play-panel"].some(id => document.getElementById(id).classList.contains("open"));
       if (!uiOpen && canPause()) { setPaused(true); return; }
-      if (e.code === "KeyP") return;
+      if (pauseKey) return;
     }
     if (isFrozen()) { if (e.code === "Escape") closeSettings(); return; }
-    if (e.code === "KeyB" && mode === "Lobby") { openShop("Shop"); return; }
+    const act1 = CONTROLS.action("p1", e.code, !p2), act2 = p2 && CONTROLS.action("p2", e.code);
+    // 포커스가 남은 버튼이 조작 키(Space, Enter)로 눌리지 않게 한다
+    if ((act1 || act2) && mode !== "Lobby" && !/^(INPUT|SELECT)$/.test(e.target.tagName)) e.preventDefault();
+    if (e.code === "KeyB" && !act1 && mode === "Lobby") { openShop("Shop"); return; }
     if (e.code === "Escape") { closeShop(); closeSettings(); stopMatchmaking(); document.getElementById("play-panel").classList.remove("open"); return; }
     if (p1) {
-      if (e.code === "KeyJ") { tryAttack(p1, "light"); pulseBtn("btn-j"); }
-      if (e.code === "KeyK") { tryAttack(p1, "heavy"); pulseBtn("btn-k"); }
-      if (e.code === "KeyE") { tryAttack(p1, "ult"); pulseBtn("btn-e"); }
-      if (e.code === "Space") { doJump(p1); pulseBtn("btn-sp"); }
-      if (e.code === "ShiftLeft" || (e.code === "ShiftRight" && !p2)) { doDash(p1); pulseBtn("btn-sh"); }
-      if (e.code === "KeyF") { startGuard(p1); document.getElementById("btn-f").classList.add("pressed"); }
+      if (act1 === "light") { tryAttack(p1, "light"); pulseBtn("btn-j"); }
+      if (act1 === "heavy") { tryAttack(p1, "heavy"); pulseBtn("btn-k"); }
+      if (act1 === "ult") { tryAttack(p1, "ult"); pulseBtn("btn-e"); }
+      if (act1 === "jump") { doJump(p1); pulseBtn("btn-sp"); }
+      if (act1 === "dash") { doDash(p1); pulseBtn("btn-sh"); }
+      if (act1 === "guard") { startGuard(p1); document.getElementById("btn-f").classList.add("pressed"); }
     }
     if (p2) {
-      if (e.code === "Comma") tryAttack(p2, "light");
-      if (e.code === "Period") tryAttack(p2, "heavy");
-      if (e.code === "Slash") tryAttack(p2, "ult");
-      if (e.code === "ArrowUp") doJump(p2);
-      if (e.code === "ArrowDown") startGuard(p2);
-      if (e.code === "ShiftRight") doDash(p2);
+      if (act2 === "light") tryAttack(p2, "light");
+      if (act2 === "heavy") tryAttack(p2, "heavy");
+      if (act2 === "ult") tryAttack(p2, "ult");
+      if (act2 === "jump") doJump(p2);
+      if (act2 === "guard") startGuard(p2);
+      if (act2 === "dash") doDash(p2);
     }
   });
   window.addEventListener("keyup", e => {
     keys[e.code] = false;
     const p1 = fighters.find(f => f.isPlayer);
-    if (e.code === "KeyF" && p1) { p1.guarding = false; document.getElementById("btn-f").classList.remove("pressed"); }
+    if (e.code === CONTROLS.code("p1", "guard") && p1) { p1.guarding = false; document.getElementById("btn-f").classList.remove("pressed"); }
     const p2 = fighters.find(f => f.isP2Local);
-    if (e.code === "ArrowDown" && p2) p2.guarding = false;
+    if (e.code === CONTROLS.code("p2", "guard") && p2) p2.guarding = false;
   });
   window.addEventListener("blur", releaseInputs);
   function releaseInputs() {
@@ -1373,18 +1379,19 @@
   function pollGamepad(a, slot) {
     const gp = getPads()[slot];
     if (!gp) return 0;
-    const prev = prevGpBtns[slot];
+    const prev = prevGpBtns[slot], pad = CONTROLS.pad();
+    if (CONTROLS.isOpen()) { gp.buttons.forEach((b, i) => { prev[i] = b.pressed; }); return 0; }
     const down = idx => !!gp.buttons[idx]?.pressed;
     const tap = idx => down(idx) && !prev[idx];
-    if (tap(2)) tryAttack(a, "light");
-    if (tap(3)) tryAttack(a, "heavy");
-    if (tap(1)) tryAttack(a, "ult");
-    if (tap(0)) doJump(a);
-    if (tap(5)) doDash(a);
-    if (down(4)) { startGuard(a); a.gpGuard = true; }
+    if (tap(pad.light)) tryAttack(a, "light");
+    if (tap(pad.heavy)) tryAttack(a, "heavy");
+    if (tap(pad.ult)) tryAttack(a, "ult");
+    if (tap(pad.jump)) doJump(a);
+    if (tap(pad.dash)) doDash(a);
+    if (down(pad.guard)) { startGuard(a); a.gpGuard = true; }
     else if (a.gpGuard) {
       a.gpGuard = false;
-      if (!(a.isPlayer ? keys["KeyF"] || touchActs.guard : keys["ArrowDown"])) a.guarding = false;
+      if (!(a.isPlayer ? held("p1", "guard") || touchActs.guard : held("p2", "guard"))) a.guarding = false;
     }
     gp.buttons.forEach((b, i) => { prev[i] = b.pressed; });
     if (down(14)) return -1;
@@ -1394,7 +1401,7 @@
   // Start button toggles pause, so it has to work while the simulation is frozen
   function pollGamepadPause() {
     const now = getPads().map(gp => !!gp.buttons[9]?.pressed);
-    if (now.some((v, i) => v && !prevGpStart[i])) {
+    if (!CONTROLS.isOpen() && now.some((v, i) => v && !prevGpStart[i])) {
       if (paused) setPaused(false);
       else if (canPause()) setPaused(true);
     }
@@ -1541,8 +1548,8 @@
       // Human input: movement axis, gamepad, buffered attacks
       if (a.isPlayer || a.isP2Local) {
         let mx = a.isPlayer
-          ? (keys["KeyD"] || touchActs.right ? 1 : 0) - (keys["KeyA"] || touchActs.left ? 1 : 0)
-          : (keys["ArrowRight"] ? 1 : 0) - (keys["ArrowLeft"] ? 1 : 0);
+          ? (held("p1", "right") || touchActs.right ? 1 : 0) - (held("p1", "left") || touchActs.left ? 1 : 0)
+          : (held("p2", "right") ? 1 : 0) - (held("p2", "left") ? 1 : 0);
         const gpX = pollGamepad(a, a.isPlayer ? 0 : 1); if (gpX !== 0) mx = gpX;
         if (a.isPlayer) mx = COMBO.steer(mx);
         a.mx = mx;
@@ -2683,7 +2690,7 @@
     const row = (key, label, s) => (s ? `<div class="ps-row"><span class="ps-key">${key}</span><div><b>${label} · ${tx(s.name)}</b><p>${tx(s.desc)}</p></div></div>` : "");
     document.getElementById("p-skills").innerHTML =
       `<div class="ps-dmg"><span>${tx(SKILLS.UI.dmg)}</span><i><u style="width:${pct}%"></u></i><b>x${sk.power.toFixed(2)}</b></div>` +
-      row("K", tx(SKILLS.UI.heavy), sk.heavy) + row("E", tx(SKILLS.UI.ult), sk.ult) + row("★", tx(SKILLS.UI.passive), sk.passive);
+      row(CONTROLS.label("heavy"), tx(SKILLS.UI.heavy), sk.heavy) + row(CONTROLS.label("ult"), tx(SKILLS.UI.ult), sk.ult) + row("★", tx(SKILLS.UI.passive), sk.passive);
   }
 
   function selectShopSkin(id) {
@@ -2734,7 +2741,7 @@
   document.getElementById("close-play").onclick = () => { AUDIO.sfx("Click"); document.getElementById("play-panel").classList.remove("open"); };
   document.getElementById("m-shop").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); openShop("Shop"); };
   document.getElementById("m-inv").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); openShop("Inventory"); };
-  document.getElementById("m-dummy").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); document.getElementById("play-panel").classList.remove("open"); showBanner("TRAINING", "J/K/E/F 로 목인 샌드백을 타격하세요!", 1.5); };
+  document.getElementById("m-dummy").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); document.getElementById("play-panel").classList.remove("open"); showBanner("TRAINING", "{light}/{heavy}/{ult}/{guard} 로 목인 샌드백을 타격하세요!", 1.5); };
   document.getElementById("close-shop").onclick = () => { AUDIO.sfx("Click"); closeShop(); };
   document.getElementById("btn-lobby").onclick = () => { AUDIO.sfx("Click"); startLobby(); };
 
@@ -3205,6 +3212,8 @@
   document.getElementById("btn-sfx").onclick = () => { save.sfxMuted = AUDIO.toggleSFX(); store.save(); syncToggles(); };
   syncToggles();
 
+  CONTROLS.init({ release: releaseInputs });
+  CONTROLS.onChange(() => { if (tutActive) updateTutorialUI(); });
   COMBO.init({
     start: skinId => { comboSkin = skinId; startMode("Combo"); },
     player: () => fighters.find(f => f.isPlayer),
