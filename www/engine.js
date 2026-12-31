@@ -1440,10 +1440,10 @@
       }
     }
     if (net) net.finished = true;
+    if (net && window.RANKING) window.RANKING.finish(aWon ? "win" : "lose");
     // The winning team never lost any health this round
     if (!timeOver && fighters.every(f => f.team !== (aWon ? "A" : "B") || f.hp >= f.maxHp)) AUDIO.say("Perfect");
     if (aWon) AUDIO.say("YouWin"); else if (mode !== "1v1") AUDIO.say("YouLose");
-    if (net && window.RANKING) window.RANKING.finish(aWon ? "win" : "lose");
     if (aWon) {
       recordWin(); awardCoins(50); AUDIO.sfx("Victory");
       showBanner(timeOver ? "TIME OVER · VICTORY!" : "VICTORY!", "보상 +50 C", 2.4);
