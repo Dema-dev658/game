@@ -61,7 +61,7 @@ window.OPENING = (() => {
     const s = Math.min(w / W, h / H);
     cv.style.width = `${Math.ceil(W * s)}px`; cv.style.height = `${Math.ceil(H * s)}px`;
   }
-  window.addEventListener("resize", () => { if (active) resize(); });
+  window.addEventListener("resize", () => { if (active || picking) resize(); });
 
   // ---- Images --------------------------------------------------------------
   const IMG = {};
@@ -401,8 +401,78 @@ window.OPENING = (() => {
     lastT = performance.now();
     requestAnimationFrame(frame);
   }
-  root.addEventListener("click", () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); advance(); });
+  // ---- Language select -----------------------------------------------------
+  // 컷신보다 먼저 한 번 묻는다. 기기 언어를 미리 골라 두고, 클릭·방향키·숫자키·패드로 고른다
+  const LANGS = [["ko", "한국어"], ["en", "English"], ["ja", "日本語"], ["zh", "中文"]];
+  const CHOOSE = { ko: "언어를 선택하세요", en: "Choose your language", ja: "言語を選んでください", zh: "请选择语言" };
+  const langTitle = el("div", { id: "op-lang-title" });
+  const langBtns = LANGS.map(([code, label], i) => {
+    const b = el("button", { type: "button", className: "px-btn", textContent: label });
+    b.dataset.lang = code;
+    b.addEventListener("pointerenter", () => { if (picking) focusLang(i); });
+    b.addEventListener("click", e => { e.stopPropagation(); chooseLang(i); }); // 이어서 시작되는 컷신이 같은 클릭으로 넘어가지 않게 한다
+    return b;
+  });
+  const langBox = el("div", { id: "op-lang", className: "px-win" }, langTitle, el("div", { id: "op-lang-list" }, ...langBtns));
+  root.append(langBox);
+  let picking = false, langIdx = 0, onLang = null, langPad = [];
+
+  function focusLang(i) {
+    langIdx = (i + LANGS.length) % LANGS.length;
+    langBtns.forEach((b, k) => b.classList.toggle("active", k === langIdx));
+    langTitle.textContent = CHOOSE[LANGS[langIdx][0]];
+  }
+  function chooseLang(i) {
+    if (!picking) return;
+    picking = false;
+    AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Coin");
+    window.removeEventListener("keydown", onLangKey, true);
+    root.classList.remove("open", "lang");
+    const cb = onLang; onLang = null;
+    cb(LANGS[i][0]);
+  }
+  function onLangKey(e) {
+    e.stopImmediatePropagation();
+    AUDIO.unlockAndPlayBGM();
+    const move = { ArrowUp: -1, ArrowLeft: -1, KeyW: -1, KeyA: -1, ArrowDown: 1, ArrowRight: 1, KeyS: 1, KeyD: 1 }[e.code];
+    if (move) { e.preventDefault(); AUDIO.sfx("Click"); focusLang(langIdx + move); return; }
+    if (e.repeat) return;
+    if (["Enter", "Space", "KeyJ"].includes(e.code)) { e.preventDefault(); chooseLang(langIdx); return; }
+    const n = ["1", "2", "3", "4"].indexOf(e.key);
+    if (n >= 0) chooseLang(n);
+  }
+  function langFrame(now) {
+    if (!picking) return;
+    try {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.imageSmoothingEnabled = false;
+      street(CAM0 + (now - lastT) / 1000 * 12, false);
+      R(0, 0, W, H, "rgba(14,11,26,0.55)");
+      const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+      const cur = pads.map(p => [0, 12, 13, 14, 15].map(b => !!p.buttons[b]?.pressed));
+      const tap = b => cur.some((v, i) => v[b] && langPad[i] && !langPad[i][b]);
+      const ok = tap(0), step = tap(1) || tap(3) ? -1 : tap(2) || tap(4) ? 1 : 0;
+      langPad = cur;
+      if (step) focusLang(langIdx + step);
+      if (ok) { chooseLang(langIdx); return; }
+    } catch (err) { console.error("[Opening]", err); } // 배경을 못 그려도 고를 수는 있어야 한다
+    requestAnimationFrame(langFrame);
+  }
+  function askLanguage(cb) {
+    if (picking || active) return;
+    load();
+    picking = true; onLang = cb; langPad = [];
+    root.classList.add("open", "lang");
+    resize(); focusLang(Math.max(0, LANGS.findIndex(l => l[0] === lang())));
+    window.addEventListener("keydown", onLangKey, true);
+    lastT = performance.now();
+    requestAnimationFrame(langFrame);
+  }
+
+  root.addEventListener("click", () => {
+    if (!active) return;
+    AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); advance();
+  });
   skipBtn.addEventListener("click", e => { e.stopPropagation(); AUDIO.unlockAndPlayBGM(); finish(); AUDIO.sfx("Click"); });
 
-  return { play, load, isActive: () => active, track: () => MUSIC[BEATS[pos].scene] || "lobby", replayLabel: () => pick(UI.replay), scene: () => BEATS[pos].scene, count: BEATS.length };
+  return { play, askLanguage, isPicking: () => picking, load, isActive: () => active, track: () => MUSIC[BEATS[pos].scene] || "lobby", replayLabel: () => pick(UI.replay), scene: () => BEATS[pos].scene, count: BEATS.length };
 })();

@@ -3132,9 +3132,15 @@
     resize();
     document.getElementById("load-status").textContent = t("loadDone");
     renderStages();
-    // 첫 실행 순서: 오프닝 컷신 → 튜토리얼 → 로그인(startLobby 안의 LOGIN_GATE)
+    // 첫 실행 순서: 언어 선택 → 오프닝 컷신 → 튜토리얼 → 로그인(startLobby 안의 LOGIN_GATE)
     const enter = fromOpening => { if (!save.tutorialDone) startOpeningStoryTutorial(fromOpening); else startLobby(); };
-    if (OPENING && !save.introSeen) OPENING.play(() => { save.introSeen = true; store.save(); enter(true); });
+    if (OPENING && !save.introSeen) {
+      OPENING.askLanguage(code => {
+        if (I18N) save.lang = I18N.setLang(code);
+        store.save(); updateHUDText(); renderStages();
+        OPENING.play(() => { save.introSeen = true; store.save(); enter(true); });
+      });
+    }
     else enter(false);
     setTimeout(() => document.getElementById("loading-screen").classList.add("hide"), 350);
   }
