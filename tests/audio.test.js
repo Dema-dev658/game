@@ -104,7 +104,8 @@ const track = async (page, want) => page.waitForFunction(w => AUDIO.getTrack() =
     await page.evaluate(() => __T.startLobby());
 
     const op = await open(browser, `http://localhost:${server.address().port}/`, { introSeen: false });
-    await op.keyboard.press("KeyA");
+    await op.waitForFunction(() => OPENING.isPicking());
+    await op.keyboard.press("Digit1"); // 언어를 고르면 컷신이 시작된다
     await op.waitForFunction(() => OPENING.isActive() && AUDIO.getTrack() === "story", null, { timeout: 8000 }).catch(() => {});
     check("오프닝 음악", await op.evaluate(() => AUDIO.getTrack()) === "story", await op.evaluate(() => AUDIO.getTrack()));
     for (let i = 0; i < 40 && await op.evaluate(() => OPENING.isActive() && OPENING.scene() !== "war"); i++) { await op.keyboard.press("Space"); await op.waitForTimeout(60); }
