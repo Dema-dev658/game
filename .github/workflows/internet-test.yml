@@ -1,0 +1,72 @@
+name: Online match across networks
+# 배포와 무관한 확인용. main에서는 돌지 않는다.
+on:
+  push:
+    branches: [ claude/project-thread-paj22r ]
+permissions:
+  contents: read
+jobs:
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [ host, guest ]
+        test:
+          - { name: room-mac-ubuntu, mode: room, host: macos-latest, guest: ubuntu-latest }
+          - { name: queue-windows-mac, mode: queue, host: windows-latest, guest: macos-latest }
+          - { name: team-ubuntu-mac, mode: team, host: ubuntu-latest, guest: macos-latest }
+          - { name: relay-only, mode: room, policy: relay, host: ubuntu-latest, guest: ubuntu-latest }
+          - { name: symmetric-nat, mode: room, nat: symmetric, host: ubuntu-latest, guest: ubuntu-latest }
+    name: ${{ matrix.test.name }}-${{ matrix.role }}
+    runs-on: ${{ matrix.test[matrix.role] }}
+    timeout-minutes: 25
+    env:
+      ROLE: ${{ matrix.role }}
+      MODE: ${{ matrix.test.mode }}
+      POLICY: ${{ matrix.test.policy || 'all' }}
+      NAME: ${{ matrix.test.name }}
+      SEED: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install browser
+        shell: bash
+        run: |
+          mkdir ../pw && cd ../pw && npm init -y >/dev/null && npm i playwright
+          npx playwright install --with-deps chromium
+          node -p '"NODE_PATH=" + require("path").resolve("node_modules")' >> "$GITHUB_ENV"
+      - name: Play
+        if: ${{ !matrix.test.nat }}
+        run: node tests/internet/client.js
+      - name: Play behind a symmetric NAT
+        if: ${{ matrix.test.nat }}
+        run: |
+          sudo ip netns add phone
+          sudo ip link add v0 type veth peer name v1 netns phone
+          sudo ip addr add 10.77.0.1/24 dev v0 && sudo ip link set v0 up
+          sudo ip -n phone addr add 10.77.0.2/24 dev v1
+          sudo ip -n phone link set v1 up && sudo ip -n phone link set lo up
+          sudo ip -n phone route add default via 10.77.0.1
+          sudo mkdir -p /etc/netns/phone && echo "nameserver 8.8.8.8" | sudo tee /etc/netns/phone/resolv.conf
+          sudo sysctl -qw net.ipv4.ip_forward=1
+          sudo iptables -I FORWARD -i v0 -j ACCEPT
+          sudo iptables -I FORWARD -o v0 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+          sudo iptables -t nat -A POSTROUTING -s 10.77.0.0/24 -j MASQUERADE --random-fully
+          sudo ip netns exec phone sudo -u "$USER" env "PATH=$PATH" NODE_PATH="$NODE_PATH" HOME="$HOME" ROLE="$ROLE" MODE="$MODE" POLICY="$POLICY" NAME="$NAME" SEED="$SEED" "$(which node)" tests/internet/client.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.test.name }}-${{ matrix.role }}
+          path: |
+            result-*.json
+            shot-*.png
+  compare:
+    needs: play
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: results }
+      - run: node tests/internet/compare.js results
