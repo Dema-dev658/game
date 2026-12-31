@@ -53,7 +53,7 @@ C2D Mad Studio(아래 "저희")가 만든 게임 **2D Arcade Fight**가 어떤 �
 
 ### 8. 문의와 변경
 
-문의: [GitHub 문의 게시판](https://github.com/Dema-dev658/game/issues). 누구나 볼 수 있는 곳이니 이메일이나 비밀번호 같은 개인정보는 적지 마세요.
+문의: [c2dmadstudio@gmail.com](mailto:c2dmadstudio@gmail.com)
 
 방침이 바뀌면 이 페이지의 내용과 시행일을 고칩니다.
 
@@ -110,6 +110,6 @@ Connections to our servers are encrypted, and your cloud save can only be read a
 
 ### 8. Contact and changes
 
-Contact: [GitHub issues](https://github.com/Dema-dev658/game/issues). This page is public, so please do not post personal information such as your email or password.
+Contact: [c2dmadstudio@gmail.com](mailto:c2dmadstudio@gmail.com)
 
 If this policy changes, we will update this page and its effective date.
