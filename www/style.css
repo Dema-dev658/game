@@ -281,6 +281,10 @@ html, body {
   animation: radarPulse 1.6s infinite ease-out;
 }
 .mm-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+#mm-code { font-size: 34px; font-weight: 900; letter-spacing: 8px; color: #78D8FF; user-select: text; }
+.mm-room { display: flex; gap: 8px; width: 100%; border-top: 1px solid rgba(228,240,220,0.35); padding-top: 12px; }
+.mm-room .px-btn { flex: 1 1 auto; justify-content: center; white-space: nowrap; }
+#mm-room-input { flex: 1 1 90px; min-width: 0; width: 90px; background: var(--ink); color: var(--text); border: 2px solid var(--cream); padding: 6px 8px; font-size: 15px; font-weight: 900; text-align: center; text-transform: uppercase; }
 @keyframes radarPulse {
   from { transform: scale(0.35); opacity: 1; }
   to { transform: scale(1.25); opacity: 0; }
