@@ -141,7 +141,7 @@ window.NET = (() => {
     timers = [];
     // 남은 ICE 후보를 주고받을 시간을 준 뒤 시그널링에서 나와 대기석을 비운다. P2P 연결은 유지된다.
     later(() => { if (peer && !peer.disconnected) peer.disconnect(); }, 1500);
-    cb.onMatch({ host: as === "host", seat, roster, stage });
+    cb.onMatch({ host: as === "host", seat, roster, stage, room: isRoom });
   }
 
   // ---- 게스트 ----

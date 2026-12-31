@@ -1369,6 +1369,7 @@
       }
     }
     if (net) net.finished = true;
+    if (net && window.RANKING) window.RANKING.finish(aWon ? "win" : "lose");
     if (aWon) {
       recordWin(); awardCoins(50); AUDIO.sfx("Victory");
       showBanner(timeOver ? "TIME OVER · VICTORY!" : "VICTORY!", "보상 +50 C", 2.4);
@@ -2770,6 +2771,8 @@
       tick: 0, mx: 0, sentMx: 0, sentGuard: false, actSeq: 0, hist: new Map(), warpSeq: 0
     };
     startMode("Online");
+    // 자동 매칭 1:1만 랭킹전이다 (친구 방과 2:2는 점수가 걸리지 않는다)
+    if (window.RANKING && window.RANKING.enabled && !match.room && !net.team) window.RANKING.begin({ host: net.host, send: NET.send });
   }
 
   function setupOnlineFighters() {
@@ -2799,6 +2802,7 @@
 
   function leaveOnline() {
     if (!net) return;
+    if (window.RANKING) window.RANKING.finish("lose"); // 끝나기 전에 나가면 패배. 이미 끝난 대전에는 영향이 없다
     net = null;
     NET.close();
   }
@@ -2816,6 +2820,7 @@
       return;
     }
     net.finished = true;
+    if (window.RANKING) window.RANKING.finish("win");
     clearMatchTimers();
     document.getElementById("vs-overlay").classList.remove("open");
     phase = "Over";
@@ -2943,6 +2948,7 @@
     if (!net) return;
     net.lastRx = performance.now();
     if (m.k === "bye") { onSeatGone(from, true); return; }
+    if (m.k === "rk") { if (window.RANKING) window.RANKING.onMessage(m); return; }
     if (net.finished) return;
     if (m.k === "in" || m.k === "act") {
       const seat = net.host ? from : m.s;
