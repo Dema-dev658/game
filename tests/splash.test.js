@@ -64,6 +64,7 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
   const log = await p.evaluate(() => __log), at = n => log.find(l => l[0] === n)[1];
   check("팀 로고 약 3초, 게임 로고 약 2.6초", Math.abs(at("splash:game") - at("splash:team") - 3000) < 400 && Math.abs(at("language") - at("splash:game") - 2600) < 400, `${at("splash:game") - at("splash:team")} / ${at("language") - at("splash:game")}`);
   check("로고 효과음은 나고 음악과 배경음은 안 남", await p.evaluate(() => __sounds >= 2 && __loops === 0), await p.evaluate(() => `${__sounds}, ${__loops}`));
+  check("시작할 때 온라인 대전용 코드를 읽지 않음 (화면이 멈춘다)", await p.evaluate(() => !window.Peer));
   check("오류 없음", !p.errors.length, p.errors.join()); await p.context().close();
 
   // 다시 켤 때: 로고 뒤 바로 로비

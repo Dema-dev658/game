@@ -39,8 +39,25 @@ window.NET = (() => {
     peer = null; links = []; role = null; matched = false;
     if (p) setTimeout(() => { try { p.destroy(); } catch (_) {} }, linger);
   }
+  // PeerJS 는 읽히는 순간 WebRTC 를 통째로 켜느라 0.4초쯤 화면을 멈춘다. 그래서 온라인 대전을 처음 찾을 때 읽는다.
+  let library = null;
+  function loadPeer() {
+    if (window.Peer) return Promise.resolve();
+    if (!library) library = new Promise((ok, no) => {
+      const s = document.createElement("script");
+      s.src = "vendor/peerjs.min.js";
+      s.onload = ok;
+      s.onerror = () => { library = null; s.remove(); no(); };
+      document.head.appendChild(s);
+    });
+    return library;
+  }
   function openPeer(id, handlers) {
     reset();
+    const g = gen;
+    loadPeer().then(() => { if (g === gen) connect(id, handlers); }, () => { if (g === gen && handlers.lost) handlers.lost("network"); });
+  }
+  function connect(id, handlers) {
     const g = gen;
     const guard = fn => (...a) => { if (g === gen && fn) fn(...a); };
     const p = new window.Peer(id, Object.assign({ debug: 0 }, window.NET_CONFIG || {}));
@@ -254,7 +271,7 @@ window.NET = (() => {
   window.addEventListener("pagehide", () => { for (const l of links) post(l, { k: "bye" }); });
 
   return {
-    supported: () => !!(window.Peer && window.RTCPeerConnection),
+    supported: () => !!window.RTCPeerConnection,
     findMatch, hostRoom, joinRoom, startWithAI, keepWaiting, close, cancel: close, send, drop,
     normalizeCode: s => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5),
     getRtt: seat => links.reduce((m, l) => (seat === undefined || l.seat === seat ? Math.max(m, l.rtt) : m), 0)

@@ -3305,7 +3305,7 @@
     const curVer = window.GAME_DATA.APP_VERSION || "1.0.0";
     const repo = window.GAME_DATA.GITHUB_REPO;
     const fallbackUrl = window.GAME_DATA.RELEASES_URL;
-    if (!repo || !window.fetch) return;
+    if (!window.GAME_DATA.UPDATE_NOTICE || !repo || !window.fetch) return;
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), 5000) : null;
     fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
