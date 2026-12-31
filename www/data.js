@@ -1,6 +1,6 @@
 // 2D ARCADE FIGHT — Data, Story Cutscenes & Persistent Save
 window.GAME_DATA = {
-  APP_VERSION: "2.7.0",
+  APP_VERSION: "2.8.0",
   GITHUB_REPO: "Dema-dev658/game",
   RELEASES_URL: "https://github.com/Dema-dev658/game/releases/latest",
   FIGHTERS: [
@@ -127,8 +127,10 @@ window.SAVE_STORE = (() => {
     }
   } catch (_) {}
 
+  let saveHook = null;
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {}
+    if (saveHook) saveHook();
   }
   function checkAchievements(onUnlock) {
     for (const t of window.GAME_DATA.TITLES) {
@@ -139,5 +141,9 @@ window.SAVE_STORE = (() => {
       }
     }
   }
-  return { get: () => data, save, checkAchievements };
+  return {
+    get: () => data, save, checkAchievements,
+    defaults: () => JSON.parse(JSON.stringify(defaults)),
+    onSave: cb => { saveHook = cb; }
+  };
 })();
