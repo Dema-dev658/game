@@ -6,6 +6,7 @@
   const AUDIO = window.AUDIO;
   const I18N = window.I18N;
   const t = k => (I18N ? I18N.t(k) : k);
+  const LINES = window.BATTLE_LINES;
   AUDIO.init(save);
   if (I18N) I18N.setLang(save.lang || I18N.detectLang());
 
@@ -21,6 +22,7 @@
     "assets/fighters/sheet_goldenchamp.png",
     "assets/fighters/sheet_new_fighters.png",
     "assets/fighters/sheet_monsters_boss.png",
+    "assets/fighters/sheet_hidden_boss.png",
     "assets/ui/menu_icon_sheet_alpha.png",
     "assets/ui/arcade_icon_sheet_alpha.png"
   ];
@@ -55,6 +57,9 @@
   let csActive = false, csLines = [], csPos = 0, csChar = 0, csCb = null;
   let tutActive = false, tutStep = 0, tutHits = 0, tutMoved = false, tutJumped = false;
   let pendingTimers = [];
+  let winFocus = null, matchEndFn = null, quoteShownAt = 0; // Victory pose + quote
+  let stageOverride = null; // Hidden boss arena (does not touch the saved stage)
+  const HIDDEN_WAVE = 15;
 
   for (let i = 0; i < 48; i++) {
     weather.push({ x: Math.random() * 1400 - 700, y: Math.random() * 600 - 480, s: 1.5 + Math.random() * 2.5, vy: 40 + Math.random() * 240, vx: (Math.random() - 0.5) * 35 });
@@ -81,7 +86,7 @@
     return FIGHTERS.find(f => f.id === id) || FIGHTERS[0];
   }
   function getStage() {
-    return STAGES.find(s => s.id === save.selectedStage) || STAGES[0];
+    return STAGES.find(s => s.id === (stageOverride || save.selectedStage)) || STAGES[0];
   }
 
   function showBanner(title, sub = "", dur = 1.6) {
@@ -126,12 +131,62 @@
       state: "Idle", stateTime: 0, comboStep: 0, comboReset: 0, atkCd: 0,
       squashX: 1, squashY: 1, breath: Math.random() * 6,
       aiCd: 0.7, aiTele: 0, aiPat: null, bossCount: 0,
-      scale: opts.isBoss ? 1.38 : 1.0,
+      hidden: !!opts.hidden, enraged: false, chargeT: 0, blinkX: 0, patIdx: 0,
+      winPose: false, winT: 0,
+      scale: opts.scale || (opts.isBoss ? 1.38 : 1.0),
       title: opts.title || ""
     };
   }
 
+  // Victory pose: sprite frame + body offset for the winner at time winT
+  function victoryPose(a) {
+    const p = (LINES && (LINES.POSES[a.monsterKey || a.skinId] || (a.monsterKey && LINES.POSES.MONSTER))) || null;
+    if (!p) return { col: 0, row: 0, y: 0, rot: 0, fx: "spark" };
+    let time = a.winT, i = 0;
+    const total = p.seq.reduce((s, f) => s + f[2], 0);
+    if (time >= total) {
+      const loopLen = p.seq.slice(p.loop).reduce((s, f) => s + f[2], 0);
+      time = (time - total) % loopLen;
+      i = p.loop;
+    }
+    while (time >= p.seq[i][2]) { time -= p.seq[i][2]; i = i + 1 >= p.seq.length ? p.loop : i + 1; }
+    const [col, row] = p.seq[i];
+    const T = a.winT;
+    let y = 0, rot = 0;
+    if (p.motion === "hop") y = Math.abs(Math.sin(T * 6.5)) * 16;
+    else if (p.motion === "flip" && T < 0.55) { y = Math.sin((T / 0.55) * Math.PI) * 120; rot = (T / 0.55) * Math.PI * 2 * a.facing; }
+    else if (p.motion === "rise" && i === 1) y = Math.sin((time / p.seq[1][2]) * Math.PI) * 92;
+    else if (p.motion === "flex") y = Math.abs(Math.sin(T * 9)) * 6;
+    else if (p.motion === "sway") rot = Math.sin(T * 2.6) * 0.06;
+    else if (p.motion === "float") y = Math.min(1, T * 1.6) * (34 + Math.sin(T * 3) * 7);
+    else if (p.motion === "hover") y = Math.min(1, T * 2) * (18 + Math.sin(T * 14) * 3);
+    return { col, row, y, rot, fx: p.fx };
+  }
+
+  function spawnVictoryFX(a, fx) {
+    const def = a.monsterKey ? MONSTERS[a.monsterKey] : getFighterDef(a.skinId);
+    const col = def ? def.vfx : "#EEB25C";
+    const rx = (Math.random() - 0.5) * 150;
+    if (fx === "ghost") {
+      if (Math.random() < 0.12) pushAfterimage({ ...a, x: a.x + (Math.random() - 0.5) * 70 });
+      if (Math.random() < 0.3) particles.push({ x: a.x + rx, y: 6, vx: 0, vy: 330, life: 0.5, max: 0.5, color: col, sz: 5 });
+    } else if (fx === "ember") {
+      if (Math.random() < 0.5) particles.push({ x: a.x + rx * 0.7, y: 4, vx: rx * 0.4, vy: 380, life: 0.6, max: 0.6, color: Math.random() < 0.5 ? col : "#FFD978", sz: 5 });
+    } else if (fx === "confetti") {
+      if (Math.random() < 0.5) particles.push({ x: a.x + rx * 1.6, y: 260, vx: rx * 0.3, vy: 60, life: 0.95, max: 0.95, color: ["#F5C463", "#ECF4E4", "#C44E6C", "#78E4FF"][Math.floor(Math.random() * 4)], sz: 6 });
+    } else if (fx === "petal" || fx === "snow") {
+      if (Math.random() < 0.35) particles.push({ x: a.x + rx * 1.5, y: 230, vx: -60 - Math.random() * 60, vy: 90, life: 0.95, max: 0.95, color: fx === "snow" ? "#DFF8FF" : "#2A2430", sz: fx === "snow" ? 5 : 7 });
+    } else if (Math.random() < 0.1) {
+      spawnParticles(a.x + rx * 0.6, a.y + 90, col, 5, 240);
+    }
+  }
+
   function getSpriteRect(actor) {
+    const vp = actor.state === "Victory" ? victoryPose(actor) : null;
+    if (vp) {
+      const vd = actor.monsterKey ? MONSTERS[actor.monsterKey] : getFighterDef(actor.skinId);
+      return { img: images[vd.sheet], sx: (vd.type === "8frame" ? vp.col : vd.col) * 256, sy: vp.row * 256, sw: 256, sh: 256 };
+    }
     if (actor.monsterKey) {
       const m = MONSTERS[actor.monsterKey];
       const useRow2 = m.row2Hurt ? (actor.state === "Hurt") : (actor.state === "Attack" || actor.state === "Ultimate");
@@ -323,6 +378,8 @@
       }
     }
 
+    // Hidden boss has super armor: only a parry can stagger it
+    const armor = vic.hidden ? { stun: vic.stun, state: vic.state, stateTime: vic.stateTime, vx: vic.vx, vy: vic.vy } : null;
     const isCrit = (!vic.guarding && Math.random() < 0.18);
     const finalDmg = isCrit ? Math.round(o.dmg * 1.45) : o.dmg;
     vic.hp = Math.max(0, vic.hp - finalDmg);
@@ -333,6 +390,7 @@
     vic.stun = o.kind === "heavy" || o.kind === "ult" ? 0.38 : 0.22;
     vic.state = "Hurt"; vic.stateTime = 0; vic.flash = 0.13;
     vic.squashX = 1.28; vic.squashY = 0.74;
+    if (armor && vic.hp > 0) { Object.assign(vic, armor); vic.squashX = 1.08; vic.squashY = 0.94; }
     camZoom = Math.max(camZoom, isCrit || o.kind === "ult" ? 1.09 : 1.04);
 
     if (o.kind !== "ult") {
@@ -423,9 +481,57 @@
     }
   }
 
+  // Victory Pose + Quote
+  function startVictory(team, withQuote = true) {
+    const winners = fighters.filter(f => f.team === team && f.hp > 0 && !f.isDummy);
+    if (winners.length === 0) return;
+    for (const w of winners) { w.winPose = true; w.winT = 0; w.guarding = false; }
+    telegraphs = [];
+    winFocus = winners.find(f => f.isPlayer) || winners.find(f => f.isBoss) || winners[0];
+    if (withQuote) scheduleMatch(() => showWinQuote(winFocus), 750);
+  }
+
+  function showWinQuote(a) {
+    if (!a || !LINES) return;
+    const id = a.monsterKey || a.skinId;
+    drawActorPortrait(document.getElementById("wq-cv"), a.skinId, a.monsterKey, false);
+    document.getElementById("wq-tag").textContent = LINES.ui("winner");
+    document.getElementById("wq-name").textContent = LINES.name(id) || a.name;
+    document.getElementById("wq-text").textContent = `“${LINES.quote(id)}”`;
+    document.getElementById("wq-hint").textContent = LINES.ui("skip");
+    document.getElementById("win-quote").classList.add("open");
+    quoteShownAt = performance.now();
+  }
+
+  function hideWinQuote() {
+    document.getElementById("win-quote").classList.remove("open");
+    quoteShownAt = 0;
+  }
+
+  // Leave the result screen after ms, or earlier when the quote is skipped
+  function endMatch(fn, ms) {
+    matchEndFn = fn;
+    scheduleMatch(finishMatchEnd, ms);
+  }
+  function finishMatchEnd() {
+    const fn = matchEndFn;
+    matchEndFn = null;
+    clearMatchTimers();
+    hideWinQuote();
+    if (fn) fn();
+  }
+  function skipWinQuote() {
+    if (!quoteShownAt || !matchEndFn || performance.now() - quoteShownAt < 450) return;
+    AUDIO.sfx("Click");
+    finishMatchEnd();
+  }
+  document.getElementById("win-quote").onclick = skipWinQuote;
+
   // Mode Setup
   function clearArena() {
     clearMatchTimers();
+    winFocus = null; matchEndFn = null; stageOverride = null;
+    hideWinQuote();
     fighters = []; particles = []; popups = []; telegraphs = []; drops = [];
     afterimages = []; slashFX = []; ringFX = []; starbursts = []; beams = [];
     comboCount = 0; slowMo = 0; hitstop = 0; shakeTime = 0; chromaFlash = 0; superFlash = 0; camZoom = 1;
@@ -731,6 +837,7 @@
 
   function spawnWave(w) {
     fighters = fighters.filter(f => f.isPlayer);
+    if (w % HIDDEN_WAVE === 0) { startHiddenBoss(w); return; }
     const melee = 1 + Math.floor((w + 1) / 2);
     const rusher = Math.min(3, Math.floor(w / 2) + 1);
     for (let i = 0; i < melee; i++) {
@@ -742,6 +849,56 @@
     if (w % 3 === 0) {
       fighters.push(makeActor({ name: "화염 오니 보스", isBoss: true, team: "B", monsterKey: "EnemyBoss", x: 340, facing: -1, maxHp: 210 + w * 40 }));
     }
+  }
+
+  // Hidden Boss (every 15th wave): intro cutscene, eclipse arena, HUD boss bar
+  function startHiddenBoss(w) {
+    phase = "Countdown";
+    stageOverride = "EclipseDojo";
+    telegraphs = [];
+    AUDIO.sfx("BossWarn");
+    showBanner("W A R N I N G", LINES.ui("hbWarn"), 1.7);
+    scheduleMatch(() => {
+      const p1 = fighters.find(f => f.isPlayer);
+      if (p1) { p1.x = -200; p1.y = 0; p1.vx = 0; p1.vy = 0; p1.facing = 1; p1.guarding = false; }
+      fighters.push(makeActor({ name: LINES.name("HiddenBoss"), isBoss: true, hidden: true, scale: 1.55, team: "B", monsterKey: "HiddenBoss", x: 260, facing: -1, maxHp: 1200 + (w - HIDDEN_WAVE) * 50 }));
+      document.getElementById("p2-wrap").style.display = "block";
+      snapCamera();
+      playCutscene(LINES.ui("hbChapter"), LINES.hiddenIntro(), () => {
+        phase = "Active";
+        AUDIO.sfx("Fight");
+        showBanner(LINES.name("HiddenBoss"), "FIGHT!", 1.4);
+      });
+    }, 1700);
+  }
+
+  function clearHiddenBoss(reward) {
+    phase = "Over";
+    const first = !save.stats.hiddenBossClears;
+    const total = reward + (first ? 1000 : 300);
+    save.stats.hiddenBossClears = (save.stats.hiddenBossClears || 0) + 1;
+    awardCoins(total);
+    AUDIO.sfx("Victory");
+    showBanner("ECLIPSE BROKEN!", `${LINES.ui("hbReward")} +${total} C`, 2.4);
+    store.checkAchievements(t => showBanner("업적 달성!", `[${t.name}] 칭호 해금! +${total} C`, 2.4));
+    store.save();
+    startVictory("A", false);
+    scheduleMatch(() => playCutscene(LINES.ui("hbEnding"), LINES.hiddenOutro(save.equippedSkin), () => {
+      for (const f of fighters) { f.winPose = false; f.state = "Idle"; }
+      winFocus = null; stageOverride = null;
+      document.getElementById("p2-wrap").style.display = "none";
+      phase = "Active";
+      nextWave(`+${total} C`);
+    }), 2500);
+  }
+
+  function nextWave(rewardText) {
+    const p1 = fighters.find(f => f.isPlayer);
+    waveNum += 1;
+    if (p1) p1.hp = Math.min(p1.maxHp, p1.hp + 35);
+    showBanner(`WAVE ${waveNum - 1} CLEAR!`, `${rewardText} · 다음 WAVE ${waveNum}`, 1.8);
+    spawnWave(waveNum);
+    updateHUDText();
   }
 
   function updateHUDText() {
@@ -764,6 +921,7 @@
       if (e.code === "Escape") finishCutscene();
       return;
     }
+    if (quoteShownAt && (e.code === "Space" || e.code === "Enter")) { skipWinQuote(); return; }
     if (document.getElementById("shop-overlay").classList.contains("open")) {
       if (e.code === "Escape") closeShop();
       return;
@@ -860,10 +1018,12 @@
       renderRoundOrbs();
       if (p1Wins < 2 && p2Wins < 2) {
         showBanner(timeOver ? `TIME OVER (${p1Wins} : ${p2Wins})` : `ROUND K.O.! (${p1Wins} : ${p2Wins})`, "다음 라운드 준비!", 1.8);
+        startVictory(aWon ? "A" : "B", false);
         scheduleMatch(() => {
           roundTimer = 99; timerAcc = 0;
           document.getElementById("timer-val").textContent = "99";
-          for (const f of fighters) { f.hp = f.maxHp; f.stun = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.team === "A" ? -220 : 220; f.facing = f.team === "A" ? 1 : -1; }
+          winFocus = null;
+          for (const f of fighters) { f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.team === "A" ? -220 : 220; f.facing = f.team === "A" ? 1 : -1; }
           snapCamera();
           phase = "Active"; AUDIO.sfx("Fight"); showBanner(`ROUND ${p1Wins + p2Wins + 1}`, "FIGHT!", 1.1);
         }, 1850);
@@ -877,7 +1037,8 @@
       awardCoins(15);
       showBanner(timeOver ? "TIME OVER · DEFEAT" : "DEFEAT", "참가 보상 +15 C", 2.4);
     }
-    scheduleMatch(startLobby, 2500);
+    startVictory(aWon ? "A" : "B");
+    endMatch(startLobby, 5200);
   }
 
   // Fixed-Timestep 60Hz Update
@@ -1020,7 +1181,11 @@
       }
 
       // State Machine
-      if (a.stun > 0) a.state = "Hurt";
+      if (a.state === "Victory" && a.winPose) {
+        a.winT += simDt; a.vx = 0;
+        spawnVictoryFX(a, victoryPose(a).fx);
+      } else if (a.winPose && a.y <= 4 && slowMo <= 0) { a.state = "Victory"; a.stateTime = 0; a.winT = 0; a.stun = 0; a.somersault = 0; }
+      else if (a.stun > 0) a.state = "Hurt";
       else if ((a.state === "Attack" || a.state === "Ultimate") && a.stateTime < 0.28) { /* keep */ }
       else if (a.y > 4) a.state = "Jump";
       else if (Math.abs(a.vx) > 25) a.state = "Walk";
@@ -1100,7 +1265,8 @@
         if (aliveA.length === 0) {
           phase = "Over";
           showBanner("DEFEAT", "다시 도전해 보세요!", 2.2);
-          scheduleMatch(startLobby, 2200);
+          startVictory("B");
+          endMatch(startLobby, 4600);
         } else if (aliveB.length === 0) {
           phase = "Over";
           awardCoins(ch.reward);
@@ -1109,30 +1275,31 @@
             save.stats.storyClears = (save.stats.storyClears || 0) + 1;
             store.checkAchievements(t => showBanner("업적 달성!", `[${t.name}] 칭호 해금!`, 2.4));
             store.save();
-            scheduleMatch(() => playCutscene("ENDING · 평화를 되찾은 마을", ch.outro, startLobby), 950);
+            startVictory("A", false);
+            scheduleMatch(() => playCutscene("ENDING · 평화를 되찾은 마을", ch.outro, startLobby), 2600);
           } else {
             showBanner(`CHAPTER ${ch.chapter} CLEAR!`, `+${ch.reward} C · 다음 챕터로 이동`, 1.8);
-            scheduleMatch(() => startStoryChapter(storyIdx + 1), 1850);
+            startVictory("A");
+            endMatch(() => startStoryChapter(storyIdx + 1), 4600);
           }
         }
       } else if (mode === "Wave") {
         if (aliveA.length === 0) {
           phase = "Over";
           showBanner("GAME OVER", `도달 WAVE ${waveNum}`, 2.4);
-          scheduleMatch(startLobby, 2400);
+          startVictory("B");
+          endMatch(startLobby, 4800);
         } else if (aliveB.length === 0) {
           const reward = waveNum * 25;
-          awardCoins(reward);
+          const beatHidden = waveNum % HIDDEN_WAVE === 0;
+          if (!beatHidden) awardCoins(reward);
           if (waveNum > save.stats.bestWave) {
             save.stats.bestWave = waveNum;
             store.checkAchievements(t => showBanner("업적 달성!", `[${t.name}] 칭호 해금!`, 2.4));
             store.save();
           }
-          waveNum += 1;
-          if (p1) p1.hp = Math.min(p1.maxHp, p1.hp + 35);
-          showBanner(`WAVE ${waveNum - 1} CLEAR!`, `+${reward} C · 다음 WAVE ${waveNum}`, 1.8);
-          spawnWave(waveNum);
-          updateHUDText();
+          if (beatHidden) clearHiddenBoss(reward);
+          else nextWave(`+${reward} C`);
         }
       } else if (aliveA.length === 0 || aliveB.length === 0) {
         resolveRoundEnd(aliveA.length > 0, false);
@@ -1144,11 +1311,12 @@
       let focusX = p1.x * 0.65;
       let targetZoom = 1.0;
       const foe = fighters.find(f => f !== p1 && f.hp > 0);
-      if (foe && mode !== "Wave") {
+      if (foe && (mode !== "Wave" || foe.hidden)) {
         focusX = (p1.x + foe.x) * 0.5;
         const dist = Math.abs(p1.x - foe.x);
         targetZoom = dist < 240 ? 1.06 : (dist > 540 ? 0.90 : 1.0);
       }
+      if (winFocus) { focusX = winFocus.x; targetZoom = canvas.height < 480 ? 1.0 : 1.22; }
       if (slowMo > 0) targetZoom = 1.18;
       if (superFlash > 0) targetZoom = 1.12;
       camX += (focusX - camX) * 0.12;
@@ -1179,6 +1347,81 @@
     }
   }
 
+  // Hidden Boss AI: every attack is telegraphed and locks its direction when the warning appears.
+  // Phase 1: Slam / Charge / Blink. Phase 2 (50% HP): adds an arena-wide Nova to jump over and a Super.
+  function updateHiddenBoss(a, foe, dist, dt) {
+    const diff = save.aiDifficulty || "normal";
+    const pace = (diff === "easy" ? 0.78 : (diff === "hard" ? 1.22 : 1.0)) * (a.enraged ? 1.2 : 1.0);
+    const dir = foe.x >= a.x ? 1 : -1;
+
+    if (!a.enraged && a.hp <= a.maxHp * 0.5) {
+      a.enraged = true;
+      a.aiTele = 0; a.aiPat = null; a.chargeT = 0; a.aiCd = 1.1; a.patIdx = 0; a.invuln = 1.0; a.vx = 0;
+      telegraphs = [];
+      superFlash = 0.30; shakeTime = save.screenShake === false ? 0 : 0.4; shakeMag = 14;
+      AUDIO.sfx("SuperFlash");
+      ringFX.push({ x: a.x, y: 90, r: 20, maxR: 320, color: "#B67CFF", life: 0.5, max: 0.5 });
+      spawnParticles(a.x, 100, "#B67CFF", 34, 460);
+      showBanner("PHASE 2", LINES.ui("hbRage"), 1.9);
+      return;
+    }
+
+    if (a.chargeT > 0) {
+      a.chargeT -= dt;
+      a.vx = a.facing * 900;
+      pushAfterimage(a);
+      if (Math.abs(foe.x - a.x) < 84 && foe.y <= 60) { a.chargeT = 0; a.vx = 0; performAttack(a, "heavy"); }
+      return;
+    }
+
+    if (a.aiTele > 0) {
+      a.vx = 0; a.aiTele -= dt;
+      if (a.aiTele > 0) return;
+      const pat = a.aiPat; a.aiPat = null;
+      if (pat === "Slam") performAttack(a, "heavy");
+      else if (pat === "Ult") performAttack(a, "ult");
+      else if (pat === "Charge") { a.chargeT = 0.34; AUDIO.sfx("Dash"); }
+      else if (pat === "Blink") {
+        spawnParticles(a.x, 90, "#B67CFF", 20, 320);
+        pushAfterimage(a);
+        a.x = a.blinkX; a.facing = foe.x >= a.x ? 1 : -1; a.invuln = 0.12;
+        performAttack(a, "heavy");
+      } else if (pat === "Nova") {
+        AUDIO.sfx("Ultimate");
+        a.state = "Ultimate"; a.stateTime = 0;
+        shakeTime = save.screenShake === false ? 0 : 0.35; shakeMag = 15;
+        for (let i = -5; i <= 5; i++) ringFX.push({ x: i * 100, y: 12, r: 8, maxR: 88, color: "#B67CFF", life: 0.32, max: 0.32 });
+        for (const vic of fighters) {
+          if (vic.team === a.team || vic.hp <= 0 || vic.invuln > 0 || vic.y > 46) continue;
+          resolveHit(a, vic, { dmg: 24, kbX: 260, kbY: 420, breaksGuard: false, hitSt: 0.07, sh: 14, kind: "nova", vfxCol: "#B67CFF" });
+        }
+      }
+      return;
+    }
+
+    a.facing = dir;
+    a.aiCd -= dt;
+    const cycle = a.enraged ? ["Nova", "Blink", "Charge", "Slam"] : ["Slam", "Charge", "Blink"];
+    const next = a.enraged && a.ult >= 100 ? "Ult" : cycle[a.patIdx % cycle.length];
+    const reach = next === "Slam" ? 112 : (next === "Ult" ? 220 : 9999);
+    a.vx = dist > 96 ? dir * 190 * pace : 0;
+    if (a.aiCd > 0 || dist > reach) return;
+
+    if (next !== "Ult") a.patIdx += 1;
+    const dur = (next === "Nova" ? 0.85 : (next === "Ult" ? 0.75 : 0.60)) / (diff === "hard" ? 1.12 : 1);
+    a.vx = 0; a.aiPat = next; a.aiTele = dur; a.aiCd = 1.35 / pace;
+    let tx = a.x + dir * 50, w = 150;
+    if (next === "Charge") { tx = a.x + dir * 190; w = 380; }
+    else if (next === "Ult") { tx = a.x + dir * 125; w = 300; }
+    else if (next === "Nova") { tx = 0; w = STAGE_MAX_X - STAGE_MIN_X; }
+    else if (next === "Blink") {
+      a.blinkX = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, foe.x - foe.facing * 88));
+      tx = a.blinkX; w = 236;
+    }
+    telegraphs.push({ x: tx, w, label: LINES.ui("tg" + next), overhead: true, t: 0, dur });
+    AUDIO.sfx("BossWarn");
+  }
+
   function updateAI(a, dt) {
     let best = null, bestD = 1e9;
     for (const f of fighters) {
@@ -1187,6 +1430,7 @@
       if (d < bestD) { bestD = d; best = f; }
     }
     if (!best) { a.vx = 0; return; }
+    if (a.hidden) { updateHiddenBoss(a, best, bestD, dt); return; }
     a.facing = best.x >= a.x ? 1 : -1;
 
     if (a.aiTele > 0) {
@@ -1390,6 +1634,7 @@
       ctx.fillRect(tx - (tg.w * ratio) * 0.5, -6, tg.w * ratio, 14);
       ctx.strokeStyle = "#EEB25C"; ctx.lineWidth = 2;
       ctx.strokeRect(tx - tg.w * 0.5, -10, tg.w, 22);
+      if (tg.overhead) continue; // label is drawn above the fighters instead
       ctx.fillStyle = "#EEB25C"; ctx.font = "900 18px monospace"; ctx.textAlign = "center";
       ctx.fillText(tg.label, tx, -26);
     }
@@ -1433,6 +1678,16 @@
       ctx.ellipse(ax, 4, 44 * a.scale * shScale, 11 * shScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      // Hidden Boss eclipse aura (grows in phase 2)
+      if (a.hidden && a.hp > 0) {
+        const er = (a.enraged ? 104 : 78) + Math.sin(nowSecFull * 6) * 7;
+        const eg = ctx.createRadialGradient(ax, ay - sz * 0.46, er * 0.25, ax, ay - sz * 0.46, er);
+        eg.addColorStop(0, a.enraged ? "rgba(255, 86, 180, 0.50)" : "rgba(182, 124, 255, 0.40)");
+        eg.addColorStop(1, "rgba(60, 10, 90, 0)");
+        ctx.fillStyle = eg;
+        ctx.beginPath(); ctx.arc(ax, ay - sz * 0.46, er, 0, Math.PI * 2); ctx.fill();
+      }
+
       // 100% Ultimate Ready Aura
       if (a.ult >= 100 && a.hp > 0) {
         const def = a.monsterKey ? MONSTERS[a.monsterKey] : getFighterDef(a.skinId);
@@ -1449,10 +1704,13 @@
       const spr = getSpriteRect(a);
       const breathY = a.state === "Idle" ? Math.sin(a.breath) * 3.5 : (a.state === "Walk" ? Math.abs(Math.sin(a.stateTime * 14)) * -6 : 0);
       ctx.save();
-      ctx.translate(ax, ay - sz * 0.46 + breathY);
+      const vp = a.state === "Victory" && a.hp > 0 ? victoryPose(a) : null;
+      ctx.translate(ax, ay - sz * 0.46 + breathY - (vp ? vp.y : 0));
       if (a.hp <= 0) {
         ctx.rotate(-a.facing * Math.PI * 0.45);
         ctx.globalAlpha = 0.72;
+      } else if (vp) {
+        ctx.rotate(vp.rot);
       } else if (a.somersault > 0) {
         ctx.rotate(a.somersault * Math.PI * 2 * a.somersaultDir);
       } else if (a.state === "Hurt") {
@@ -1522,6 +1780,15 @@
         ctx.fillStyle = "#EEB25C"; ctx.font = "900 11px monospace"; ctx.textAlign = "center";
         ctx.fillText(a.title, ax, 25);
       }
+    }
+
+    // Hidden Boss warnings stay readable above the fighters
+    for (const tg of telegraphs) {
+      if (!tg.overhead) continue;
+      const lx = tg.w > 600 ? 0 : tg.x - camX;
+      ctx.font = "900 24px monospace"; ctx.textAlign = "center";
+      ctx.lineWidth = 6; ctx.strokeStyle = "#120D18"; ctx.strokeText(tg.label, lx, -186);
+      ctx.fillStyle = "#FFD978"; ctx.fillText(tg.label, lx, -186);
     }
 
     // 10) Energy Beams, Slash Arcs, Starbursts, Shockwave Rings, Particles & Popups

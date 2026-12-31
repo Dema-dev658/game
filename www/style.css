@@ -340,3 +340,22 @@ html, body {
 #tut-body { padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #tut-msg { font-size: 14px; font-weight: 900; color: var(--cream); }
 #tut-prog { font-size: 13px; font-weight: 900; color: var(--amber); white-space: nowrap; }
+
+/* Victory Quote Box (covers the control deck while the winner poses) */
+#win-quote {
+  position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 36;
+  width: min(720px, 94vw); min-height: 104px; display: none; align-items: center; gap: 14px;
+  padding: 8px 16px; cursor: pointer; border-color: var(--amber); background: #1C1524;
+}
+#win-quote.open { display: flex; animation: wq-in 0.22s ease-out; }
+#wq-cv { width: 88px; height: 88px; image-rendering: pixelated; flex: none; }
+#wq-body { flex: 1; min-width: 0; }
+#wq-head { display: flex; gap: 10px; align-items: center; font-size: 13px; font-weight: 900; color: var(--amber); }
+#wq-tag { background: var(--rose); color: var(--cream); padding: 1px 8px; font-size: 11px; letter-spacing: 1px; }
+#wq-text { margin-top: 6px; font-size: 17px; font-weight: 900; line-height: 1.45; color: var(--cream); word-break: keep-all; }
+#wq-hint { margin-top: 4px; font-size: 11px; font-weight: 800; color: var(--muted); text-align: right; }
+@keyframes wq-in { from { transform: translate(-50%, 24px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@media (max-width: 760px) {
+  #wq-text { font-size: 14px; }
+  #wq-cv { width: 68px; height: 68px; }
+}
