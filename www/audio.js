@@ -8,6 +8,7 @@ window.AUDIO = (() => {
     boss: { src: "assets/audio/bgm/boss.mp3", sec: 53.3333, gain: 1.01 }
   };
   const SFX_NAMES = ["Whoosh", "WhooshHeavy", "PunchLight", "PunchHeavy", "Crit", "Guard", "Parry", "GuardBreak", "Dash", "Jump", "Land", "SuperFlash", "Ultimate", "KO", "Coin", "Victory", "Click", "BossWarn", "Fight"];
+  SFX_NAMES.push("GkWarn", "GkLantern", "GkThunder", "GkLava", "GkTrain", "GkVoid", "GkBoom", "GkWind"); // stage-gimmicks.js
   // Repeated combat sounds vary slightly in pitch so they do not feel mechanical
   const VARIED = new Set(["Whoosh", "WhooshHeavy", "PunchLight", "PunchHeavy", "Guard", "Dash", "Jump", "Land"]);
   const SFX_GAIN = 0.6;

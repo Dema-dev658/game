@@ -42,7 +42,8 @@ async function openClient(browser, { skin, delay = 0, port }) {
   await page.route("**/engine.js", async route => {
     const src = fs.readFileSync(path.join(WWW, "engine.js"), "utf8");
     const end = src.lastIndexOf("})();");
-    const hook = "window.__T = { get mode(){return mode}, get phase(){return phase}, get net(){return net}, get f(){return fighters}, get wins(){return [p1Wins,p2Wins]}, set time(v){roundTimer=v}, save };\n";
+    // 기믹은 gimmicks.test.js에서 따로 확인하고, 여기서는 체력 비교를 흔들지 않게 끈다
+    const hook = "GIMMICK.step = () => {}; window.__T = { get mode(){return mode}, get phase(){return phase}, get net(){return net}, get f(){return fighters}, get wins(){return [p1Wins,p2Wins]}, set time(v){roundTimer=v}, save };\n";
     await route.fulfill({ contentType: "text/javascript", body: src.slice(0, end) + hook + src.slice(end) });
   });
   await page.route("https://api.github.com/**", r => r.abort());
