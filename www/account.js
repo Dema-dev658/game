@@ -12,7 +12,7 @@ window.ACCOUNT = (() => {
   const DOC_URL = `${DOCS_URL}/users/`;
   const PUSH_DELAY = 15000;
   // 기기마다 다른 설정은 계정에 올리지 않는다
-  const DEVICE_KEYS = ["crtEnabled", "bgmMuted", "sfxMuted", "bgmVol", "sfxVol", "screenShake", "showDamage", "hitFlash", "aiDifficulty", "lang", "introSeen"];
+  const DEVICE_KEYS = ["crtEnabled", "bgmMuted", "sfxMuted", "bgmVol", "sfxVol", "announcer", "screenShake", "showDamage", "hitFlash", "aiDifficulty", "lang", "introSeen"];
 
   // meta: { uid, email, nick, refreshToken, expired, synced, updateTime }
   // synced = 마지막으로 서버와 일치했던 진행 데이터(JSON 문자열)

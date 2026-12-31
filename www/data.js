@@ -110,6 +110,7 @@ window.SAVE_STORE = (() => {
     sfxMuted: false,
     bgmVol: 14,
     sfxVol: 100,
+    announcer: true,
     screenShake: true,
     showDamage: true,
     hitFlash: true,
