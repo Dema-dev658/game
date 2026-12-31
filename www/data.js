@@ -119,11 +119,13 @@ window.SAVE_STORE = (() => {
     introSeen: false,
     endings: {}, // 본 파이터 엔딩
     controls: {}, // 바꾼 조작 키 (controls.js)
+    restoredAt: 0, // 마지막으로 백업을 되돌린 시각 (backup.js)
     lang: ""
   };
   let data = JSON.parse(JSON.stringify(defaults));
+  let broken = false, raw = null;
   try {
-    const raw = localStorage.getItem(KEY);
+    raw = localStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       data = Object.assign({}, defaults, parsed);
@@ -132,12 +134,12 @@ window.SAVE_STORE = (() => {
       data.stats = Object.assign({}, defaults.stats, parsed.stats || {});
       data.daily = Object.assign({}, parsed.daily || {});
     }
-  } catch (_) {}
+  } catch (_) { broken = !!raw; } // 저장 파일이 깨졌으면 backup.js 가 마지막 백업에서 살린다
 
-  let saveHook = null;
+  const saveHooks = [];
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {}
-    if (saveHook) saveHook();
+    for (const cb of saveHooks) cb();
   }
   function checkAchievements(onUnlock) {
     for (const t of window.GAME_DATA.TITLES) {
@@ -151,6 +153,7 @@ window.SAVE_STORE = (() => {
   return {
     get: () => data, save, checkAchievements,
     defaults: () => JSON.parse(JSON.stringify(defaults)),
-    onSave: cb => { saveHook = cb; }
+    broken,
+    onSave: cb => { saveHooks.push(cb); }
   };
 })();
