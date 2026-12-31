@@ -315,14 +315,15 @@ window.OPENING = (() => {
   // ---- Playback ------------------------------------------------------------
   // 장면마다 나는 소리 [초, 소리, 흔들림]
   const CUES = {
-    alarm: [[0, "BossWarn", 0], [1.6, "BossWarn", 0], [3.2, "BossWarn", 0]],
-    war: [[0, "KO", 7], [0.62, "PunchHeavy", 4], [1.24, "GuardBreak", 6], [2.2, "KO", 7], [3.1, "PunchHeavy", 4], [4.3, "GuardBreak", 5]],
-    crack: [[0, "GuardBreak", 9], [0.6, "WhooshHeavy", 4]],
-    fall: [[0, "WhooshHeavy", 0], [1.4, "Whoosh", 0], [2.8, "SuperFlash", 0]],
-    black: [[0, "Land", 8]],
-    village: [[0.35, "Whoosh", 0]]
+    alarm: [[0, "PhoneAlert", 0], [1.2, "Siren", 0], [1.7, "Jet", 0], [5.2, "Siren", 0]],
+    war: [[0, "Explosion", 7], [0.3, "Jet", 0], [0.62, "Explosion", 4], [1.24, "Explosion", 6], [2.2, "Quake", 7], [3.1, "Explosion", 4], [4.3, "Explosion", 5], [4.8, "Jet", 0]],
+    crack: [[0, "Quake", 9], [0.6, "WhooshHeavy", 4]],
+    fall: [[0, "Fall", 0], [1.9, "Glitch", 0], [3.0, "Glitch", 0], [3.4, "Fall", 0], [4.6, "Glitch", 0]],
+    black: [[0, "BodyFall", 8]],
+    wake: [[0.2, "Wake", 0]],
+    village: [[0.35, "GetUp", 0]]
   };
-  const MUSIC = { street: "lobby", alarm: "boss", war: "boss", crack: "boss", fall: "boss" };
+  const MUSIC = { street: "story", alarm: "none", war: "boss", crack: "boss", fall: "boss", black: "none", wake: "none" };
   let active = false, pos = 0, sceneT = 0, beatT = 0, chars = 0, typedT = 0, shake = 0, lastT = 0, done = null, cueAt = 0, padPrev = [];
 
   function startBeat(i) {
@@ -344,6 +345,7 @@ window.OPENING = (() => {
   function finish() {
     if (!active) return;
     active = false;
+    AUDIO.stopSFX();
     root.classList.remove("open");
     window.removeEventListener("keydown", onKey, true);
     const cb = done; done = null;
@@ -377,7 +379,7 @@ window.OPENING = (() => {
       SCENES[b.scene](sceneT);
       if (b.text) {
         const full = pick(b.text);
-        if (chars < full.length) { chars = Math.min(full.length, chars + dt * 30); txt.textContent = full.slice(0, Math.floor(chars)); }
+        if (chars < full.length) { const before = chars; chars = Math.min(full.length, chars + dt * 30); if (Math.floor(before / 3) !== Math.floor(chars / 3)) AUDIO.sfx("Type"); txt.textContent = full.slice(0, Math.floor(chars)); }
         else { typedT += dt; if (typedT > 2.2 + full.length * 0.045) advance(); }
       } else if (beatT >= b.dur) advance();
       pollPad();
@@ -400,7 +402,7 @@ window.OPENING = (() => {
     requestAnimationFrame(frame);
   }
   root.addEventListener("click", () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); advance(); });
-  skipBtn.addEventListener("click", e => { e.stopPropagation(); AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); finish(); });
+  skipBtn.addEventListener("click", e => { e.stopPropagation(); AUDIO.unlockAndPlayBGM(); finish(); AUDIO.sfx("Click"); });
 
   return { play, load, isActive: () => active, track: () => MUSIC[BEATS[pos].scene] || "lobby", replayLabel: () => pick(UI.replay), scene: () => BEATS[pos].scene, count: BEATS.length };
 })();
