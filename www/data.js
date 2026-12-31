@@ -1,24 +1,25 @@
 // 2D ARCADE FIGHT — Data, Story Cutscenes & Persistent Save
 window.GAME_DATA = {
-  APP_VERSION: "2.2.0",
+  APP_VERSION: "2.4.0",
   GITHUB_REPO: "Dema-dev658/game",
   RELEASES_URL: "https://github.com/Dema-dev658/game/releases/latest",
   FIGHTERS: [
     { id: "Default", name: "기본 파이터", rarity: "일반", price: 0, ultStyle: "파동 충격파", vfx: "#F4EFE6", desc: "균형 잡힌 정권 스트레이트 파이터", sheet: "assets/fighters/sheet_default.png", type: "8frame" },
     { id: "InkRonin", name: "먹물 로닌", rarity: "희귀", price: 300, ultStyle: "돌진 참격", vfx: "#D4DCF0", desc: "날카로운 발도술(이아이) 참격 검객", sheet: "assets/fighters/sheet_inkronin.png", type: "8frame" },
     { id: "CyberNinja", name: "사이버 닌자", rarity: "희귀", price: 500, ultStyle: "돌진 참격", vfx: "#FF56B4", desc: "쌍 네온 단검을 휘두르는 고속 닌자", sheet: "assets/fighters/sheet_cyberninja.png", type: "8frame" },
-    { id: "ShadowBrawler", name: "그림자 격투가", rarity: "희귀", price: 600, ultStyle: "돌진 참격", vfx: "#B67CFF", desc: "보랏빛 그림자 클로로 적을 베어내는 암살자", sheet: "assets/fighters/sheet_new_fighters.png", type: "duo", col: 0 },
-    { id: "FrostKnight", name: "서리 기사", rarity: "영웅", price: 800, ultStyle: "파동 충격파", vfx: "#78E4FF", desc: "빙결 대검으로 전방을 가르는 기사", sheet: "assets/fighters/sheet_new_fighters.png", type: "duo", col: 1 },
+    { id: "ShadowBrawler", name: "그림자 격투가", rarity: "희귀", price: 600, ultStyle: "돌진 참격", vfx: "#B67CFF", desc: "보랏빛 그림자 클로로 적을 베어내는 암살자", sheet: "assets/fighters/sheet_shadowbrawler.png", type: "8frame" },
+    { id: "FrostKnight", name: "서리 기사", rarity: "영웅", price: 800, ultStyle: "파동 충격파", vfx: "#78E4FF", desc: "빙결 대검으로 전방을 가르는 기사", sheet: "assets/fighters/sheet_frostknight.png", type: "8frame" },
     { id: "CrimsonStriker", name: "크림슨 스트라이커", rarity: "영웅", price: 900, ultStyle: "파동 충격파", vfx: "#FF5844", desc: "화염 승룡 어퍼컷을 구사하는 열혈 격투가", sheet: "assets/fighters/sheet_crimsonstriker.png", type: "8frame" },
-    { id: "ThunderMonk", name: "번개 승려", rarity: "영웅", price: 1100, ultStyle: "돌진 참격", vfx: "#FFE05C", desc: "뇌격 장풍으로 적을 제압하는 무승", sheet: "assets/fighters/sheet_new_fighters.png", type: "duo", col: 2 },
-    { id: "MechaBoxer", name: "메카 복서", rarity: "전설", price: 1400, ultStyle: "파동 충격파", vfx: "#FF9240", desc: "로켓 부스터 파워 펀치를 날리는 강철 복서", sheet: "assets/fighters/sheet_new_fighters.png", type: "duo", col: 3 },
+    { id: "ThunderMonk", name: "번개 승려", rarity: "영웅", price: 1100, ultStyle: "돌진 참격", vfx: "#FFE05C", desc: "뇌격 장풍으로 적을 제압하는 무승", sheet: "assets/fighters/sheet_thundermonk.png", type: "8frame" },
+    { id: "MechaBoxer", name: "메카 복서", rarity: "전설", price: 1400, ultStyle: "파동 충격파", vfx: "#FF9240", desc: "로켓 부스터 파워 펀치를 날리는 강철 복서", sheet: "assets/fighters/sheet_mechaboxer.png", type: "8frame" },
     { id: "GoldenChamp", name: "골든 챔피언", rarity: "전설", price: 1500, ultStyle: "파동 충격파", vfx: "#F5C463", desc: "황금 글러브 파워 훅의 무패 챔피언", sheet: "assets/fighters/sheet_goldenchamp.png", type: "8frame" }
   ],
   MONSTERS: {
-    EnemyMelee:   { id: "EnemyMelee",   name: "강철 골렘",    sheet: "assets/fighters/sheet_monsters_boss.png", col: 0, vfx: "#E8A856" },
-    EnemyRusher:  { id: "EnemyRusher",  name: "고블린 돌진병", sheet: "assets/fighters/sheet_monsters_boss.png", col: 1, vfx: "#70A87A" },
-    EnemyBoss:    { id: "EnemyBoss",    name: "화염 오니 보스", sheet: "assets/fighters/sheet_monsters_boss.png", col: 2, vfx: "#FF4E42" },
-    TrainingDummy:{ id: "TrainingDummy",name: "목인 샌드백",   sheet: "assets/fighters/sheet_monsters_boss.png", col: 3, vfx: "#E4F0DC", row2Hurt: true }
+    EnemyMelee:   { id: "EnemyMelee",   name: "강철 골렘",    sheet: "assets/fighters/sheet_golem.png", type: "8frame", col: 0, vfx: "#E8A856" },
+    EnemyRusher:  { id: "EnemyRusher",  name: "고블린 돌진병", sheet: "assets/fighters/sheet_goblin.png", type: "8frame", col: 0, vfx: "#70A87A" },
+    EnemyBoss:    { id: "EnemyBoss",    name: "화염 오니 보스", sheet: "assets/fighters/sheet_oni.png", type: "8frame", col: 0, vfx: "#FF4E42" },
+    TrainingDummy:{ id: "TrainingDummy",name: "목인 샌드백",   sheet: "assets/fighters/sheet_monsters_boss.png", col: 3, vfx: "#E4F0DC", row2Hurt: true },
+    HiddenBoss:   { id: "HiddenBoss",   name: "일식 마왕",     sheet: "assets/fighters/sheet_hidden_boss.png", col: 0, vfx: "#B67CFF" }
   },
   STAGES: [
     { id: "MidnightStreet", name: "황혼 마을", sky: ["#1E1228", "#4A203A", "#A84A42", "#E89852"], sun: "#FFD978", far: "#28182E", mid: "#3A2232", floor: "#784C30", plank: "#54321E", accent: "#EEB25C", weather: "dust" },
@@ -33,7 +34,8 @@ window.GAME_DATA = {
     { id: "ParryMaster", name: "패링 장인",     cond: "패링 누적 5회 성공",     stat: "parries",     target: 5,  color: "#70A87A" },
     { id: "Wave10",      name: "10웨이브 돌파",  cond: "웨이브 10단계 클리어",   stat: "bestWave",    target: 10, color: "#E888A4" },
     { id: "Combo20",     name: "20콤보 달성",   cond: "연속 20 HIT 콤보 달성",  stat: "maxCombo",    target: 20, color: "#EEB25C" },
-    { id: "StoryHero",   name: "아케이드 영웅", cond: "스토리 모드 최종 보스 격파", stat: "storyClears", target: 1,  color: "#FF8A38" }
+    { id: "StoryHero",   name: "아케이드 영웅", cond: "스토리 모드 최종 보스 격파", stat: "storyClears", target: 1,  color: "#FF8A38" },
+    { id: "EclipseSlayer", name: "일식을 벤 자", cond: "웨이브 15에 숨은 강적 격파", stat: "hiddenBossClears", target: 1, color: "#B67CFF" }
   ],
   TUTORIAL_INTRO: [
     { speaker: "마을 장로", side: "right", skin: "InkRonin", text: "어서 오시오, 젊은 격투가여! 일식 도장의 화염 오니 군단이 황혼 마을을 노리고 있소." },
@@ -100,7 +102,7 @@ window.SAVE_STORE = (() => {
     equippedTitle: "",
     ownedTitles: {},
     selectedStage: "MidnightStreet",
-    stats: { wins: 0, bestWave: 0, parries: 0, maxCombo: 0, streak: 0, storyClears: 0 },
+    stats: { wins: 0, bestWave: 0, parries: 0, maxCombo: 0, streak: 0, storyClears: 0, hiddenBossClears: 0 },
     crtEnabled: true,
     bgmMuted: false,
     sfxMuted: false,
