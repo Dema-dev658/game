@@ -938,6 +938,15 @@
     document.getElementById("shop-coins").textContent = `${save.coins} C`;
   }
 
+  // 계정 저장 데이터를 불러온 뒤 화면을 맞춘다
+  window.GAME_UI = {
+    refresh() {
+      const me = fighters.find(f => f.isPlayer);
+      if (mode === "Lobby" && me) startLobby();
+      else updateHUDText();
+    }
+  };
+
   // Input Handling (Keyboard + Gamepad + Touch Arcade Deck)
   const keys = {};
   const touchActs = { left: false, right: false, guard: false };
