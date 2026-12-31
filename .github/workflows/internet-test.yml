@@ -3,19 +3,83 @@ name: Online match across networks
 on:
   push:
     branches: [ claude/project-thread-paj22r ]
+    paths: [ 'tests/internet/**' ]
 permissions:
   contents: read
 jobs:
-  open-relay:
+  relay-servers:
     runs-on: ubuntu-latest
     steps:
-      - name: Try the public relay directly
+      - name: Look up the relay servers
         run: |
-          sudo apt-get install -y -q coturn >/dev/null 2>&1
-          h=staticauth.openrelay.metered.ca
-          curl -s https://api.ipify.org; echo
-          for p in 80 443; do timeout 8 nc -vz $h $p || echo "tcp $p closed"; done
-          echo "== udp 80"; timeout 25 turnutils_uclient -W openrelayprojectsecret -u test -p 80 -y -n 5 -c $h 2>&1 | tail -8
-          echo "== tcp 80"; timeout 25 turnutils_uclient -t -W openrelayprojectsecret -u test -p 80 -y -n 5 -c $h 2>&1 | tail -8
-          echo "== tls 443"; timeout 25 turnutils_uclient -t -S -W openrelayprojectsecret -u test -p 443 -y -n 5 -c $h 2>&1 | tail -8
-          true
+          for h in 0.peerjs.com eu-0.turn.peerjs.com us-0.turn.peerjs.com staticauth.openrelay.metered.ca openrelay.metered.ca; do
+            for d in 8.8.8.8 1.1.1.1; do echo "$h @$d: $(dig +noall +comments $h @$d | grep -o 'status: [A-Z]*') $(dig +short $h @$d | tr '\n' ' ')"; done
+          done
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [ host, guest ]
+        test:
+          - { name: room-plain, mode: room, host: windows-latest, guest: ubuntu-latest }
+          - { name: team-win-ubuntu, mode: team, host: windows-latest, guest: ubuntu-latest }
+          - { name: team-win-win, mode: team, host: windows-latest, guest: windows-latest }
+          - { name: home-home, mode: room, hostnat: home, guestnat: home, host: ubuntu-latest, guest: ubuntu-latest }
+          - { name: home-phone, mode: room, hostnat: home, guestnat: phone, host: ubuntu-latest, guest: ubuntu-latest }
+          - { name: phone-home, mode: room, hostnat: phone, guestnat: home, host: ubuntu-latest, guest: ubuntu-latest }
+    name: ${{ matrix.test.name }}-${{ matrix.role }}
+    runs-on: ${{ matrix.test[matrix.role] }}
+    timeout-minutes: 25
+    env:
+      ROLE: ${{ matrix.role }}
+      MODE: ${{ matrix.test.mode }}
+      POLICY: ${{ matrix.test.policy || 'all' }}
+      NAME: ${{ matrix.test.name }}
+      TURN: ${{ matrix.test.turn }}
+      NAT: ${{ matrix.role == 'host' && matrix.test.hostnat || matrix.role == 'guest' && matrix.test.guestnat || '' }}
+      SEED: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Install browser
+        shell: bash
+        run: |
+          mkdir ../pw && cd ../pw && npm init -y >/dev/null && npm i playwright
+          npx playwright install --with-deps chromium
+          node -p '"NODE_PATH=" + require("path").resolve("node_modules")' >> "$GITHUB_ENV"
+      - name: Play
+        if: ${{ !env.NAT }}
+        run: node tests/internet/client.js
+      - name: Play behind a router (home = port kept, phone = symmetric, noudp = UDP blocked)
+        if: ${{ env.NAT }}
+        run: |
+          sudo ip netns add phone
+          sudo ip link add v0 type veth peer name v1 netns phone
+          sudo ip addr add 10.77.0.1/24 dev v0 && sudo ip link set v0 up
+          sudo ip -n phone addr add 10.77.0.2/24 dev v1
+          sudo ip -n phone link set v1 up && sudo ip -n phone link set lo up
+          sudo ip -n phone route add default via 10.77.0.1
+          sudo mkdir -p /etc/netns/phone && echo "nameserver 8.8.8.8" | sudo tee /etc/netns/phone/resolv.conf
+          sudo sysctl -qw net.ipv4.ip_forward=1
+          sudo iptables -I FORWARD -i v0 -j ACCEPT
+          sudo iptables -I FORWARD -o v0 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+          sudo iptables -t nat -A POSTROUTING -s 10.77.0.0/24 -j MASQUERADE $([ "$NAT" = phone ] && echo --random-fully)
+          if [ "$NAT" = noudp ]; then sudo iptables -I FORWARD -i v0 -p udp ! --dport 53 -j DROP; fi
+          sudo ip netns exec phone sudo -u "$USER" env "PATH=$PATH" NODE_PATH="$NODE_PATH" HOME="$HOME" ROLE="$ROLE" MODE="$MODE" POLICY="$POLICY" NAME="$NAME" SEED="$SEED" TURN="$TURN" "$(which node)" tests/internet/client.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.test.name }}-${{ matrix.role }}
+          path: |
+            result-*.json
+            shot-*.png
+  compare:
+    needs: play
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: results }
+      - run: node tests/internet/compare.js results
