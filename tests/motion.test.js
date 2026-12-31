@@ -12,6 +12,7 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
 (async () => {
   const browser = await chromium.launch();
   const page = await (await browser.newContext({ viewport: { width: 1000, height: 620 } })).newPage();
+  await page.addInitScript(() => sessionStorage.setItem("skipSplash", "1"));
   const errors = [];
   page.on("pageerror", e => errors.push(String(e)));
   page.on("console", m => { if (m.text().includes("[GameLoop]")) errors.push(m.text()); });

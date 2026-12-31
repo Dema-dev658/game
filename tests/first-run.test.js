@@ -39,6 +39,7 @@ async function open(browser, url, { save, mode = "ok", size } = {}) {
   await ctx.route(/^https:/, fakeFirebase(server));
   if (save) await ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [KEY, JSON.stringify(save)]);
   const page = await ctx.newPage();
+  await page.addInitScript(() => sessionStorage.setItem("skipSplash", "1"));
   page.errors = [];
   page.on("pageerror", e => page.errors.push(String(e)));
   await page.goto(url);

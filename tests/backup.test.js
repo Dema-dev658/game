@@ -59,6 +59,7 @@ function fakeFirebase(server) {
       window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + window.__shift); } static now() { return Real.now() + window.__shift; } };
     }, [KEY, META, raw || JSON.stringify(Object.assign({}, DONE, lang ? { lang } : {}, save)), BOX, box, synced]);
     const page = await ctx.newPage();
+    await page.addInitScript(() => sessionStorage.setItem("skipSplash", "1"));
     page.errors = [];
     page.on("pageerror", e => page.errors.push(String(e)));
     page.on("console", m => { if (m.type() === "error" && /GameLoop|Backup/.test(m.text())) page.errors.push(m.text()); });
