@@ -68,7 +68,7 @@ button, select, input { font-family: inherit; }
 .mode-card .mc-title { font-size: 12px; color: var(--c); filter: brightness(1.15); }
 .mode-card .mc-sub { font-size: 11px; line-height: 1.45; margin-top: 4px; word-break: keep-all; }
 .mode-card.story-wide { background: var(--panel); border-color: var(--c); }
-[data-mode="Story"] { --c: var(--amber); } [data-mode="Friend"] { --c: var(--cyan); }
+[data-mode="Friend"] { --c: var(--cyan); }
 [data-mode="1v1"] { --c: #FF6B7E; } [data-mode="2v2"] { --c: #58D893; }
 [data-mode="AI"] { --c: #B79BFF; } [data-mode="Wave"] { --c: #FF9440; }
 .stage-sec { padding: 0 14px 14px; }

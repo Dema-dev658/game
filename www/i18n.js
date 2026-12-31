@@ -11,13 +11,14 @@ window.I18N = (() => {
       pauseLobby: "로비로 나가기",
       pauseKeys: "1P  A D 이동 · Space 점프 · J 평타 · K 강공 · E 필살 · F 가드 · 왼쪽 Shift 대시\n2P  ← → 이동 · ↑ 점프 · , 평타 · . 강공 · / 필살 · ↓ 가드 · 오른쪽 Shift 대시\nP / Esc 일시정지",
       menu: "MENU",
-      play: "플레이",
+      play: "일반 모드",
+      secPeople: "사람들과 하기",
+      secSolo: "혼자 연습",
+      dummySub: "시간 제한 없이 자유 연습",
       shop: "상점",
       inv: "인벤토리",
       dummy: "샌드백",
-      selectMode: "모드 선택 · SELECT MODE",
-      modeStory: "★ 스토리 모드 (3챕터 컷신)",
-      modeStorySub: "황혼 마을 습격 → 라이벌전 → 화염 오니 최종 결전 (+500 C)",
+      selectMode: "일반 모드 · SELECT MODE",
       mode1v1: "1:1 대전",
       mode1v1Sub: "실제 사람과 매칭 · 3판 2선승",
       mode2v2: "2:2 팀전",
@@ -69,7 +70,6 @@ window.I18N = (() => {
       updDefaultNotes: "새로운 버그 수정 및 콘텐츠가 업데이트되었습니다.",
       modeLobby: "로비",
       modeTutorial: "튜토리얼",
-      modeStoryTag: "스토리 CH.",
       modeWaveTag: "웨이브 ",
       mode2v2Tag: "2:2 팀전",
       mode1v1Tag: "1:1 대전",
@@ -142,13 +142,14 @@ window.I18N = (() => {
       pauseLobby: "Quit to Lobby",
       pauseKeys: "1P  A D move · Space jump · J light · K heavy · E super · F guard · Left Shift dash\n2P  ← → move · ↑ jump · , light · . heavy · / super · ↓ guard · Right Shift dash\nP / Esc pause",
       menu: "MENU",
-      play: "Play",
+      play: "Normal Mode",
+      secPeople: "With other people",
+      secSolo: "Solo practice",
+      dummySub: "Free practice, no time limit",
       shop: "Shop",
       inv: "Inventory",
       dummy: "Dummy",
-      selectMode: "SELECT MODE",
-      modeStory: "★ Story Mode (3 Chapters)",
-      modeStorySub: "Twilight Raid → Rooftop Rival → Oni Boss (+500 C)",
+      selectMode: "NORMAL MODE",
       mode1v1: "1v1 Versus",
       mode1v1Sub: "Matched with real players · Best of 3",
       mode2v2: "2v2 Team",
@@ -200,7 +201,6 @@ window.I18N = (() => {
       updDefaultNotes: "New bug fixes and content updates are available.",
       modeLobby: "Lobby",
       modeTutorial: "Tutorial",
-      modeStoryTag: "Story CH.",
       modeWaveTag: "Wave ",
       mode2v2Tag: "2v2 Team",
       mode1v1Tag: "1v1 Versus",
@@ -273,13 +273,14 @@ window.I18N = (() => {
       pauseLobby: "ロビーに戻る",
       pauseKeys: "1P  A D 移動 · Space ジャンプ · J 弱 · K 強 · E 必殺 · F ガード · 左Shift ダッシュ\n2P  ← → 移動 · ↑ ジャンプ · , 弱 · . 強 · / 必殺 · ↓ ガード · 右Shift ダッシュ\nP / Esc ポーズ",
       menu: "メニュー",
-      play: "プレイ",
+      play: "通常モード",
+      secPeople: "みんなと対戦",
+      secSolo: "ひとりで練習",
+      dummySub: "時間制限なしで自由に練習",
       shop: "ショップ",
       inv: "インベントリ",
       dummy: "サンドバッグ",
-      selectMode: "モード選択 · SELECT MODE",
-      modeStory: "★ ストーリーモード (3章)",
-      modeStorySub: "黄昏の村襲撃 → 屋上ライバル → 炎鬼最終決戦 (+500 C)",
+      selectMode: "通常モード · SELECT MODE",
       mode1v1: "1:1 対戦",
       mode1v1Sub: "実際のプレイヤーとマッチング · 2本先取",
       mode2v2: "2:2 チーム戦",
@@ -331,7 +332,6 @@ window.I18N = (() => {
       updDefaultNotes: "新しいバグ修正とコンテンツが追加されました。",
       modeLobby: "ロビー",
       modeTutorial: "チュートリアル",
-      modeStoryTag: "ストーリー CH.",
       modeWaveTag: "ウェーブ ",
       mode2v2Tag: "2:2 チーム戦",
       mode1v1Tag: "1:1 対戦",
@@ -404,13 +404,14 @@ window.I18N = (() => {
       pauseLobby: "返回大厅",
       pauseKeys: "1P  A D 移动 · Space 跳跃 · J 轻击 · K 重击 · E 必杀 · F 防御 · 左Shift 冲刺\n2P  ← → 移动 · ↑ 跳跃 · , 轻击 · . 重击 · / 必杀 · ↓ 防御 · 右Shift 冲刺\nP / Esc 暂停",
       menu: "菜单",
-      play: "开始游戏",
+      play: "普通模式",
+      secPeople: "与他人对战",
+      secSolo: "单人练习",
+      dummySub: "不限时自由练习",
       shop: "商店",
       inv: "背包",
       dummy: "木人桩",
-      selectMode: "选择模式 · SELECT MODE",
-      modeStory: "★ 剧情模式 (3章过场)",
-      modeStorySub: "黄昏村袭击 → 雨夜屋顶 → 炎鬼最终决战 (+500 C)",
+      selectMode: "普通模式 · SELECT MODE",
       mode1v1: "1v1 对战",
       mode1v1Sub: "与真实玩家匹配 · 三局两胜",
       mode2v2: "2v2 组队",
@@ -462,7 +463,6 @@ window.I18N = (() => {
       updDefaultNotes: "已发布新的Bug修复与内容更新。",
       modeLobby: "大厅",
       modeTutorial: "教程",
-      modeStoryTag: "剧情 CH.",
       modeWaveTag: "波次 ",
       mode2v2Tag: "2v2 组队",
       mode1v1Tag: "1v1 对战",
@@ -568,9 +568,14 @@ window.I18N = (() => {
     setText("lbl-shop", "shop");
     setText("lbl-inv", "inv");
     setText("lbl-dummy", "dummy");
+    setText("lbl-dummy-sub", "dummySub");
+    setText("lbl-sec-people", "secPeople");
+    setText("lbl-sec-solo", "secSolo");
+    setText("lbl-sec-diff", "setAiDiff");
+    setText("diff-easy", "aiEasy");
+    setText("diff-normal", "aiNormal");
+    setText("diff-hard", "aiHard");
     setText("lbl-select-mode", "selectMode");
-    setText("lbl-mode-story", "modeStory");
-    setText("lbl-mode-story-sub", "modeStorySub");
     setText("lbl-mode-1v1", "mode1v1");
     setText("lbl-mode-1v1-sub", "mode1v1Sub");
     setText("lbl-mode-2v2", "mode2v2");

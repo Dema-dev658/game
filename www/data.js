@@ -46,51 +46,7 @@ window.GAME_DATA = {
     { speaker: "마을 장로", side: "right", skin: "InkRonin", text: "훌륭하오! 이제 어떤 강적이 와도 충분히 맞설 수 있겠소!" },
     { speaker: "SYSTEM", side: "left", skin: "PLAYER", text: "★ 튜토리얼 완료! 보상 +100 C 지급 · 로비로 이동합니다! ★" }
   ],
-  STORY_CHAPTERS: [
-    {
-      chapter: 1, title: "CHAPTER 1 · 황혼 마을의 습격", stage: "MidnightStreet",
-      intro: [
-        { speaker: "마을 장로", side: "right", skin: "InkRonin", text: "큰일이오! 일식 도장의 화염 오니 군단이 황혼 마을까지 쳐들어왔소!" },
-        { speaker: "플레이어", side: "left", skin: "PLAYER", text: "걱정 마세요. 마을을 어지럽히는 녀석들은 제 주먹으로 전부 정리하겠습니다!" },
-        { speaker: "고블린 돌진병", side: "right", monster: "EnemyRusher", text: "키히힛! 네가 여기 수호자냐? 강철 골렘 형님과 함께 박살 내주마!" }
-      ],
-      enemies: [
-        { name: "고블린 돌진병", monsterKey: "EnemyRusher", x: 240, maxHp: 65 },
-        { name: "강철 골렘", monsterKey: "EnemyMelee", x: 350, maxHp: 90 }
-      ],
-      reward: 80
-    },
-    {
-      chapter: 2, title: "CHAPTER 2 · 빗속 옥상의 라이벌", stage: "RooftopRain",
-      intro: [
-        { speaker: "사이버 닌자", side: "right", skin: "CyberNinja", text: "거기 멈춰. 오니 보스에게 가려면 먼저 나를 넘어서야 할 거다." },
-        { speaker: "플레이어", side: "left", skin: "PLAYER", text: "오니의 편에 선 건가? 그렇다면 봐주지 않겠다!" },
-        { speaker: "사이버 닌자", side: "right", skin: "CyberNinja", text: "후후, 패링(F)과 대시(Shift)가 통할지 시험해 보지. 덤벼라!" }
-      ],
-      enemies: [
-        { name: "사이버 닌자", skinId: "CyberNinja", x: 230, maxHp: 120 },
-        { name: "먹물 로닌", skinId: "InkRonin", x: 340, maxHp: 110 }
-      ],
-      reward: 120
-    },
-    {
-      chapter: 3, title: "FINAL CHAPTER · 일식 도장의 패왕", stage: "EclipseDojo",
-      intro: [
-        { speaker: "화염 오니 보스", side: "right", monster: "EnemyBoss", text: "크하하하! 내 부하들을 뚫고 여기까지 오다니, 제법 배짱이 두둑하구나!" },
-        { speaker: "플레이어", side: "left", skin: "PLAYER", text: "여기서 끝이다, 화염 오니! 네 폭주를 완전히 멈춰주마!" },
-        { speaker: "화염 오니 보스", side: "right", monster: "EnemyBoss", text: "바닥의 붉은 경고선(!)이 뜨면 각오해라! 내 화염 금쇄봉으로 날려버리겠다!" }
-      ],
-      enemies: [
-        { name: "화염 오니 보스", monsterKey: "EnemyBoss", isBoss: true, x: 290, maxHp: 260 }
-      ],
-      outro: [
-        { speaker: "화염 오니 보스", side: "right", monster: "EnemyBoss", text: "크윽... 이런 패기와 타격감이라니... 내가 완벽히 패배했다..." },
-        { speaker: "플레이어", side: "left", skin: "PLAYER", text: "드디어 끝났어! 황혼 마을에 다시 평화가 찾아왔다!" },
-        { speaker: "SYSTEM", side: "left", skin: "PLAYER", text: "★ STORY COMPLETE! 보상 +300 C & [아케이드 영웅] 칭호 해금! ★" }
-      ],
-      reward: 300
-    }
-  ]
+  STORY_CHAPTERS: [] // 스토리 내용은 story.js 에 있다 (qa-tests/run_qa.js 가 이 목록을 읽는다)
 };
 
 window.SAVE_STORE = (() => {
@@ -117,6 +73,7 @@ window.SAVE_STORE = (() => {
     tutorialDone: false,
     introSeen: false,
     endings: {}, // 본 파이터 엔딩
+    story: { q: 0, ends: {} }, // 스토리에서 끝낸 임무 수와 받은 결말 보상 (story.js)
     lang: ""
   };
   let data = JSON.parse(JSON.stringify(defaults));

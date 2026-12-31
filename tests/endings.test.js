@@ -19,7 +19,7 @@ const stored = page => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 
     fs.readFile(file, (e, d) => {
       r.writeHead(e ? 404 : 200, { "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" });
       if (name === "/cloud-config.js") return r.end("");
-      if (name === "/engine.js") return r.end(String(d).replace(/\}\)\(\);\s*$/, "window.__T = { get mode(){return mode}, get f(){return fighters}, startMode, startStoryChapter };\n})();"));
+      if (name === "/engine.js") return r.end(String(d).replace(/\}\)\(\);\s*$/, "window.__T = { get mode(){return mode}, get f(){return fighters}, startMode, get phase(){return phase} };\n})();"));
       r.end(d);
     });
   });
@@ -53,12 +53,12 @@ const stored = page => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 
     await ctx.close();
   }
   { // 실제 스토리 마지막 장을 깨서 엔딩까지
-    const { page, ctx } = await open("FrostKnight");
-    await page.evaluate(() => { __T.startMode("Story"); __T.startStoryChapter(2); });
-    await page.click("#cs-skip"); await page.waitForTimeout(200);
+    const { page, ctx } = await open("Default", "ko", undefined, { story: { q: 12, ends: {}, back: true } });
+    await page.evaluate(() => { __T.startMode("Story"); const n = __T.f.find(a => a.npc === "FrostKnight"); __T.f.find(a => a.isPlayer).x = n.x + 20; });
+    await page.waitForTimeout(150); await page.keyboard.press("KeyJ"); await page.click("#cs-skip");
+    await page.waitForTimeout(350); await page.keyboard.press("Enter"); await page.click("#cs-skip"); await page.waitForTimeout(200);
     await page.evaluate(() => { for (const f of __T.f) if (f.team === "B") f.hp = 0; });
-    await page.waitForSelector("#cutscene-overlay.open", { timeout: 15000 });
-    await page.click("#cs-skip");
+    await page.waitForSelector("#ending.open", { timeout: 15000 });
     check("최종 보스를 깨면 엔딩이 나온다", await isOpen(page, "ending"));
     const scenes = [];
     for (let i = 0; i < 400 && await isOpen(page, "ending"); i++) {
@@ -70,7 +70,9 @@ const stored = page => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 
     check("서리 기사의 장면이 순서대로 나온다", scenes.join() === "clear,gate,choose,freeze,frozen,card", scenes.join());
     check("마지막 화면에 제목이 나온다", (await page.textContent("#ed-title")) === "녹지 않는 문");
     await page.waitForTimeout(700); await page.keyboard.press("Space"); await page.waitForTimeout(100);
-    check("닫으면 로비로 돌아온다", !await isOpen(page, "ending") && await page.isVisible("#m-play") && await page.evaluate(() => __T.mode) === "Lobby");
+    check("닫으면 마을로 돌아온다", !await isOpen(page, "ending") && await page.evaluate(() => STORY.inHub()));
+    await page.click("#btn-lobby");
+    check("마을에서 로비로 나올 수 있다", !await isOpen(page, "ending") && await page.isVisible("#m-play") && await page.evaluate(() => __T.mode) === "Lobby");
     const s = await stored(page);
     check("본 엔딩이 저장된다", JSON.stringify(s.endings) === '{"FrostKnight":true}' && s.stats.storyClears === 1, JSON.stringify(s.endings));
     await page.click("#btn-settings"); await page.click("#set-endings");

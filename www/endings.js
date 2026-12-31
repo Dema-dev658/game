@@ -20,7 +20,7 @@ window.ENDINGS = (() => {
     next: T("다음 ▶", "Next ▶", "次へ ▶", "下一步 ▶"),
     close: T("[SPACE / 클릭] 닫기 ▶", "[SPACE / Click] Close ▶", "[SPACE / クリック] 閉じる ▶", "[SPACE / 点击] 关闭 ▶"),
     gallery: T("엔딩 모음", "Endings", "エンディング集", "结局图鉴"),
-    hint: T("이 파이터로 스토리를 깨면 열려요", "Clear Story with this fighter", "ストーリークリアで解放", "用该斗士通关剧情后解锁"),
+    hint: T("스토리를 깬 뒤 마을에서 만나 보세요", "Clear the story, then visit the village", "ストーリークリア後、村で会おう", "通关剧情后去村里找他们"),
     home: T("돌아간다", "RETURNED HOME", "帰還", "回到现实"),
     stay: T("남는다", "STAYED", "残留", "留在这里"),
     both: T("두 세상을 오간다", "BETWEEN WORLDS", "二つの世界を行き来", "往返两个世界"),

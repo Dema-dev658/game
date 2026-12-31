@@ -154,7 +154,7 @@ window.COMBO = (() => {
 
   function build() {
     const wrap = document.getElementById("game-wrap");
-    const card = button("px-btn mode-card story-wide", document.querySelector(".mode-grid"), openMenu);
+    const card = button("px-btn mode-card", document.getElementById("solo-grid"), openMenu);
     card.dataset.mode = "Combo";
     make("span", "px-icon lg", card).style.backgroundPosition = "-126px -42px";
     const info = make("div", "", card);

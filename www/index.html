@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="daily.css" />
   <link rel="stylesheet" href="endings.css" />
   <link rel="stylesheet" href="ranking.css" />
+  <link rel="stylesheet" href="story.css" />
 </head>
 <body>
 <div id="game-wrap">
@@ -82,10 +83,10 @@
       <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
       <div class="px-titlebar"><span id="lbl-menu">MENU</span></div>
       <div class="btn-col">
-        <button class="px-btn" id="m-play"><span class="px-icon" style="background-position:0 0"></span><span id="lbl-play">플레이</span></button>
+        <button class="px-btn" id="m-story"><span class="px-icon" style="background-position:-84px -28px"></span><span><span class="ms-title" id="lbl-story">스토리 모드</span><span class="ms-sub" id="lbl-story-sub"></span></span></button>
+        <button class="px-btn" id="m-play"><span class="px-icon" style="background-position:0 0"></span><span id="lbl-play">일반 모드</span></button>
         <button class="px-btn" id="m-shop"><span class="px-icon" style="background-position:-28px -28px"></span><span id="lbl-shop">상점</span></button>
         <button class="px-btn" id="m-inv"><span class="px-icon" style="background-position:-56px -28px"></span><span id="lbl-inv">인벤토리</span></button>
-        <button class="px-btn" id="m-dummy"><span class="px-icon" style="background-position:-84px -28px"></span><span id="lbl-dummy">샌드백</span></button>
         <button class="px-btn" id="m-account" style="display:none;"><span class="acc-icon"></span><span id="lbl-account">로그인</span></button>
       </div>
     </div>
@@ -93,18 +94,11 @@
     <div id="play-panel" class="px-win">
       <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
       <div class="px-titlebar">
-        <span id="lbl-select-mode">모드 선택 · SELECT MODE</span>
+        <span id="lbl-select-mode">일반 모드 · SELECT MODE</span>
         <button class="px-close" id="close-play">X</button>
       </div>
+      <div class="mode-sec"><span id="lbl-sec-people">사람들과 하기</span></div>
       <div class="mode-grid">
-        <button class="px-btn mode-card story-wide" data-mode="Story">
-          <span class="px-icon lg" style="background-position:0 0"></span>
-          <div><div class="mc-title" id="lbl-mode-story">★ 스토리 모드 (3챕터 컷신)</div><div class="mc-sub" id="lbl-mode-story-sub">황혼 마을 습격 → 라이벌전 → 화염 오니 최종 결전 (+500 C)</div></div>
-        </button>
-        <button class="px-btn mode-card story-wide" data-mode="Friend">
-          <span class="px-icon lg" style="background-position:-42px 0"></span>
-          <div><div class="mc-title" id="lbl-mode-friend">친구랑 하기</div><div class="mc-sub" id="lbl-mode-friend-sub">방 코드로 1:1, 2:2 · 한 컴퓨터에서 둘이 하기</div></div>
-        </button>
         <button class="px-btn mode-card" data-mode="1v1">
           <span class="px-icon lg" style="background-position:-42px 0"></span>
           <div><div class="mc-title" id="lbl-mode-1v1">1:1 대전</div><div class="mc-sub" id="lbl-mode-1v1-sub">실제 사람과 매칭 · 3판 2선승</div></div>
@@ -113,6 +107,20 @@
           <span class="px-icon lg" style="background-position:-84px 0"></span>
           <div><div class="mc-title" id="lbl-mode-2v2">2:2 팀전</div><div class="mc-sub" id="lbl-mode-2v2-sub">실제 사람과 팀 매칭 · 빈자리는 AI</div></div>
         </button>
+        <button class="px-btn mode-card story-wide" data-mode="Friend">
+          <span class="px-icon lg" style="background-position:-42px 0"></span>
+          <div><div class="mc-title" id="lbl-mode-friend">친구랑 하기</div><div class="mc-sub" id="lbl-mode-friend-sub">방 코드로 1:1, 2:2 · 한 컴퓨터에서 둘이 하기</div></div>
+        </button>
+      </div>
+      <div class="mode-sec">
+        <span id="lbl-sec-solo">혼자 연습</span>
+        <div class="ai-diff"><span id="lbl-sec-diff">AI 난이도</span>
+          <button type="button" class="px-btn" data-diff="easy" id="diff-easy">쉬움</button>
+          <button type="button" class="px-btn" data-diff="normal" id="diff-normal">보통</button>
+          <button type="button" class="px-btn" data-diff="hard" id="diff-hard">지옥</button>
+        </div>
+      </div>
+      <div class="mode-grid" id="solo-grid">
         <button class="px-btn mode-card" data-mode="AI">
           <span class="px-icon lg" style="background-position:-126px 0"></span>
           <div><div class="mc-title" id="lbl-mode-ai">AI 대전</div><div class="mc-sub" id="lbl-mode-ai-sub">즉시 1:1 연습 매치</div></div>
@@ -120,6 +128,10 @@
         <button class="px-btn mode-card" data-mode="Wave">
           <span class="px-icon lg" style="background-position:0 -42px"></span>
           <div><div class="mc-title" id="lbl-mode-wave">웨이브 돌파</div><div class="mc-sub" id="lbl-mode-wave-sub">몬스터 &amp; 오니 보스</div></div>
+        </button>
+        <button class="px-btn mode-card" id="m-dummy">
+          <span class="px-icon lg" style="background-position:-84px -42px"></span>
+          <div><div class="mc-title" id="lbl-dummy">샌드백</div><div class="mc-sub" id="lbl-dummy-sub">시간 제한 없이 자유 연습</div></div>
         </button>
       </div>
       <div class="stage-sec">
@@ -388,6 +400,7 @@
 <script src="daily.js"></script>
 <script src="stage-gimmicks.js"></script>
 <script src="endings.js"></script>
+<script src="story.js"></script>
 <script src="engine.js"></script>
 <script src="account.js"></script>
 <script src="account-ui.js"></script>
