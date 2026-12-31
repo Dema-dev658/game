@@ -7,7 +7,7 @@ const { chromium } = require("playwright");
 const { PeerServer } = require("peer");
 
 const WWW = path.join(__dirname, "..", "www");
-const PORTS = { fast: 9321, lag: 9331, rooms: 9341 };
+const PORTS = { fast: 9321, lag: 9331, rooms: 9341, skills: 9351 };
 const SHOTS = process.env.SHOTS;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -128,6 +128,47 @@ async function fight(browser, delay, port) {
   await a.context().close(); await b.context().close();
 }
 
+// 순간이동, 빙결, 여러 번 때리는 필살기가 지연 속에서도 양쪽에 똑같이 보이는지 확인한다.
+async function skills(browser, port) {
+  console.log("\n== 고유 스킬 동기화 (편도 지연 70ms) ==");
+  const a = await openClient(browser, { skin: "ShadowBrawler", delay: 70, port });
+  const b = await openClient(browser, { skin: "FrostKnight", delay: 70, port });
+  await openMM(a); await sleep(700); await openMM(b);
+  check("스킬 대전 시작", (await active(a)) && (await active(b)));
+  const host = (await a.evaluate(() => __T.net.host)) ? a : b;
+  const same = async name => {
+    const [x, y] = await Promise.all([state(a), state(b)]);
+    check(`${name}: 체력 일치`, x.f[0].hp === y.f[1].hp && x.f[1].hp === y.f[0].hp, `${x.f[0].hp}/${x.f[1].hp}`);
+    const d = await drift(a, b);
+    check(`${name}: 위치 일치`, d < 15, `차이 ${d.toFixed(1)}px`);
+    return x;
+  };
+  const charge = async p => {
+    await host.evaluate(i => { for (const f of __T.f) { f.hp = f.maxHp; f.ult = 0; } __T.f[i].ult = 100; }, p === host ? 0 : 1);
+    await until(p, () => __T.f[0].ult >= 100);
+    await p.evaluate(() => { __T.f[0].atkCd = 0; });
+  };
+  for (const [p, name] of [[a, "그림자 습격"], [b, "절대영도"]]) {
+    for (let i = 0; i < 2; i++) {
+      await approach(p); await sleep(500);
+      const mine = (await state(p)).f[0].x;
+      await charge(p);
+      const other = p === a ? b : a;
+      let frozen = null;
+      if (p === b) frozen = until(other, () => __T.f[0].frozen > 0, 2500);
+      await p.keyboard.press("e");
+      await sleep(1900);
+      const x = await same(`${name} ${i + 1}회`);
+      const vicHp = p === a ? x.f[1].hp : x.f[0].hp;
+      check(`${name} ${i + 1}회: 데미지가 들어감`, vicHp < 100, `남은 체력 ${vicHp}`);
+      if (p === a) check(`${name} ${i + 1}회: 위치가 바뀜`, Math.abs((await state(p)).f[0].x - mine) > 40);
+      if (frozen) check(`${name} ${i + 1}회: 상대 화면에서도 얼어붙음`, await frozen);
+    }
+  }
+  check("실행 오류 없음", a.errors.length + b.errors.length === 0, [...a.errors, ...b.errors].join(" | "));
+  await a.context().close(); await b.context().close();
+}
+
 async function rooms(browser, port) {
   console.log("\n== 친구 방, 중도 이탈, 동시 매칭 ==");
   const a = await openClient(browser, { skin: "Default", port });
@@ -174,12 +215,12 @@ async function rooms(browser, port) {
   await e.context().close();
 }
 
-// 인자로 fast, lag, rooms 중 하나를 주면 그 시나리오만 실행한다. 기본은 전체 동시 실행.
+// 인자로 fast, lag, rooms, skills 중 하나를 주면 그 시나리오만 실행한다. 기본은 전체 동시 실행.
 (async () => {
   const picked = process.argv[2] ? [process.argv[2]] : Object.keys(PORTS);
   for (const k of picked) PeerServer({ port: PORTS[k], host: "127.0.0.1", path: "/" });
   const browser = await chromium.launch({ args: ["--disable-features=WebRtcHideLocalIpsWithMdns", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
-  const run = { fast: p => fight(browser, 0, p), lag: p => fight(browser, 70, p), rooms: p => rooms(browser, p) };
+  const run = { fast: p => fight(browser, 0, p), lag: p => fight(browser, 70, p), rooms: p => rooms(browser, p), skills: p => skills(browser, p) };
   const results = await Promise.allSettled(picked.map(k => run[k](PORTS[k])));
   for (const r of results) if (r.status === "rejected") { failed += 1; console.log("FAIL ", r.reason); }
   await browser.close();

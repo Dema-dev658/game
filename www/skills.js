@@ -87,7 +87,7 @@ window.FIGHTER_SKILLS = (() => {
         hits: [
           { at: 0.02, dmg: 11, range: 180, back: 40, kbX: 40, kbY: 520, fx: "pillar" },
           { at: 0.14, dmg: 11, range: 190, back: 60, kbX: 40, kbY: 420, fx: "slash" },
-          { at: 0.28, dmg: 18, range: 210, back: 60, kbX: 480, kbY: 420, fx: "cross", burn: 3 }
+          { at: 0.28, dmg: 20, range: 210, back: 60, kbX: 480, kbY: 420, fx: "cross", burn: 3 }
         ]
       }
     },
