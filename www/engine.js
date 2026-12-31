@@ -11,6 +11,7 @@
   const tx = (ko, ...args) => (I18N && I18N.tx ? I18N.tx(ko, ...args) : ko);
   const LINES = window.BATTLE_LINES;
   const SKILLS = window.FIGHTER_SKILLS;
+  const DAILY = window.DAILY;
   AUDIO.init(save);
   if (I18N) I18N.setLang(save.lang || I18N.detectLang());
 
@@ -304,6 +305,7 @@
 
   function recordWin() {
     save.stats.wins += 1;
+    DAILY.win();
     save.stats.streak += 1;
     store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); });
     store.save();
@@ -534,6 +536,7 @@
         addPopup(hitX, hitY, "PARRY!", "#A8F4FF", true);
         if (vic.isPlayer) {
           save.stats.parries += 1;
+          DAILY.parry();
           store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); });
           store.save();
         }
@@ -608,6 +611,7 @@
         if (tutHits >= 3) nextTutorialStep();
       }
       comboCount += 1; comboTimer = 2.1;
+      if (!vic.isDummy) DAILY.hit(isCrit, comboCount);
       if (comboCount > save.stats.maxCombo) {
         save.stats.maxCombo = comboCount;
         store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); });
@@ -630,6 +634,7 @@
     }
 
     if (vic.hp <= 0 && !vic.isDummy) {
+      DAILY.ko(!!atk.isPlayer, o.kind, vic.isBoss);
       slowMo = 0.65; shakeTime = 0.34; shakeMag = 18; chromaFlash = 0.22;
       vic.vy = Math.max(vic.vy, 380);
       vic.vx = atk.facing * 520;
@@ -905,6 +910,7 @@
     document.getElementById("btn-lobby").style.display = "none";
     renderRoundOrbs();
     updateHUDText();
+    DAILY.render();
     if (window.LOGIN_GATE) window.LOGIN_GATE.check();
     if (!updateChecked) { updateChecked = true; setTimeout(checkForUpdates, 1200); }
   }
@@ -1123,6 +1129,7 @@
   function nextWave(rewardText) {
     const p1 = fighters.find(f => f.isPlayer);
     waveNum += 1;
+    DAILY.wave();
     if (p1) p1.hp = Math.min(p1.maxHp, p1.hp + 50);
     showBanner(`WAVE ${waveNum - 1} CLEAR!`, tx("{0} · 다음 WAVE {1}", rewardText, waveNum), 1.8);
     AUDIO.sfx("WaveClear");
@@ -1145,6 +1152,7 @@
       if (mode === "Lobby" && me) startLobby();
       else updateHUDText();
     },
+    earn: awardCoins,
     welcome() { showBanner("WELCOME!", "좌측 메뉴에서 모드를 선택하세요!", 2.0); }
   };
 
@@ -1606,6 +1614,7 @@
           endMatch(() => startStoryChapter(storyIdx), 4600);
         } else if (aliveB.length === 0) {
           phase = "Over";
+          DAILY.win();
           awardCoins(ch.reward);
           AUDIO.sfx("Victory");
           if (ch.outro) {

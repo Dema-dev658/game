@@ -69,7 +69,10 @@ window.ACCOUNT = (() => {
   function mergeProgress(cloudJson, localJson, baseJson, preferLocal) {
     const cloud = JSON.parse(cloudJson), local = JSON.parse(localJson), base = JSON.parse(baseJson);
     const out = mergeValue(cloud, local, preferLocal);
-    out.coins = Math.max(0, (cloud.coins || 0) + (local.coins || 0) - (base.coins || 0));
+    // 미션과 출석은 따로 합친다. 두 기기에서 같은 보상을 받았으면 한 번 몫을 뺀다
+    const { daily, dup } = window.DAILY.merge(cloud.daily, local.daily, base.daily);
+    out.daily = daily;
+    out.coins = Math.max(0, (cloud.coins || 0) + (local.coins || 0) - (base.coins || 0) - dup);
     return JSON.stringify(canonical(out));
   }
 
