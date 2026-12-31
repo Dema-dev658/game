@@ -94,6 +94,7 @@ window.I18N = (() => {
       setShake: "화면 흔들림",
       setDmg: "데미지 숫자 표시",
       setFlash: "타격 플래시",
+      setVoice: "아나운서 목소리",
       setGameplay: "게임플레이",
       setAiDiff: "AI 난이도",
       aiEasy: "쉬움",
@@ -225,6 +226,7 @@ window.I18N = (() => {
       setShake: "Screen Shake",
       setDmg: "Damage Popups",
       setFlash: "Hit Flash",
+      setVoice: "Announcer",
       setGameplay: "Gameplay",
       setAiDiff: "AI Difficulty",
       aiEasy: "Easy",
@@ -356,6 +358,7 @@ window.I18N = (() => {
       setShake: "画面シェイク",
       setDmg: "ダメージ表示",
       setFlash: "ヒットフラッシュ",
+      setVoice: "アナウンサーの声",
       setGameplay: "ゲームプレイ",
       setAiDiff: "AI難易度",
       aiEasy: "簡単",
@@ -487,6 +490,7 @@ window.I18N = (() => {
       setShake: "画面震动",
       setDmg: "伤害数字显示",
       setFlash: "受击闪白",
+      setVoice: "播报员语音",
       setGameplay: "游戏性",
       setAiDiff: "AI 难度",
       aiEasy: "简单",
@@ -600,6 +604,7 @@ window.I18N = (() => {
     setText("lbl-set-shake", "setShake");
     setText("lbl-set-dmg", "setDmg");
     setText("lbl-set-flash", "setFlash");
+    setText("lbl-set-voice", "setVoice");
     setText("lbl-set-game", "setGameplay");
     setText("lbl-set-aidiff", "setAiDiff");
     setText("lbl-set-lang", "setLang");
