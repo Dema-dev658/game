@@ -14,6 +14,7 @@
   const MOTION = window.MOTION, FX = window.FX; // 연출 전용 (motion.js, fx.js)
   const COMBO = window.COMBO; // 콤보 도전 모드 (combo.js)
   const DAILY = window.DAILY;
+  const REPLAY = window.REPLAY; // 최근 3경기 리플레이 (replay.js)
   AUDIO.init(save);
   if (I18N) I18N.setLang(save.lang || I18N.detectLang());
 
@@ -80,7 +81,7 @@
   let net = null; // 온라인 대전 중에만 존재 (아래 "Online Versus" 참고)
 
   const GIMMICK = window.STAGE_GIMMICKS.create({
-    mode: () => mode, phase: () => phase, fighters: () => fighters, net: () => net, stage: () => getStage().id,
+    mode: () => REPLAY.view || mode, phase: () => phase, fighters: () => fighters, net: () => (REPLAY.on ? REPLAY.guest : net), stage: () => getStage().id,
     difficulty: () => save.aiDifficulty, send: m => NET.send(m), rtt: seat => NET.getRtt(seat),
     sfx: n => AUDIO.sfx(n), popup: (x, y, text, col) => addPopup(x, y, text, col, true), jump: a => doJump(a),
     shake: (time, mag) => { if (save.screenShake !== false && shakeTime < time) { shakeTime = time; shakeMag = mag; } },
@@ -114,10 +115,11 @@
     return FIGHTERS.find(f => f.id === id) || FIGHTERS[0];
   }
   function getStage() {
-    return STAGES.find(s => s.id === (stageOverride || (net ? net.stage : save.selectedStage))) || STAGES[0];
+    return STAGES.find(s => s.id === (REPLAY.stage || stageOverride || (net ? net.stage : save.selectedStage))) || STAGES[0];
   }
 
   function showBanner(title, sub = "", dur = 1.6) {
+    REPLAY.note("banner", title, sub, dur);
     document.getElementById("cb-title").textContent = tx(title);
     document.getElementById("cb-sub").textContent = tx(sub);
     document.getElementById("center-banner").style.display = "block";
@@ -128,7 +130,7 @@
     const p1El = document.getElementById("p1-orbs");
     const p2El = document.getElementById("p2-orbs");
     if (!p1El || !p2El) return;
-    if ((mode !== "AI" && mode !== "1v1" && mode !== "Online") || (net && net.team)) {
+    if (!["AI", "1v1", "Online"].includes(REPLAY.view || mode) || (net && net.team)) {
       p1El.innerHTML = "";
       p2El.innerHTML = "";
       return;
@@ -290,6 +292,7 @@
   }
 
   function spawnParticles(x, y, color, count = 8, speed = 260) {
+    REPLAY.note("particles", x, y, color, count, speed);
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = speed * (0.4 + Math.random() * 0.85);
@@ -805,6 +808,7 @@
 
   // Mode Setup
   function clearArena() {
+    REPLAY.end();
     clearMatchTimers();
     setPaused(false);
     AUDIO.hushVoice();
@@ -1160,6 +1164,7 @@
       });
     }
     updateHUDText();
+    REPLAY.begin();
   }
 
   function spawnWave(w) {
@@ -1236,6 +1241,7 @@
     const mKo = mode === "Lobby" ? t("modeLobby") : (mode === "Tutorial" ? t("modeTutorial") : (mode === "Story" ? `${t("modeStoryTag")}${storyIdx + 1}` : (mode === "Wave" ? `${t("modeWaveTag")}${waveNum}` : (mode === "2v2" ? t("mode2v2Tag") : (mode === "Online" ? t(net && net.team ? "mode2v2Tag" : "modeOnlineTag") : t("mode1v1Tag"))))));
     document.getElementById("mode-tag").textContent = `${mKo} · ${tx(def.name)}`;
     if (mode === "Combo") document.getElementById("mode-tag").textContent = COMBO.tag();
+    if (REPLAY.on) document.getElementById("mode-tag").textContent = REPLAY.tag();
     document.getElementById("coin-tag").textContent = `${save.coins} C`;
     document.getElementById("shop-coins").textContent = `${save.coins} C`;
   }
@@ -1446,6 +1452,7 @@
       showBanner(timeOver ? "TIME OVER · DEFEAT" : "DEFEAT", "참가 보상 +15 C", 2.4);
     }
     startVictory(aWon ? "A" : "B");
+    REPLAY.finish(aWon ? "win" : "lose");
     endMatch(startLobby, 5200);
   }
 
@@ -1462,7 +1469,7 @@
     // Distant rooftop lightning flash
     if (getStage().weather === "rain") {
       lightningCd -= dt;
-      if (lightningCd <= 0) { lightningFlash = 0.22; lightningCd = 5 + Math.random() * 7; }
+      if (lightningCd <= 0 && !REPLAY.on) { lightningFlash = 0.22; lightningCd = 5 + Math.random() * 7; }
       if (lightningFlash > 0) lightningFlash = Math.max(0, lightningFlash - dt);
     } else {
       lightningFlash = 0;
@@ -1489,6 +1496,9 @@
         document.getElementById("train-stats").style.display = "none";
       }
     }
+
+    // 리플레이는 규칙과 입력을 건너뛰고 이펙트와 카메라만 움직인다. 파이터는 REPLAY.tick()이 옮긴다
+    if (REPLAY.on) { GIMMICK.step(simDt); stepVfx(simDt); stepView(fighters.find(f => f.isPlayer)); return; }
 
     // Round Timer & Random Arena Power-Up Drops
     if (mode !== "Lobby" && mode !== "Tutorial" && mode !== "Combo" && phase === "Active") {
@@ -1661,6 +1671,12 @@
       }
     }
 
+    stepVfx(simDt);
+    stepRules(dt);
+    stepView(p1);
+  }
+
+  function stepVfx(simDt) {
     // Boss Telegraphs
     for (let i = telegraphs.length - 1; i >= 0; i--) {
       telegraphs[i].t += simDt;
@@ -1698,6 +1714,9 @@
       if (beams[i].life <= 0) beams.splice(i, 1);
     }
 
+  }
+
+  function stepRules(dt) {
     // Typewriter Cutscene Tick
     if (csActive && csLines[csPos]) {
       const full = csLines[csPos].text;
@@ -1744,6 +1763,7 @@
           AUDIO.sfx("Defeat"); AUDIO.say("KO"); AUDIO.say("YouLose");
           showBanner("GAME OVER", tx("도달 WAVE {0}", waveNum), 2.4);
           startVictory("B");
+          REPLAY.finish("lose");
           endMatch(startLobby, 4800);
         } else if (aliveB.length === 0) {
           const reward = waveNum * 25;
@@ -1762,13 +1782,16 @@
       }
     }
 
+  }
+
+  function stepView(p1) {
     // Dynamic 2-Fighter Auto-Camera & HUD Bars
     if (p1) {
       let focusX = p1.x * 0.65;
       let targetZoom = 1.0;
-      const teamFight = mode === "2v2" || (net && net.team);
+      const viewMode = REPLAY.view || mode, teamFight = viewMode === "2v2" || (net && net.team);
       const foe = (teamFight && nearestFoe(p1, 1e9)) || fighters.find(f => f !== p1 && f.hp > 0);
-      if (foe && (mode !== "Wave" || foe.hidden)) {
+      if (foe && (viewMode !== "Wave" || foe.hidden)) {
         focusX = (p1.x + foe.x) * 0.5;
         const dist = Math.abs(p1.x - foe.x);
         targetZoom = dist < 240 ? 1.06 : (dist > 540 ? 0.90 : 1.0);
@@ -2444,7 +2467,7 @@
         ctx.fillStyle = a.team === "A" ? "#70A87A" : "#C44E6C";
         ctx.fillRect(ax - bw * 0.5, ay - sz - 12, bw * Math.max(0, a.hp / a.maxHp), 9);
         ctx.strokeStyle = "#E4F0DC"; ctx.lineWidth = 1.5; ctx.strokeRect(ax - bw * 0.5, ay - sz - 12, bw, 9);
-        if (net && net.team) {
+        if ((net && net.team) || REPLAY.view === "2v2") {
           ctx.font = "900 12px Galmuri11, monospace"; ctx.textAlign = "center";
           ctx.fillStyle = "#000"; ctx.fillText(tx(a.name), ax + 1, ay - sz - 18);
           ctx.fillStyle = a.team === "A" ? "#8CC696" : "#FF8A98"; ctx.fillText(tx(a.name), ax, ay - sz - 19);
@@ -2908,6 +2931,7 @@
     } else {
       showBanner("DISCONNECTED", t(quit ? "netHostLeft" : "netLost"), 2.4);
     }
+    REPLAY.finish(quit && !net.team ? "win" : "left");
     scheduleMatch(startLobby, 2500);
   }
 
@@ -3222,6 +3246,32 @@
     coins: awardCoins, banner: showBanner, portrait: drawPortrait, hud: updateHUDText
   });
 
+  const lists = { get popups() { return popups; }, get slashFX() { return slashFX; }, get ringFX() { return ringFX; }, get starbursts() { return starbursts; }, get beams() { return beams; }, get afterimages() { return afterimages; }, get particles() { return particles; } };
+  const flash = {
+    get superFlash() { return superFlash; }, set superFlash(v) { superFlash = v; }, get chromaFlash() { return chromaFlash; }, set chromaFlash(v) { chromaFlash = v; },
+    get slowMo() { return slowMo; }, set slowMo(v) { slowMo = v; }, get hitstop() { return hitstop; }, set hitstop(v) { hitstop = v; },
+    get lightning() { return lightningFlash; }, set lightning(v) { lightningFlash = v; },
+    get shakeTime() { return shakeTime; }, set shakeTime(v) { shakeTime = v; }, get shakeMag() { return shakeMag; }, set shakeMag(v) { shakeMag = v; }
+  };
+  REPLAY.init({
+    get mode() { return mode; }, get net() { return net; }, get wave() { return waveNum; }, get combo() { return comboCount; }, get cutscene() { return csActive; },
+    get phase() { return phase; }, set phase(v) { phase = v; }, get fighters() { return fighters; }, set fighters(v) { fighters = v; },
+    get time() { return roundTimer; }, set time(v) { roundTimer = v; }, get wins() { return [p1Wins, p2Wins]; }, set wins(v) { [p1Wins, p2Wins] = v; },
+    get drops() { return drops; }, set drops(v) { drops = v; }, get telegraphs() { return telegraphs; }, set telegraphs(v) { telegraphs = v; },
+    set focus(a) { winFocus = a; },
+    lists, flash, gimmick: GIMMICK, stageId: () => getStage().id,
+    image: url => images[url], imageKey: img => Object.keys(images).find(k => images[k] === img) || "",
+    colorOf: a => (a.monsterKey ? MONSTERS[a.monsterKey] : getFighterDef(a.skinId)).vfx,
+    makeActor, particles: spawnParticles, victoryFX: a => spawnVictoryFX(a, victoryPose(a).fx), banner: showBanner, portrait: drawActorPortrait, orbs: renderRoundOrbs,
+    snapCamera, hud: updateHUDText, lobby: startLobby,
+    enter() { clearArena(); mode = "Replay"; phase = "Countdown"; },
+    clearFX() {
+      particles = []; popups = []; afterimages = []; slashFX = []; ringFX = []; starbursts = []; beams = []; FX.clear(); GIMMICK.reset();
+      superFlash = chromaFlash = slowMo = hitstop = shakeTime = 0; bannerTimer = 0;
+      document.getElementById("center-banner").style.display = "none";
+    }
+  });
+
   // Resize & Preload Boot
   function resize() {
     canvas.width = Math.max(320, window.innerWidth || document.documentElement.clientWidth || 1280);
@@ -3332,7 +3382,7 @@
     const opening = OPENING && OPENING.isActive();
     AUDIO.setAmbience(opening ? null : getStage().id);
     const p1 = fighters.find(f => f.isPlayer);
-    if (opening || !p1 || isFrozen()) return;
+    if (opening || !p1 || isFrozen() || REPLAY.on) return; // 리플레이는 기록된 소리를 낸다
 
     if (p1.ult >= 100 && heard.ult < 100 && p1.hp > 0) AUDIO.sfx("UltReady");
     heard.ult = p1.ult;
@@ -3358,10 +3408,10 @@
   function loop(now) {
     try {
       const dt = Math.min(0.05, (now - lastT) / 1000);
-      lastT = now; acc += dt;
+      lastT = now; acc += dt * REPLAY.speed;
       pollGamepadPause();
       if (isFrozen()) acc = 0;
-      while (acc >= FIXED_DT) { step(FIXED_DT); acc -= FIXED_DT; }
+      while (acc >= FIXED_DT) { step(FIXED_DT); REPLAY.tick(); acc -= FIXED_DT; }
       render();
 
       if (document.getElementById("shop-overlay").classList.contains("open") && shopTab === "Skins") {
