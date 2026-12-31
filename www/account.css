@@ -1,0 +1,40 @@
+/* 2D ARCADE FIGHT — Account modal */
+.acc-icon { width: 28px; height: 28px; flex-shrink: 0; position: relative; }
+.acc-icon::before { content: ""; position: absolute; left: 9px; top: 3px; width: 10px; height: 10px; background: var(--amber); }
+.acc-icon::after { content: ""; position: absolute; left: 4px; top: 15px; width: 20px; height: 10px; background: var(--rose); }
+#m-account { overflow: hidden; }
+#lbl-account { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#acc-overlay {
+  position: absolute; inset: 0; z-index: 76; background: rgba(8, 5, 12, 0.78);
+  display: none; align-items: center; justify-content: center;
+}
+#acc-overlay.open { display: flex; }
+#acc-modal { width: min(400px, 94vw); max-height: 94vh; overflow-y: auto; }
+#acc-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.acc-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acc-tabs .px-btn, #acc-body .acc-wide { justify-content: center; }
+.acc-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 800; color: var(--muted); }
+.acc-field input {
+  width: 100%; min-width: 0; background: var(--ink); color: var(--text); border: 2px solid var(--cream);
+  padding: 9px 10px; font: inherit; font-size: 16px;
+  user-select: text; -webkit-user-select: text;
+}
+.acc-field input:focus { outline: none; border-color: var(--amber); }
+.acc-line { display: flex; gap: 8px; }
+.acc-line input { flex: 1; }
+.acc-note { font-size: 12px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.acc-msg { font-size: 13px; line-height: 1.5; font-weight: 800; color: #FF8FA8; }
+.acc-msg.ok { color: #9BD6A6; }
+.acc-msg:empty { display: none; }
+.acc-links { display: flex; justify-content: space-between; gap: 12px; }
+.acc-link { background: none; border: 0; color: var(--amber); font: inherit; font-size: 12px; font-weight: 800; text-decoration: underline; cursor: pointer; padding: 6px 0; }
+.acc-link.danger { color: #FF8FA8; }
+#acc-body button:disabled { opacity: 0.5; cursor: default; }
+/* 가로로 든 휴대폰: 계정 버튼이 늘어난 만큼 메뉴를 줄여 조작 버튼을 가리지 않게 한다 */
+@media (max-height: 480px) {
+  #side-menu { width: 132px; padding-bottom: 2px; }
+  #side-menu .btn-col { gap: 4px; padding: 6px; }
+  #side-menu .px-btn { padding: 2px 8px; gap: 6px; font-size: 12px; }
+  #side-menu .px-icon, #side-menu .acc-icon { zoom: 0.8; }
+  #lobby-ui { top: 46%; }
+}
