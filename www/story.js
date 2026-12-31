@@ -373,7 +373,7 @@ window.STORY = (() => {
   }
   function begin(title, field) {
     talk(title, field, () => {
-      live(); AUDIO.sfx("Fight");
+      live(); AUDIO.sfx("Fight"); AUDIO.say(quest.goal === "boss" ? "Boss" : "Fight");
       api.banner(title, goalText(), 1.8);
     });
   }
@@ -445,7 +445,7 @@ window.STORY = (() => {
       wave += 1;
       const p = me();
       p.hp = Math.min(p.maxHp, p.hp + 30);
-      AUDIO.sfx("WaveClear");
+      AUDIO.sfx("WaveClear"); AUDIO.say("WaveClear");
       api.banner(`${wave + 1} / ${quest.waves.length}`, pick(UI.wave), 1.2);
       const list = api.fighters();
       for (let i = list.length - 1; i >= 0; i--) if (list[i].team === "B") list.splice(i, 1);
@@ -454,7 +454,7 @@ window.STORY = (() => {
   }
 
   function lose() {
-    api.phase("Over"); AUDIO.sfx("Defeat");
+    api.phase("Over"); AUDIO.sfx("Defeat"); AUDIO.say("KO"); AUDIO.say("YouLose");
     api.banner("DEFEAT", pick(UI.fail), 2.0);
     api.pose("B", false);
     api.later(() => {
@@ -466,7 +466,7 @@ window.STORY = (() => {
   }
 
   function win() {
-    api.phase("Over"); AUDIO.sfx("Victory"); api.won();
+    api.phase("Over"); AUDIO.sfx("Victory"); if (!foes().length) AUDIO.say("KO"); AUDIO.say("YouWin"); api.won();
     for (const f of foes()) if (quest.goal !== "parry") { f.hp = 0; f.vy = 260; }
     const first = !solo && idx === prog().q, final = idx === LAST - 1;
     let coins = first ? quest.coins : 0;
@@ -651,7 +651,7 @@ window.STORY = (() => {
   }
   return {
     init(a) { api = a; }, enter, leave, tick, judge, press, draw, track, inHub, progressText,
-    heroSkin: () => solo || HERO, tag: () => (inHub() ? pick(UI.village) : chapterText(idx)),
+    heroSkin: () => solo || HERO, tag: () => (inHub() ? pick(UI.village) : chapterText(idx).split(" · ")[0]),
     QUESTS, CHAPTERS, UI, NAMES, CHAT, AFTER, LAST
   };
 })();
