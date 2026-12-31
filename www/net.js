@@ -5,7 +5,7 @@
 // 이미 누가 앉아 있으면 그 사람에게 접속한다. 먼저 앉은 쪽이 호스트가 된다.
 window.NET = (() => {
   // 메시지 형식이 바뀌면 PROTO를 올린다. 버전이 다른 클라이언트끼리는 서로 만나지 않는다.
-  const PROTO = 1;
+  const PROTO = 2;
   const PREFIX = `arcadefight2d-p${PROTO}-`;
   const SLOTS = 4;
   const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";

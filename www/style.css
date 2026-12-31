@@ -172,9 +172,17 @@ html, body {
 .skin-card .sk-name { font-size: 13px; font-weight: 900; }
 #shop-preview {
   background: var(--panel); border: 2px solid var(--cream); padding: 12px;
-  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; overflow-y: auto;
 }
-#previewCanvas { width: 180px; height: 180px; image-rendering: pixelated; background: #120D18; border: 2px solid var(--wood); }
+#prev-action { margin-top: auto; }
+#p-skills { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.ps-dmg { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 900; }
+.ps-dmg i { flex: 1; height: 10px; background: #120D18; border: 2px solid var(--wood); }
+.ps-dmg u { display: block; height: 100%; background: var(--amber); }
+.ps-row { display: flex; gap: 8px; font-size: 12px; line-height: 1.35; }
+.ps-row p { margin: 1px 0 0; font-size: 11px; color: var(--muted); }
+.ps-key { flex: none; width: 20px; height: 20px; display: grid; place-items: center; background: var(--amber); color: var(--ink); font-weight: 900; font-size: 11px; }
+#previewCanvas { flex: none; width: 128px; height: 128px; image-rendering: pixelated; background: #120D18; border: 2px solid var(--wood); }
 
 /* Bottom Arcade Control Deck (PC Key Visual + Mobile Touch) */
 #control-deck {

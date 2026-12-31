@@ -8,6 +8,7 @@
   const NET = window.NET;
   const t = k => (I18N ? I18N.t(k) : k);
   const LINES = window.BATTLE_LINES;
+  const SKILLS = window.FIGHTER_SKILLS;
   AUDIO.init(save);
   if (I18N) I18N.setLang(save.lang || I18N.detectLang());
 
@@ -58,6 +59,7 @@
   let ringFX = [];
   let starbursts = [];
   let beams = [];
+  let skillQueue = []; // 여러 번 때리는 스킬의 남은 타격
   let weather = [];
   let clouds = [];
   let storyIdx = 0;
@@ -136,7 +138,7 @@
       jumpsUsed: 0, somersault: 0, somersaultDir: 1,
       dashTimer: 0, dashCd: 0, invuln: 0,
       guarding: false, guardStart: 0, parryCd: 0,
-      stun: 0, flash: 0,
+      stun: 0, flash: 0, frozen: 0, slow: 0, burn: 0, burnAcc: 0,
       state: "Idle", stateTime: 0, comboStep: 0, comboReset: 0, atkCd: 0,
       squashX: 1, squashY: 1, breath: Math.random() * 6,
       aiCd: 0.7, aiTele: 0, aiPat: null, bossCount: 0,
@@ -285,43 +287,30 @@
 
     const def = atk.monsterKey ? MONSTERS[atk.monsterKey] : getFighterDef(atk.skinId);
     const vfxCol = def ? def.vfx : "#EEB25C";
-    const ultStyle = def && def.ultStyle ? def.ultStyle : "파동 충격파";
+    const skills = atk.monsterKey ? null : SKILLS.get(atk.skinId);
+    const skill = kind === "ult" ? (skills || SKILLS.get("Default")).ult : (kind === "heavy" && skills ? skills.heavy : null);
 
-    let dmg = 11, range = 108, kbX = 240, kbY = 90, breaksGuard = false, hitSt = 0.045, sh = 5;
+    let hit = null;
     if (kind === "light") {
       if (now > atk.comboReset) atk.comboStep = 0;
       atk.comboStep = (atk.comboStep % 3) + 1;
       atk.comboReset = now + 0.9;
       atk.atkCd = 0.23;
-      dmg = 9 + atk.comboStep * 3;
-      if (atk.comboStep === 3) { kbX = 470; kbY = 210; sh = 10; hitSt = 0.062; }
+      hit = { dmg: 9 + atk.comboStep * 3, range: 108, kbX: 240, kbY: 90, hitSt: 0.045, sh: 5 };
+      if (atk.comboStep === 3) Object.assign(hit, { kbX: 470, kbY: 210, sh: 10, hitSt: 0.062 });
       AUDIO.sfx("PunchLight");
     } else if (kind === "heavy") {
       atk.atkCd = 0.50;
-      dmg = 20; range = 118; kbX = 300; kbY = 480; breaksGuard = true; hitSt = 0.068; sh = 12;
+      if (!skill) hit = { dmg: 20, range: 118, kbX: 300, kbY: 480 };
       AUDIO.sfx("PunchHeavy");
       if (atk.isPlayer && tutActive && tutStep === 2) nextTutorialStep();
     } else if (kind === "ult") {
-      atk.ult = 0; atk.atkCd = 0.68;
-      dmg = 38; range = ultStyle === "파동 충격파" ? 270 : 230;
-      kbX = 580; kbY = 340; breaksGuard = true; hitSt = 0.095; sh = 18;
+      atk.ult = 0;
+      atk.atkCd = Math.max(0.68, skill.hits[skill.hits.length - 1].at + 0.3);
       chromaFlash = 0.20; superFlash = 0.26;
       AUDIO.sfx("SuperFlash");
       AUDIO.sfx("Ultimate");
-      showBanner("SUPER ART!", `${atk.name} · ${ultStyle}`, 0.85);
-      if (ultStyle === "돌진 참격") {
-        for (let k = 0; k < 4; k++) {
-          afterimages.push({
-            x: atk.x + atk.facing * (k * 36), y: atk.y, facing: atk.facing, scale: atk.scale,
-            ...getSpriteRect(atk), color: vfxCol, life: 0.28 + k * 0.03, max: 0.36
-          });
-        }
-        atk.vx = atk.facing * 560;
-        slashFX.push({ x: atk.x + atk.facing * 95, y: atk.y + 78, dir: atk.facing, r: 108, color: vfxCol, life: 0.24, max: 0.24, cross: true });
-      } else {
-        atk.vx = -atk.facing * 120;
-        beams.push({ x: atk.x + atk.facing * 52, y: atk.y + 74, dir: atk.facing, len: 280, color: vfxCol, life: 0.30, max: 0.30 });
-      }
+      showBanner("SUPER ART!", `${atk.name} · ${SKILLS.text(skill.name)}`, 0.85);
     }
 
     spawnParticles(atk.x + atk.facing * 58, atk.y + 72, vfxCol, kind === "ult" ? 26 : 10, kind === "ult" ? 380 : 290);
@@ -334,17 +323,123 @@
       ringFX.push({ x: atk.x + atk.facing * 62, y: atk.y + 72, r: 16, maxR: kind === "ult" ? 185 : 100, color: vfxCol, life: 0.24, max: 0.24 });
     }
 
+    if (skill) startSkill(atk, kind, skill, vfxCol);
+    else strike(atk, kind, hit, vfxCol);
+  }
+
+  // 데미지 배율은 사람이 조작하는 파이터에게만 적용한다. AI는 난이도 설정으로 세기를 정한다.
+  function damagePower(a) {
+    return !a.monsterKey && (a.isPlayer || a.isP2Local || a.isRemote) ? SKILLS.get(a.skinId).power : 1;
+  }
+  function passiveOf(a) {
+    return (!a.monsterKey && SKILLS.get(a.skinId).passive) || {};
+  }
+
+  function nearestFoe(a, reach) {
+    let best = null, bestD = reach;
+    for (const f of fighters) {
+      if (f === a || f.hp <= 0 || (f.team === a.team && !f.isDummy)) continue;
+      const d = Math.abs(f.x - a.x);
+      if (d <= bestD) { bestD = d; best = f; }
+    }
+    return best;
+  }
+
+  function startSkill(atk, kind, skill, vfxCol) {
+    const mv = skill.move;
+    if (mv && mv.type === "lunge") {
+      atk.dashTimer = mv.time; atk.vx = atk.facing * mv.spd;
+      if (kind === "ult") atk.invuln = Math.max(atk.invuln, mv.time);
+    } else if (mv && mv.type === "recoil") {
+      atk.vx = -atk.facing * 120;
+    } else if (mv && mv.type === "rise") {
+      atk.vy = mv.vy; atk.y = Math.max(atk.y, 5); atk.jumpsUsed = Math.max(atk.jumpsUsed, 1);
+      atk.invuln = Math.max(atk.invuln, 0.25);
+    } else if (mv && mv.type === "blink") {
+      const foe = nearestFoe(atk, mv.reach);
+      if (foe) {
+        const dir = foe.x >= atk.x ? 1 : -1;
+        pushAfterimage(atk);
+        spawnParticles(atk.x, atk.y + 80, vfxCol, 20, 320);
+        atk.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, foe.x + dir * 72));
+        atk.y = foe.y; atk.vy = 0;
+        atk.facing = foe.x >= atk.x ? 1 : -1;
+        atk.invuln = Math.max(atk.invuln, 0.2);
+        spawnParticles(atk.x, atk.y + 80, vfxCol, 20, 320);
+        if (net && atk.isPlayer) { net.warpSeq = net.actSeq; net.hist.clear(); }
+      }
+    }
+    for (const h of skill.hits) {
+      if (h.at <= 0) strike(atk, kind, h, vfxCol);
+      else skillQueue.push({ t: h.at, atk, kind, h, vfxCol });
+    }
+  }
+
+  function stepSkillQueue(dt) {
+    if (skillQueue.length === 0) return;
+    const due = [];
+    skillQueue = skillQueue.filter(q => {
+      if (phase !== "Active" || q.atk.hp <= 0 || q.atk.stun > 0) return false; // 맞거나 쓰러지면 끊긴다
+      q.t -= dt;
+      if (q.t <= 0) due.push(q);
+      return q.t > 0;
+    });
+    for (const q of due) {
+      q.atk.state = q.kind === "ult" ? "Ultimate" : "Attack"; q.atk.stateTime = 0.08;
+      AUDIO.sfx("PunchHeavy");
+      strike(q.atk, q.kind, q.h, q.vfxCol);
+    }
+  }
+
+  function strikeFx(atk, h, seekFoe, color) {
+    const f = atk.facing, x = atk.x, y = atk.y + 74;
+    if (h.fx === "beam") beams.push({ x: x + f * 52, y, dir: f, len: h.range, color, life: 0.30, max: 0.30 });
+    else if (h.fx === "pillar") beams.push({ x: x + f * 60, y: 0, dir: f, color, life: 0.36, max: 0.36, kind: "pillar" });
+    else if (h.fx === "bolt") {
+      beams.push({ x: seekFoe ? seekFoe.x : x + f * 160, y: 0, dir: f, color, life: 0.24, max: 0.24, kind: "bolt", seed: Math.random() * 100 });
+      lightningFlash = Math.max(lightningFlash, 0.12);
+    } else if (h.fx === "ice") beams.push({ x: x + f * 40, y: 0, dir: f, len: h.range, color, life: 0.70, max: 0.70, kind: "ice" });
+    else if (h.fx === "slash" || h.fx === "cross") {
+      slashFX.push({ x: x + f * 95, y: y + (Math.random() - 0.5) * 40, dir: f, r: h.fx === "cross" ? 108 : 78, color, life: 0.22, max: 0.22, cross: h.fx === "cross" });
+    }
+  }
+
+  function strike(atk, kind, h, vfxCol) {
+    const seekFoe = h.seek ? nearestFoe(atk, h.range) : null;
+    if (h.fx) strikeFx(atk, h, seekFoe, vfxCol);
+
     if (net && !net.host) return; // 온라인 판정은 호스트만 하고, 게스트는 결과를 받아 재생한다
+    const back = h.back || 26;
     for (const vic of fighters) {
       if (vic === atk || vic.hp <= 0) continue;
       if (vic.team === atk.team && !vic.isDummy) continue;
-      const dx = vic.x - atk.x;
-      const inFront = (dx * atk.facing >= -26) && (Math.abs(dx) <= range);
-      const inY = Math.abs(vic.y - atk.y) <= 130;
-      if (!inFront || !inY) continue;
+      const dx = (vic.x - atk.x) * atk.facing;
+      if (h.seek ? vic !== seekFoe : (dx < -back || dx > h.range || Math.abs(vic.y - atk.y) > 130)) continue;
       if (vic.invuln > 0) continue;
 
-      resolveHit(atk, vic, { dmg, kbX, kbY, breaksGuard, hitSt, sh, kind, vfxCol });
+      const o = {
+        dmg: Math.round(h.dmg * damagePower(atk)), kbX: h.kbX, kbY: h.kbY, breaksGuard: kind !== "light",
+        hitSt: h.hitSt || (kind === "ult" ? (h.dmg < 20 ? 0.05 : 0.095) : 0.068), sh: h.sh || (kind === "ult" ? 18 : 12), kind, vfxCol
+      };
+      for (const k of ["freeze", "slow", "burn", "drain"]) if (h[k]) o[k] = h[k];
+      resolveHit(atk, vic, o);
+    }
+  }
+
+  function clearStatus(f) { f.frozen = 0; f.slow = 0; f.burn = 0; f.burnAcc = 0; }
+
+  function stepStatus(a, dt) {
+    a.frozen = a.stun > 0 ? Math.max(0, a.frozen - dt) : 0;
+    a.slow = Math.max(0, a.slow - dt);
+    if (a.slow > 0 && Math.random() < 0.2) particles.push({ x: a.x + (Math.random() - 0.5) * 60, y: a.y + 10 + Math.random() * 90, vx: 0, vy: 10, life: 0.4, max: 0.4, color: "#BFF3FF", sz: 5 });
+    if (a.burn <= 0 || a.hp <= 0) return;
+    a.burn = Math.max(0, a.burn - dt); a.burnAcc += dt;
+    if (Math.random() < 0.5) particles.push({ x: a.x + (Math.random() - 0.5) * 60, y: a.y + 20 + Math.random() * 80, vx: 0, vy: 130, life: 0.35, max: 0.35, color: Math.random() < 0.5 ? "#FF8A38" : "#FFD978", sz: 6 });
+    if (a.burnAcc >= 0.5 && phase === "Active") {
+      a.burnAcc -= 0.5;
+      // 화상만으로는 쓰러지지 않는다. 온라인에서는 호스트의 체력이 기준이다.
+      if (!net || net.host) a.hp = Math.max(1, a.hp - 2);
+      addPopup(a.x, a.y + 60, "-2", "#FF8A38", false);
     }
   }
 
@@ -356,7 +451,7 @@
       o.roll = {
         guard: vic.guarding,
         parry: now - vic.guardStart <= 0.18 && now >= vic.parryCd,
-        crit: !(vic.guarding && o.kind === "ult") && Math.random() < 0.18
+        crit: !(vic.guarding && o.kind === "ult") && Math.random() < (passiveOf(atk).crit || 0.18)
       };
       if (net) NET.send({ k: "hit", byHost: !!atk.isPlayer, f: atk.facing, o });
     }
@@ -401,21 +496,28 @@
     // Hidden boss has super armor: only a parry can stagger it
     const armor = vic.hidden ? { stun: vic.stun, state: vic.state, stateTime: vic.stateTime, vx: vic.vx, vy: vic.vy } : null;
     const isCrit = o.roll.crit;
-    const finalDmg = isCrit ? Math.round(o.dmg * 1.45) : o.dmg;
+    const finalDmg = Math.max(1, Math.round((isCrit ? Math.round(o.dmg * 1.45) : o.dmg) * (passiveOf(vic).guard || 1)));
     vic.hp = Math.max(0, vic.hp - finalDmg);
     vic.vx = atk.facing * o.kbX * (isCrit ? 1.18 : 1);
     // Air-juggle boost if opponent is already airborne!
     if (vic.y > 16) vic.vy = Math.max(vic.vy, 340);
     if (o.kbY > 0) vic.vy = Math.max(vic.vy, o.kbY);
-    vic.stun = o.kind === "heavy" || o.kind === "ult" ? 0.38 : 0.22;
+    vic.stun = o.freeze || (o.kind === "heavy" || o.kind === "ult" ? 0.38 : 0.22);
+    vic.frozen = o.freeze || 0;
+    if (!vic.hidden) vic.slow = Math.max(vic.slow, o.slow || 0);
+    if (o.burn) vic.burn = Math.max(vic.burn, o.burn);
+    if (o.drain) {
+      const heal = Math.min(atk.maxHp - atk.hp, Math.round(finalDmg * o.drain));
+      if (heal > 0) { atk.hp += heal; addPopup(atk.x, atk.y + 70, `+${heal}`, "#70A87A", false); }
+    }
     vic.state = "Hurt"; vic.stateTime = 0; vic.flash = 0.13;
     vic.squashX = 1.28; vic.squashY = 0.74;
-    if (armor && vic.hp > 0) { Object.assign(vic, armor); vic.squashX = 1.08; vic.squashY = 0.94; }
+    if (armor && vic.hp > 0) { Object.assign(vic, armor); vic.frozen = 0; vic.squashX = 1.08; vic.squashY = 0.94; }
     camZoom = Math.max(camZoom, isCrit || o.kind === "ult" ? 1.09 : 1.04);
 
     if (o.kind !== "ult") {
-      atk.ult = Math.min(100, atk.ult + (o.kind === "heavy" ? 18 : 11));
-      vic.ult = Math.min(100, vic.ult + 8);
+      atk.ult = Math.min(100, atk.ult + Math.round((o.kind === "heavy" ? 18 : 11) * (passiveOf(atk).gauge || 1)));
+      vic.ult = Math.min(100, vic.ult + Math.round(8 * (passiveOf(vic).gauge || 1)));
     }
 
     if (isCrit) AUDIO.sfx("Crit");
@@ -555,7 +657,7 @@
     winFocus = null; matchEndFn = null; stageOverride = null;
     hideWinQuote();
     fighters = []; particles = []; popups = []; telegraphs = []; drops = [];
-    afterimages = []; slashFX = []; ringFX = []; starbursts = []; beams = [];
+    afterimages = []; slashFX = []; ringFX = []; starbursts = []; beams = []; skillQueue = [];
     comboCount = 0; slowMo = 0; hitstop = 0; shakeTime = 0; chromaFlash = 0; superFlash = 0; camZoom = 1;
     document.getElementById("combo-box").style.display = "none";
     document.getElementById("vs-overlay").classList.remove("open");
@@ -1046,8 +1148,8 @@
     document.getElementById("vs-overlay").classList.remove("open");
     roundTimer = 99; timerAcc = 0;
     document.getElementById("timer-val").textContent = "99";
-    winFocus = null;
-    for (const f of fighters) { f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.team === "A" ? -220 : 220; f.facing = f.team === "A" ? 1 : -1; }
+    winFocus = null; skillQueue = [];
+    for (const f of fighters) { clearStatus(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.team === "A" ? -220 : 220; f.facing = f.team === "A" ? 1 : -1; }
     if (net) net.hist.clear();
     snapCamera();
     phase = "Active"; AUDIO.sfx("Fight"); showBanner(`ROUND ${p1Wins + p2Wins + 1}`, "FIGHT!", 1.1);
@@ -1143,6 +1245,8 @@
 
     if (net) netTick();
 
+    stepSkillQueue(simDt);
+
     // Update Actors
     const p1 = fighters.find(f => f.isPlayer);
     for (const a of fighters) {
@@ -1152,6 +1256,7 @@
       a.invuln = Math.max(0, a.invuln - simDt);
       a.stun = Math.max(0, a.stun - simDt);
       a.flash = Math.max(0, a.flash - simDt);
+      stepStatus(a, simDt);
       a.squashX += (1 - a.squashX) * 0.22;
       a.squashY += (1 - a.squashY) * 0.22;
 
@@ -1196,6 +1301,7 @@
         } else if (!a.isDummy) {
           updateAI(a, simDt);
         }
+        if (a.slow > 0) a.vx *= 0.55;
       } else {
         a.vx *= 0.84;
       }
@@ -1514,6 +1620,37 @@
     }
   }
 
+  // 번개, 불기둥, 얼음 송곳 (원점은 바닥)
+  function drawSkillColumn(bm, alpha) {
+    if (bm.kind === "bolt") {
+      for (const [w, col] of [[16, bm.color], [6, "#FFFFFF"]]) {
+        ctx.strokeStyle = col; ctx.lineWidth = w * alpha + 1; ctx.lineJoin = "miter";
+        ctx.beginPath(); ctx.moveTo(Math.sin(bm.seed) * 40, -620);
+        for (let i = 1; i < 9; i++) ctx.lineTo(Math.sin(bm.seed + i * 2.7) * 34, -620 + i * 69);
+        ctx.lineTo(0, 0); ctx.stroke();
+      }
+      ctx.fillStyle = bm.color; ctx.fillRect(-60 * alpha, -8, 120 * alpha, 10);
+    } else if (bm.kind === "pillar") {
+      const h = 300 * Math.min(1, (1 - alpha) * 3 + 0.3);
+      for (const [w, col, k] of [[84, bm.color, 1], [54, "#FF9A3C", 0.85], [24, "#FFE9A0", 0.65]]) {
+        ctx.fillStyle = col;
+        for (let y = 0; y < h * k; y += 14) {
+          const ww = w * alpha * (1 - y / (h * k) * 0.6);
+          ctx.fillRect(-ww * 0.5 + Math.sin(y * 0.09 + bm.life * 40) * 9, -y - 14, ww, 15);
+        }
+      }
+    } else if (bm.kind === "ice") {
+      const n = 7, grow = Math.min(1, (1 - alpha) * 8);
+      for (let i = 0; i < n; i++) {
+        const x = (i + 0.5) * bm.len / n, h = (60 + ((i * 47) % 70) + i * 6) * Math.min(1, Math.max(0, grow * 1.6 - i * 0.08));
+        ctx.fillStyle = bm.color;
+        ctx.beginPath(); ctx.moveTo(x - 22, 2); ctx.lineTo(x + 8, -h); ctx.lineTo(x + 24, 2); ctx.fill();
+        ctx.fillStyle = "#F2FDFF";
+        ctx.beginPath(); ctx.moveTo(x - 8, 2); ctx.lineTo(x + 8, -h); ctx.lineTo(x + 6, 2); ctx.fill();
+      }
+    }
+  }
+
   // Rendering (Multi-Layer Parallax + Stage Landmarks + Dynamic Shadows + 16-Bit Sprites + VFX)
   function render() {
     const W = canvas.width, H = canvas.height;
@@ -1784,6 +1921,20 @@
       }
       ctx.restore();
 
+      // Frozen: ice block around the fighter
+      if (a.frozen > 0 && a.hp > 0) {
+        const w = 104 * a.scale, h = 140 * a.scale, top = ay - h;
+        ctx.save();
+        ctx.fillStyle = "rgba(120, 228, 255, 0.38)"; ctx.strokeStyle = "#E8FBFF"; ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(ax - w * 0.5, ay + 4); ctx.lineTo(ax - w * 0.42, top + 26); ctx.lineTo(ax - w * 0.12, top);
+        ctx.lineTo(ax + w * 0.30, top + 12); ctx.lineTo(ax + w * 0.5, top + 48); ctx.lineTo(ax + w * 0.46, ay + 4);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,0.55)";
+        ctx.fillRect(ax - w * 0.32, top + 34, 6, 44); ctx.fillRect(ax - w * 0.22, top + 28, 4, 22);
+        ctx.restore();
+      }
+
       // 1P / BOSS Overhead Marker
       if (a.isPlayer) {
         const bob = Math.sin(nowSecFull * 6) * 3;
@@ -1846,6 +1997,7 @@
       ctx.globalAlpha = alpha;
       ctx.translate(bm.x - camX, -bm.y);
       ctx.scale(bm.dir, 1);
+      if (bm.kind) { drawSkillColumn(bm, alpha); ctx.restore(); continue; }
       ctx.fillStyle = bm.color;
       ctx.fillRect(0, -28 * alpha, bm.len, 56 * alpha);
       ctx.fillStyle = "#FFFFFF";
@@ -2048,10 +2200,21 @@
     }
   }
 
+  function renderSkillInfo(id) {
+    const sk = SKILLS.get(id), tx = SKILLS.text;
+    const powers = Object.values(SKILLS.TABLE).map(s => s.power);
+    const pct = Math.round(35 + 65 * (sk.power - Math.min(...powers)) / (Math.max(...powers) - Math.min(...powers)));
+    const row = (key, label, s) => (s ? `<div class="ps-row"><span class="ps-key">${key}</span><div><b>${label} · ${tx(s.name)}</b><p>${tx(s.desc)}</p></div></div>` : "");
+    document.getElementById("p-skills").innerHTML =
+      `<div class="ps-dmg"><span>${tx(SKILLS.UI.dmg)}</span><i><u style="width:${pct}%"></u></i><b>x${sk.power.toFixed(2)}</b></div>` +
+      row("K", tx(SKILLS.UI.heavy), sk.heavy) + row("E", tx(SKILLS.UI.ult), sk.ult) + row("★", tx(SKILLS.UI.passive), sk.passive);
+  }
+
   function selectShopSkin(id) {
     selectedSkin = id;
     const f = getFighterDef(id);
-    document.getElementById("prev-rarity").textContent = `${f.rarity} · ${f.ultStyle}`;
+    document.getElementById("prev-rarity").textContent = f.rarity;
+    renderSkillInfo(id);
     document.getElementById("prev-name").textContent = f.name;
     document.getElementById("prev-desc").textContent = f.desc;
     drawPortrait(document.getElementById("previewCanvas"), id, false, false);
@@ -2187,7 +2350,7 @@
       stage: match.host ? me.stage : match.opp.stage,
       finished: false, lastRx: performance.now(),
       tick: 0, mx: 0, sentMx: 0, sentGuard: false, actSeq: 0, hist: new Map(),
-      remoteMx: 0, remoteGuard: false, remoteFacing: -1, remoteTick: 0, remoteAct: 0
+      remoteMx: 0, remoteGuard: false, remoteFacing: -1, remoteTick: 0, remoteAct: 0, warpSeq: 0
     };
     startMode("Online");
   }
@@ -2290,7 +2453,8 @@
     me.hp = ghp;
     if (m.act >= net.actSeq) me.ult = gult;
     // 내 캐릭터는 바로 움직여 두었으므로, 호스트가 본 시점의 내 위치와 비교해 차이만 보정한다
-    const past = net.hist.get(m.tick);
+    // 순간이동 직후에는 호스트가 그 동작을 처리하기 전까지의 옛 위치로 되돌리지 않는다
+    const past = m.act >= net.warpSeq ? net.hist.get(m.tick) : null;
     if (past) {
       const dx = fix(-gx - past.x);
       const dy = Math.abs(gy - past.y) > 60 ? fix(gy - past.y) : 0;
