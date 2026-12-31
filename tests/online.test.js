@@ -27,7 +27,7 @@ async function openClient(browser, { skin, delay = 0, port }) {
   page.on("console", m => { if (m.text().includes("[GameLoop]")) page.errors.push(m.text()); });
   await page.addInitScript(({ skin, delay, port }) => {
     window.NET_CONFIG = { host: "127.0.0.1", port, path: "/", secure: false, config: { iceServers: [] } };
-    localStorage.setItem("ArcadeFight2D_Standalone_v1", JSON.stringify({ lang: "ko", tutorialDone: true, equippedSkin: skin, ownedSkins: { [skin]: true }, bgmMuted: true, sfxMuted: true }));
+    localStorage.setItem("ArcadeFight2D_Standalone_v1", JSON.stringify({ lang: "ko", tutorialDone: true, introSeen: true, equippedSkin: skin, ownedSkins: { [skin]: true }, bgmMuted: true, sfxMuted: true }));
     if (delay) {
       const send = RTCDataChannel.prototype.send;
       let last = 0;
@@ -38,6 +38,7 @@ async function openClient(browser, { skin, delay = 0, port }) {
       };
     }
   }, { skin, delay, port });
+  await page.route("**/cloud-config.js", r => r.fulfill({ contentType: "text/javascript", body: "" })); // 로그인 화면 없이 시작
   await page.route("**/engine.js", async route => {
     const src = fs.readFileSync(path.join(WWW, "engine.js"), "utf8");
     const end = src.lastIndexOf("})();");

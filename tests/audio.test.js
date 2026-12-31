@@ -19,7 +19,7 @@ async function open(browser, url) {
   page.errors = [];
   page.on("pageerror", e => page.errors.push(String(e)));
   await page.addInitScript(() => {
-    localStorage.setItem("ArcadeFight2D_Standalone_v1", JSON.stringify({ lang: "ko", tutorialDone: true }));
+    localStorage.setItem("ArcadeFight2D_Standalone_v1", JSON.stringify({ lang: "ko", tutorialDone: true, introSeen: true }));
     // Records every sound that starts, with its length and loudness
     window.__S = [];
     const start = AudioBufferSourceNode.prototype.start;
@@ -31,6 +31,7 @@ async function open(browser, url) {
       return start.apply(this, a);
     };
   });
+  await page.route("**/cloud-config.js", r => r.fulfill({ contentType: "text/javascript", body: "" })); // 로그인 화면 없이 시작
   await page.route("**/engine.js", route => {
     const src = fs.readFileSync(path.join(WWW, "engine.js"), "utf8"), end = src.lastIndexOf("})();");
     const hook = "window.__T = { get mode(){return mode}, get phase(){return phase}, set phase(v){phase=v}, get f(){return fighters}, set f(v){fighters=v}, startMode, startLobby, spawnWave, startStoryChapter };\n";

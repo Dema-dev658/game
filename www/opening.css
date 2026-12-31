@@ -1,0 +1,18 @@
+/* 2D ARCADE FIGHT — Opening cinematic */
+#opening { position: absolute; inset: 0; z-index: 65; background: #05030A; display: none; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; }
+#opening.open { display: flex; }
+#opening canvas { flex: none; image-rendering: pixelated; }
+#op-box {
+  position: absolute; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  width: min(860px, calc(100vw - 32px)); padding: 14px 20px 12px; min-height: 96px;
+  background: rgba(26, 22, 48, 0.94);
+}
+#op-who { font-size: 12px; font-weight: 900; color: var(--amber); min-height: 16px; margin-bottom: 6px; }
+#op-who:empty { display: none; }
+#op-who.alert { color: #FF6B7E; } #op-who.elder, #op-who.voice { color: var(--cyan); }
+#op-text { font-size: 16px; line-height: 1.7; font-weight: 800; color: var(--cream); min-height: 27px; word-break: keep-all; overflow-wrap: anywhere; }
+#op-next { font-size: 12px; color: var(--muted); text-align: right; margin-top: 2px; }
+#op-skip { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; }
+@media (max-height: 480px) {
+  #op-box { bottom: 12px; padding: 8px 16px; min-height: 72px; }
+}

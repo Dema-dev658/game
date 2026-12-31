@@ -68,7 +68,7 @@
   let csActive = false, csLines = [], csPos = 0, csChar = 0, csCb = null;
   let tutActive = false, tutStep = 0, tutHits = 0, tutMoved = false, tutJumped = false;
   let pendingTimers = [];
-  let paused = false, deckH = 80;
+  let paused = false, deckH = 80, updateChecked = false;
   const PAUSABLE_MODES = ["Tutorial", "Story", "AI", "1v1", "2v2", "Wave"];
   let winFocus = null, matchEndFn = null, quoteShownAt = 0; // Victory pose + quote
   let stageOverride = null; // Hidden boss arena (does not touch the saved stage)
@@ -861,6 +861,8 @@
     document.getElementById("btn-lobby").style.display = "none";
     renderRoundOrbs();
     updateHUDText();
+    if (window.LOGIN_GATE) window.LOGIN_GATE.check();
+    if (!updateChecked) { updateChecked = true; setTimeout(checkForUpdates, 1200); }
   }
 
   // First-Launch Story Intro + 4-Step Interactive Tutorial
@@ -912,7 +914,8 @@
     }
   }
 
-  function startOpeningStoryTutorial() {
+  // skipIntro: 오프닝 컷신이 같은 이야기를 막 들려준 뒤라면 장로의 인사말을 건너뛴다
+  function startOpeningStoryTutorial(skipIntro) {
     mode = "Tutorial"; phase = "Countdown"; clearArena();
     save.selectedStage = "MidnightStreet";
     document.getElementById("lobby-ui").style.display = "none";
@@ -923,7 +926,7 @@
     snapCamera();
     updateHUDText();
 
-    playCutscene("PROLOGUE · 황혼 마을의 위기", window.GAME_DATA.TUTORIAL_INTRO, () => {
+    const begin = () => {
       // Guarantee both 1P and Training Dummy exist and are positioned cleanly on stage
       if (!fighters.find(f => f.isPlayer)) {
         fighters.push(makeActor({ name: "1P", isPlayer: true, team: "A", skinId: save.equippedSkin, x: -160, facing: 1 }));
@@ -938,7 +941,9 @@
       updateTutorialUI();
       AUDIO.sfx("Fight");
       showBanner("TUTORIAL START!", "기본 기술을 익혀 보세요!", 1.3);
-    });
+    };
+    if (skipIntro) begin();
+    else playCutscene("PROLOGUE · 황혼 마을의 위기", window.GAME_DATA.TUTORIAL_INTRO, begin);
   }
 
   document.getElementById("tut-skip").onclick = () => {
@@ -1093,7 +1098,8 @@
       const me = fighters.find(f => f.isPlayer);
       if (mode === "Lobby" && me) startLobby();
       else updateHUDText();
-    }
+    },
+    welcome() { showBanner("WELCOME!", "좌측 메뉴에서 모드를 선택하세요!", 2.0); }
   };
 
   // Input Handling (Keyboard + Gamepad + Touch Arcade Deck)
@@ -2560,6 +2566,9 @@
     document.getElementById("set-flash").checked = save.hitFlash !== false;
     document.getElementById("set-ai-diff").value = save.aiDifficulty || "normal";
     if (I18N) document.getElementById("set-lang-sel").value = I18N.getLang();
+    const op = document.getElementById("set-opening");
+    op.style.display = OPENING && mode === "Lobby" ? "" : "none";
+    if (OPENING) op.textContent = OPENING.replayLabel();
   }
   function openSettings() {
     AUDIO.sfx("Click");
@@ -2597,8 +2606,10 @@
       store.save();
       updateHUDText(); renderStages();
       if (tutActive) updateTutorialUI();
+      syncSettingsUI();
     }
   };
+  document.getElementById("set-opening").onclick = () => { closeSettings(); OPENING.play(startLobby); };
   document.getElementById("set-reset").onclick = () => {
     AUDIO.sfx("Click");
     save.bgmVol = 14; save.sfxVol = 100;
@@ -2938,16 +2949,20 @@
   }
 
   let loaded = 0, booted = false;
+  const OPENING = window.OPENING;
   function finishBoot() {
     if (booted) return;
+    // 그림이 캐시에서 먼저 끝나도, 뒤에 오는 계정 스크립트까지 읽힌 다음 시작한다
+    if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", finishBoot); return; }
     booted = true;
     resize();
     document.getElementById("load-status").textContent = t("loadDone");
     renderStages();
-    if (!save.tutorialDone) startOpeningStoryTutorial();
-    else startLobby();
+    // 첫 실행 순서: 오프닝 컷신 → 튜토리얼 → 로그인(startLobby 안의 LOGIN_GATE)
+    const enter = fromOpening => { if (!save.tutorialDone) startOpeningStoryTutorial(fromOpening); else startLobby(); };
+    if (OPENING && !save.introSeen) OPENING.play(() => { save.introSeen = true; store.save(); enter(true); });
+    else enter(false);
     setTimeout(() => document.getElementById("loading-screen").classList.add("hide"), 350);
-    setTimeout(checkForUpdates, 1200);
   }
   function onAssetLoad() {
     loaded += 1;
@@ -2955,6 +2970,7 @@
     document.getElementById("load-fill").style.width = `${pct}%`;
     if (loaded >= SHEET_URLS.length) finishBoot();
   }
+  if (OPENING && !save.introSeen) OPENING.load();
   for (const url of SHEET_URLS) {
     const img = new Image();
     images[url] = img;
@@ -2969,6 +2985,7 @@
   const FIXED_DT = 1 / 60;
   // Picks the music from the game state, so every way in or out of a match is covered
   function syncMusic() {
+    if (OPENING && OPENING.isActive()) { AUDIO.setTrack(OPENING.track()); return; }
     if (mode === "Lobby" || mode === "Tutorial") { AUDIO.setTrack("lobby"); return; }
     const boss = stageOverride === "EclipseDojo" || fighters.some(f => f.isBoss && f.hp > 0);
     // The boss theme plays on through the K.O. and victory pose
