@@ -19,7 +19,7 @@ window.GAME_DATA = {
     EnemyRusher:  { id: "EnemyRusher",  name: "고블린 돌진병", sheet: "assets/fighters/sheet_goblin.png", type: "8frame", col: 0, vfx: "#70A87A" },
     EnemyBoss:    { id: "EnemyBoss",    name: "화염 오니 보스", sheet: "assets/fighters/sheet_oni.png", type: "8frame", col: 0, vfx: "#FF4E42" },
     TrainingDummy:{ id: "TrainingDummy",name: "목인 샌드백",   sheet: "assets/fighters/sheet_monsters_boss.png", col: 3, vfx: "#E4F0DC", row2Hurt: true },
-    HiddenBoss:   { id: "HiddenBoss",   name: "일식 마왕",     sheet: "assets/fighters/sheet_hidden_boss.png", col: 0, vfx: "#B67CFF" }
+    HiddenBoss:   { id: "HiddenBoss",   name: "일식 마왕",     sheet: "assets/fighters/sheet_hidden_boss.png", type: "8frame", col: 0, vfx: "#B67CFF" }
   },
   STAGES: [
     { id: "MidnightStreet", name: "황혼 마을", sky: ["#1E1228", "#4A203A", "#A84A42", "#E89852"], sun: "#FFD978", far: "#28182E", mid: "#3A2232", floor: "#784C30", plank: "#54321E", accent: "#EEB25C", weather: "dust" },
