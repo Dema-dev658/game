@@ -1943,7 +1943,7 @@
 
     // Guarantee floor sits cleanly ABOVE the bottom control deck on every screen size!
     const floorY = Math.min(Math.round(H * 0.78), H - deckH - 36);
-    const respScale = W < 760 ? Math.max(0.68, W / 820) : 1.0;
+    const respScale = W < 760 ? Math.max(0.68, W / 820) : Math.max(1, Math.min(W / 1280, H / 720));
     const totalZoom = camZoom * respScale;
     const sx = shakeTime > 0 && save.screenShake !== false ? (Math.random() * 2 - 1) * shakeMag : 0;
     const sy = shakeTime > 0 && save.screenShake !== false ? (Math.random() * 2 - 1) * shakeMag : 0;
