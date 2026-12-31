@@ -90,9 +90,9 @@ window.ACCOUNT = (() => {
   }
   // Auth 오류는 "WEAK_PASSWORD : ..." 형태로도 온다
   const errCode = r => String((r.body && r.body.error && r.body.error.message) || `HTTP_${r.status}`).split(/[ :]/)[0];
-  async function authCall(method, payload) {
+  async function authCall(method, payload, headers) {
     const r = await request(`${AUTH_URL}${method}?key=${encodeURIComponent(CFG.apiKey)}`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+      method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers), body: JSON.stringify(payload)
     });
     if (!r.ok) throw fail(errCode(r));
     return r.body;
@@ -230,7 +230,9 @@ window.ACCOUNT = (() => {
     await openSession(auth, auth.email || email, nickFromToken(auth.idToken) || auth.displayName || "PLAYER");
   }
   function resetPassword(email) {
-    return authCall("sendOobCode", { requestType: "PASSWORD_RESET", email });
+    // 메일도 게임에서 고른 언어로 보낸다
+    const lang = window.I18N ? window.I18N.getLang() : "ko";
+    return authCall("sendOobCode", { requestType: "PASSWORD_RESET", email }, { "X-Firebase-Locale": lang === "zh" ? "zh-CN" : lang });
   }
   async function setNick(nick) {
     const m = meta;
