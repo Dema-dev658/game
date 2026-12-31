@@ -1,0 +1,51 @@
+/* 콤보 도전 모드 */
+[data-mode="Combo"] { --c: #6FE0D0; }
+#combo-panel { position: absolute; top: 84px; left: 50%; transform: translateX(-50%); z-index: 30; width: min(700px, 92vw); display: none; }
+#combo-panel.open { display: block; }
+.combo-on #train-stats { display: none !important; }
+#combo-panel .px-titlebar { gap: 10px; font-size: 13px; }
+.ct-nav { display: flex; gap: 6px; }
+.ct-nav .px-btn { padding: 5px 10px 8px; font-size: 11px; white-space: nowrap; }
+.ct-nav .px-btn:disabled { opacity: 0.35; }
+.ct-steps { position: relative; display: flex; gap: 8px; padding: 10px 12px 8px; overflow-x: auto; scrollbar-width: none; }
+.ct-steps::-webkit-scrollbar { display: none; }
+.ct-step { --k: #C92B45; flex: 1 0 auto; min-width: 54px; padding: 6px 8px 7px; display: flex; flex-direction: column; align-items: center; gap: 3px; background: var(--panel); box-shadow: inset 0 -4px 0 var(--k); font-size: 11px; line-height: 1.2; color: var(--text); white-space: nowrap; }
+.ct-step b { font-size: 16px; }
+.ct-step em { font-style: normal; color: var(--amber); }
+.ct-step small { font-size: 11px; color: var(--cyan); }
+.k-E { --k: var(--amber); } .k-S, .k-D { --k: #7A69C4; }
+.ct-step.now { background: var(--panel-hi); outline: 3px solid var(--amber); }
+.ct-step.done { background: var(--sage-dark); --k: var(--sage); }
+.ct-step.done em, .ct-step.done small { color: #C9FFDF; }
+.ct-bar { height: 6px; margin: 0 12px; background: var(--ink); }
+.ct-bar div { height: 100%; width: 0; background: var(--amber); }
+.ct-msg { padding: 7px 12px 9px; font-size: 12px; text-align: center; color: var(--muted); }
+.ct-msg.bad { color: #FF8A98; } .ct-msg.good { color: #8CFFBE; }
+
+#combo-menu { position: absolute; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(14, 11, 26, 0.80); }
+#combo-menu.open { display: flex; }
+#combo-menu > .px-win { width: min(560px, 92vw); max-height: 92vh; display: flex; flex-direction: column; }
+.ct-sub { padding: 10px 14px 0; font-size: 12px; color: var(--muted); }
+.ct-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px 14px 16px; overflow-y: auto; }
+.ct-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px 6px 10px; }
+.ct-card canvas { width: 84px; height: 84px; image-rendering: pixelated; }
+.ct-name { font-size: 12px; }
+.ct-pips { display: flex; gap: 4px; }
+.ct-pips i { width: 10px; height: 10px; background: var(--ink); }
+.ct-pips i.on { background: var(--sage); }
+.ct-card.active .ct-pips i.on { background: var(--sage-dark); }
+
+@media (max-width: 600px) and (orientation: portrait) {
+  #combo-panel { top: 104px; width: calc(100vw - 24px); }
+  #combo-panel .px-titlebar { flex-wrap: wrap; }
+  .ct-card canvas { width: 64px; height: 64px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #combo-panel { top: 8px; width: min(480px, 58vw); }
+  #combo-panel .px-titlebar { min-height: 0; padding: 4px 8px; font-size: 11px; }
+  .ct-nav .px-btn { padding: 3px 7px 6px; }
+  .ct-steps { padding: 6px 8px 5px; gap: 6px; }
+  .ct-step { padding: 3px 6px 5px; gap: 1px; } .ct-step b { font-size: 12px; }
+  .ct-msg { padding: 3px 8px 5px; font-size: 11px; }
+  .ct-card canvas { width: 48px; height: 48px; }
+}
