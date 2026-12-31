@@ -2967,6 +2967,15 @@
   // Fixed-60Hz Main Loop + Shop Live Preview Animation (crash-safe)
   let lastT = performance.now(), acc = 0;
   const FIXED_DT = 1 / 60;
+  // Picks the music from the game state, so every way in or out of a match is covered
+  function syncMusic() {
+    if (mode === "Lobby" || mode === "Tutorial") { AUDIO.setTrack("lobby"); return; }
+    const boss = stageOverride === "EclipseDojo" || fighters.some(f => f.isBoss && f.hp > 0);
+    // The boss theme plays on through the K.O. and victory pose
+    if (!boss && AUDIO.getTrack() === "boss" && (phase === "KO" || phase === "Over")) return;
+    AUDIO.setTrack(boss ? "boss" : "fight");
+  }
+
   function loop(now) {
     try {
       const dt = Math.min(0.05, (now - lastT) / 1000);
@@ -2983,6 +2992,7 @@
     } catch (err) {
       console.error("[GameLoop]", err);
     }
+    syncMusic();
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);

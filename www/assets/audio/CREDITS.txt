@@ -1,0 +1,2 @@
+bgm/*.mp3, sfx/*.wav: composed and synthesized for 2D Arcade Fight.
+Instrument samples: FluidR3 GM SoundFont, (c) 2000-2002, 2008 Frank Wen, released under the MIT license.
