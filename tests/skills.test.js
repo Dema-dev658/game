@@ -20,8 +20,9 @@ async function open(browser, skin, lang = "ko") {
   page.on("pageerror", e => page.errors.push(String(e)));
   page.on("console", m => { if (m.text().includes("[GameLoop]")) page.errors.push(m.text()); });
   await page.addInitScript(([skin, lang]) => {
-    localStorage.setItem("ArcadeFight2D_Standalone_v1", JSON.stringify({ lang, tutorialDone: true, equippedSkin: skin, ownedSkins: { [skin]: true }, coins: 9999, bgmMuted: true, sfxMuted: true }));
+    localStorage.setItem("ArcadeFight2D_Standalone_v1", JSON.stringify({ lang, tutorialDone: true, introSeen: true, equippedSkin: skin, ownedSkins: { [skin]: true }, coins: 9999, bgmMuted: true, sfxMuted: true }));
   }, [skin, lang]);
+  await page.route("**/cloud-config.js", r => r.fulfill({ contentType: "text/javascript", body: "" })); // 로그인 화면 없이 시작
   await page.route("**/engine.js", route => {
     const src = fs.readFileSync(path.join(WWW, "engine.js"), "utf8"), end = src.lastIndexOf("})();");
     const hook = "window.__T = { get mode(){return mode}, get phase(){return phase}, get f(){return fighters}, set hold(v){dummyHideTimer=v}, power: damagePower };\n";
@@ -38,7 +39,7 @@ async function use(page, key, dist = 90, shot = 0, name = "") {
   await page.evaluate(dist => {
     const [me, d] = __T.f;
     Math.random = () => 0.5; // 치명타 없음
-    Object.assign(d, { x: 150, y: 0, vx: 0, vy: 0, hp: 500, stun: 0, slow: 0, burn: 0, frozen: 0, invuln: 0 });
+    Object.assign(d, { x: 150, y: 0, vx: 0, vy: 0, hp: 500, stun: 0, slow: 0, burn: 0, burnAcc: 0, frozen: 0, invuln: 0 });
     Object.assign(me, { x: 150 - dist, y: 0, vx: 0, vy: 0, facing: 1, ult: 100, atkCd: 0, stun: 0, comboStep: 0, comboReset: 0 });
     __T.hold = 4;
     window.__log = { hits: [], frozen: 0, slow: 0, burn: 0 };

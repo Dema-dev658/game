@@ -9,5 +9,109 @@ service cloud.firestore {
         && request.resource.data.save is string
         && request.resource.data.save.size() < 20000;
     }
+
+    // ---- 온라인 랭킹 (www/ranking.js 와 같은 규칙. 숫자를 바꾸면 양쪽을 함께 바꿀 것) ----
+    // 대전 하나는 rankMatches 문서 하나다. a = 호스트, b = 게스트.
+    // 점수는 두 사람의 보고가 맞을 때만 움직인다. 이긴 쪽은 진 쪽이 'lose'를 적었거나,
+    // 진 쪽이 7분 동안 아무 보고도 하지 않았을 때만 점수를 받는다.
+    function me() { return request.auth.uid; }
+    function rankPath(uid) { return /databases/$(database)/documents/ranks/$(uid); }
+    function matchPath(id) { return /databases/$(database)/documents/rankMatches/$(id); }
+    function validName(n) { return n is string && n.size() >= 1 && n.size() <= 24; }
+
+    function clampDiff(d) { return d > 375 ? 375 : (d < -375 ? -375 : d); }
+    function stake(winner, loser) { return (clampDiff(loser - winner) + 400) / 25; }
+    function afterWin(mine, theirs) { return mine + stake(mine, theirs); }
+    function lossOf(mine, s) { return mine < 1100 ? s / 2 : s; }
+    function floorAt(v) { return v < 800 ? 800 : v; }
+    function afterLoss(mine, theirs) { return floorAt(mine - lossOf(mine, stake(theirs, mine))); }
+
+    // 대전 시작: 내 문서의 cur 를 이번 대전으로 바꾼다. 앞 대전을 정산하기 전에는 새로 시작할 수 없다.
+    function entering(old, next) {
+      return old.cur == '' && next.cur is string && next.cur != ''
+        && next.diff(old).affectedKeys().hasOnly(['name', 'cur'])
+        && (exists(matchPath(next.cur))
+          ? (get(matchPath(next.cur)).data.b == me()
+            && get(matchPath(next.cur)).data.ok == false
+            && getAfter(matchPath(next.cur)).data.ok == true)
+          : getAfter(matchPath(next.cur)).data.a == me());
+    }
+    function counts(old, next, w, l, v) {
+      return next.wins == old.wins + w && next.losses == old.losses + l && next.voids == old.voids + v;
+    }
+    function outcome(old, next, m, mine, their, foe) {
+      return (mine == 'lose'
+          && next.rating == afterLoss(old.rating, foe) && counts(old, next, 0, 1, 0))
+        || (mine == 'win' && (their == 'lose' || (their == '' && request.time > m.at + duration.value(7, 'm')))
+          && next.rating == afterWin(old.rating, foe) && counts(old, next, 1, 0, 0))
+        || ((mine == 'void' || (mine == 'win' && (their == 'win' || their == 'void')))
+          && next.rating == old.rating && counts(old, next, 0, 0, m.ok ? 1 : 0));
+    }
+    function settling(old, next) {
+      let m = getAfter(matchPath(old.cur)).data;
+      return next.cur == ''
+        && next.diff(old).affectedKeys().hasOnly(['name', 'cur', 'rating', 'wins', 'losses', 'voids'])
+        && (m.a == me() ? outcome(old, next, m, m.sa, m.sb, m.rb) : outcome(old, next, m, m.sb, m.sa, m.ra));
+    }
+
+    match /ranks/{uid} {
+      allow read: if request.auth != null;
+      allow delete: if request.auth != null && me() == uid;
+      allow create: if request.auth != null && me() == uid
+        && request.resource.data.keys().hasOnly(['name', 'rating', 'wins', 'losses', 'voids', 'cur'])
+        && validName(request.resource.data.name)
+        && request.resource.data.rating == 1000
+        && request.resource.data.wins == 0
+        && request.resource.data.losses == 0
+        && request.resource.data.voids == 0
+        && request.resource.data.cur == '';
+      allow update: if request.auth != null && me() == uid
+        && validName(request.resource.data.name)
+        && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+          || (resource.data.cur == ''
+            ? entering(resource.data, request.resource.data)
+            : settling(resource.data, request.resource.data)));
+    }
+
+    // 문서 이름은 "작은uid_큰uid_날짜_번호"라서 같은 두 사람의 랭킹전은 하루 5판까지만 만들어진다.
+    function pairOf(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function today() { return int(request.time.toMillis() / 86400000); }
+    function report(m, theirs, mine) {
+      return mine in ['win', 'lose', 'void']
+        && (m.ok || mine == 'void')
+        && (mine != 'win' || request.time > m.at + duration.value(15, 's'))
+        && (mine == 'lose' || theirs != 'win' || request.time <= m.at + duration.value(7, 'm'));
+    }
+    match /rankMatches/{id} {
+      allow get: if request.auth != null
+        && (resource == null || resource.data.a == me() || resource.data.b == me());
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['a', 'b', 'ra', 'rb', 'n', 'at', 'ok', 'sa', 'sb'])
+        && request.resource.data.a == me()
+        && request.resource.data.b is string && request.resource.data.b != me()
+        && request.resource.data.n in [0, 1, 2, 3, 4]
+        && id == pairOf(me(), request.resource.data.b) + '_' + string(today()) + '_' + string(request.resource.data.n)
+        && request.resource.data.ra == get(rankPath(me())).data.rating
+        && request.resource.data.rb is int
+        && request.resource.data.at == request.time
+        && request.resource.data.ok == false
+        && request.resource.data.sa == '' && request.resource.data.sb == ''
+        && getAfter(rankPath(me())).data.cur == id;
+      // 게스트의 참가 확인
+      allow update: if request.auth != null && resource.data.b == me()
+        && resource.data.ok == false && request.resource.data.ok == true
+        && resource.data.sa == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ok'])
+        && request.time < resource.data.at + duration.value(60, 's')
+        && resource.data.rb == get(rankPath(me())).data.rating
+        && getAfter(rankPath(me())).data.cur == id;
+      // 결과 보고: 각자 자기 칸을 한 번만 적는다
+      allow update: if request.auth != null && resource.data.a == me() && resource.data.sa == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sa'])
+        && report(resource.data, resource.data.sb, request.resource.data.sa);
+      allow update: if request.auth != null && resource.data.b == me() && resource.data.sb == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sb'])
+        && report(resource.data, resource.data.sa, request.resource.data.sb);
+    }
   }
 }

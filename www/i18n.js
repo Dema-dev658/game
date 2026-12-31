@@ -9,19 +9,19 @@ window.I18N = (() => {
       pauseResume: "계속하기",
       pauseSettings: "설정",
       pauseLobby: "로비로 나가기",
-      pauseKeys: "1P  A D 이동 · Space 점프 · J 평타 · K 강공 · E 필살 · F 가드 · 왼쪽 Shift 대시\n2P  ← → 이동 · ↑ 점프 · , 평타 · . 강공 · / 필살 · ↓ 가드 · 오른쪽 Shift 대시\nP / Esc 일시정지",
       menu: "MENU",
-      play: "플레이",
+      play: "일반 모드",
+      secPeople: "사람들과 하기",
+      secSolo: "혼자 연습",
+      dummySub: "시간 제한 없이 자유 연습",
       shop: "상점",
       inv: "인벤토리",
       dummy: "샌드백",
-      selectMode: "모드 선택 · SELECT MODE",
-      modeStory: "★ 스토리 모드 (3챕터 컷신)",
-      modeStorySub: "황혼 마을 습격 → 라이벌전 → 화염 오니 최종 결전 (+500 C)",
+      selectMode: "일반 모드 · SELECT MODE",
       mode1v1: "1:1 대전",
-      mode1v1Sub: "로컬 2P · 3판 2선승",
+      mode1v1Sub: "실제 사람과 매칭 · 3판 2선승",
       mode2v2: "2:2 팀전",
-      mode2v2Sub: "아군 AI + 적 AI 2명",
+      mode2v2Sub: "실제 사람과 팀 매칭 · 빈자리는 AI",
       modeAI: "AI 대전",
       modeAISub: "즉시 1:1 연습 매치",
       modeWave: "웨이브 돌파",
@@ -53,13 +53,13 @@ window.I18N = (() => {
       skip: "건너뛰기",
       tutNext: "[SPACE / 클릭] 다음 ▶",
       tut1Title: "TUTORIAL 1 / 4 · 이동 & 덤블링 점프",
-      tut1Msg: "[A / D]로 이동하고 [Space]로 360° 덤블링 점프!",
+      tut1Msg: "[{left} / {right}]로 이동하고 [{jump}]로 360° 덤블링 점프!",
       tut2Title: "TUTORIAL 2 / 4 · 평타 3연타 콤보",
-      tut2Msg: "목인 샌드백 앞에서 [J] 키로 3회 공격!",
+      tut2Msg: "목인 샌드백 앞에서 [{light}] 키로 3회 공격!",
       tut3Title: "TUTORIAL 3 / 4 · 강공격 & 무적 대시",
-      tut3Msg: "[K] 강공격 어퍼컷 또는 [Shift] 무적 대시 사용!",
+      tut3Msg: "[{heavy}] 강공격 어퍼컷 또는 [{dash}] 무적 대시 사용!",
       tut4Title: "TUTORIAL 4 / 4 · 가드 & 패링 자세",
-      tut4Msg: "[F] 키를 눌러 가드(적중 직전 패링) 해보기!",
+      tut4Msg: "[{guard}] 키를 눌러 가드(적중 직전 패링) 해보기!",
       trainStats: "TRAINING STATS",
       loading: "16비트 스프라이트 불러오는 중...",
       loadDone: "준비 완료!",
@@ -69,7 +69,6 @@ window.I18N = (() => {
       updDefaultNotes: "새로운 버그 수정 및 콘텐츠가 업데이트되었습니다.",
       modeLobby: "로비",
       modeTutorial: "튜토리얼",
-      modeStoryTag: "스토리 CH.",
       modeWaveTag: "웨이브 ",
       mode2v2Tag: "2:2 팀전",
       mode1v1Tag: "1:1 대전",
@@ -94,6 +93,7 @@ window.I18N = (() => {
       setShake: "화면 흔들림",
       setDmg: "데미지 숫자 표시",
       setFlash: "타격 플래시",
+      setVoice: "아나운서 목소리",
       setGameplay: "게임플레이",
       setAiDiff: "AI 난이도",
       aiEasy: "쉬움",
@@ -101,17 +101,13 @@ window.I18N = (() => {
       aiHard: "지옥",
       setLang: "언어 (Language)",
       setReset: "기본값 초기화",
-      modeMatch: "🌐 온라인 대전 (실제 플레이어)",
-      modeMatchSub: "자동 매칭 · 친구 방 코드 · 3판 2선승",
-      mmTitle: "🌐 온라인 대전",
       mmSearching: "대전 상대를 찾는 중...",
       mmWaitingReal: "실제 플레이어가 연결될 때까지 대기 중...",
-      mmNoPlayer: "아직 대기 중인 플레이어가 없습니다.\nAI와 플레이 하시겠습니까?",
-      mmAcceptAI: "예, AI와 플레이 하겠습니다",
-      mmDeclineWait: "거절 (실제 사람 대기)",
-      mmCancel: "매칭 취소",
+      mmNoPlayer: "아직 상대가 없습니다. AI와 플레이하시겠습니까?",
+      mmAcceptAI: "예, 바로 AI와 하기",
+      mmDeclineWait: "아니요, 계속 기다리기",
+      mmCancel: "취소",
       modeOnlineTag: "온라인 대전",
-      mmRoomCreate: "친구 방 만들기",
       mmRoomJoin: "입장",
       mmRoomPh: "방 코드",
       mmRoomOpening: "방을 만드는 중...",
@@ -121,26 +117,42 @@ window.I18N = (() => {
       mmBadCode: "방 코드 5자리를 입력해 주세요.",
       mmOffline: "온라인 서버에 연결할 수 없습니다.\n인터넷 연결을 확인해 주세요.",
       netOppLeft: "상대가 나갔습니다 · +50 C",
-      netLost: "상대와 연결이 끊겼습니다"
+      netLost: "상대와 연결이 끊겼습니다",
+      modeFriend: "친구랑 하기",
+      modeFriendSub: "방 코드로 1:1, 2:2 · 한 컴퓨터에서 둘이 하기",
+      mmTitle1: "1:1 상대 찾기",
+      mmTitle2: "2:2 팀 찾기",
+      mmFriendTitle: "친구랑 하기",
+      mmRoom1: "친구와 1:1",
+      mmRoom2: "친구와 2:2",
+      mmFriendHint: "방을 만들거나 친구의 방 코드를 입력하세요.",
+      mmGathering: "사람이 모이는 중입니다. 네 명이 되면 시작합니다.",
+      mmStart: "지금 시작 (빈자리는 AI)",
+      mmRoomCreate1: "1:1 방 만들기",
+      mmRoomCreate2: "2:2 방 만들기",
+      mmLocal: "한 컴퓨터에서 둘이 하기",
+      mmRoomClosed: "방이 닫혔습니다.",
+      netSeatAI: "나가서 AI가 대신 싸웁니다",
+      netHostLeft: "방장이 나가 대전이 끝났습니다"
     },
     en: {
       pauseTitle: "PAUSED",
       pauseResume: "Resume",
       pauseSettings: "Settings",
       pauseLobby: "Quit to Lobby",
-      pauseKeys: "1P  A D move · Space jump · J light · K heavy · E super · F guard · Left Shift dash\n2P  ← → move · ↑ jump · , light · . heavy · / super · ↓ guard · Right Shift dash\nP / Esc pause",
       menu: "MENU",
-      play: "Play",
+      play: "Normal Mode",
+      secPeople: "With other people",
+      secSolo: "Solo practice",
+      dummySub: "Free practice, no time limit",
       shop: "Shop",
       inv: "Inventory",
       dummy: "Dummy",
-      selectMode: "SELECT MODE",
-      modeStory: "★ Story Mode (3 Chapters)",
-      modeStorySub: "Twilight Raid → Rooftop Rival → Oni Boss (+500 C)",
+      selectMode: "NORMAL MODE",
       mode1v1: "1v1 Versus",
-      mode1v1Sub: "Local 2P · Best of 3",
+      mode1v1Sub: "Matched with real players · Best of 3",
       mode2v2: "2v2 Team",
-      mode2v2Sub: "Ally AI + 2 Enemy AIs",
+      mode2v2Sub: "Team up with real players · AI fills gaps",
       modeAI: "AI Duel",
       modeAISub: "Instant 1v1 Match",
       modeWave: "Wave Rush",
@@ -172,13 +184,13 @@ window.I18N = (() => {
       skip: "Skip",
       tutNext: "[SPACE / Click] Next ▶",
       tut1Title: "TUTORIAL 1 / 4 · Move & Flip Jump",
-      tut1Msg: "Move with [A / D] and press [Space] to somersault jump!",
+      tut1Msg: "Move with [{left} / {right}] and press [{jump}] to somersault jump!",
       tut2Title: "TUTORIAL 2 / 4 · 3-Hit Combo",
-      tut2Msg: "Hit the Training Dummy 3 times with [J]!",
+      tut2Msg: "Hit the Training Dummy 3 times with [{light}]!",
       tut3Title: "TUTORIAL 3 / 4 · Heavy & Invuln Dash",
-      tut3Msg: "Use [K] Heavy Uppercut or [Shift] Invincible Dash!",
+      tut3Msg: "Use [{heavy}] Heavy Uppercut or [{dash}] Invincible Dash!",
       tut4Title: "TUTORIAL 4 / 4 · Guard & Parry",
-      tut4Msg: "Hold [F] to Guard (time it right for Perfect Parry)!",
+      tut4Msg: "Hold [{guard}] to Guard (time it right for Perfect Parry)!",
       trainStats: "TRAINING STATS",
       loading: "Loading 16-bit sprites...",
       loadDone: "Ready!",
@@ -188,7 +200,6 @@ window.I18N = (() => {
       updDefaultNotes: "New bug fixes and content updates are available.",
       modeLobby: "Lobby",
       modeTutorial: "Tutorial",
-      modeStoryTag: "Story CH.",
       modeWaveTag: "Wave ",
       mode2v2Tag: "2v2 Team",
       mode1v1Tag: "1v1 Versus",
@@ -213,6 +224,7 @@ window.I18N = (() => {
       setShake: "Screen Shake",
       setDmg: "Damage Popups",
       setFlash: "Hit Flash",
+      setVoice: "Announcer",
       setGameplay: "Gameplay",
       setAiDiff: "AI Difficulty",
       aiEasy: "Easy",
@@ -220,17 +232,13 @@ window.I18N = (() => {
       aiHard: "Hard",
       setLang: "Language",
       setReset: "Reset Defaults",
-      modeMatch: "🌐 Online Versus",
-      modeMatchSub: "Auto match · Friend room code · Best of 3",
-      mmTitle: "🌐 ONLINE VERSUS",
       mmSearching: "Searching for an opponent...",
       mmWaitingReal: "Waiting until a real player connects...",
-      mmNoPlayer: "No players are waiting right now.\nWould you like to play against AI?",
-      mmAcceptAI: "Yes, play with AI",
-      mmDeclineWait: "Decline (Wait for real player)",
+      mmNoPlayer: "No opponent yet. Play against AI instead?",
+      mmAcceptAI: "Yes, play AI now",
+      mmDeclineWait: "No, keep waiting",
       mmCancel: "Cancel",
       modeOnlineTag: "Online",
-      mmRoomCreate: "Create Room",
       mmRoomJoin: "Join",
       mmRoomPh: "CODE",
       mmRoomOpening: "Creating a room...",
@@ -240,26 +248,42 @@ window.I18N = (() => {
       mmBadCode: "Enter the 5-character room code.",
       mmOffline: "Cannot reach the online server.\nPlease check your internet connection.",
       netOppLeft: "Opponent left · +50 C",
-      netLost: "Connection to opponent lost"
+      netLost: "Connection to opponent lost",
+      modeFriend: "Play with a Friend",
+      modeFriendSub: "1v1 or 2v2 by room code · 2P on one computer",
+      mmTitle1: "FINDING A 1v1 OPPONENT",
+      mmTitle2: "FINDING A 2v2 TEAM",
+      mmFriendTitle: "PLAY WITH A FRIEND",
+      mmRoom1: "1v1 WITH A FRIEND",
+      mmRoom2: "2v2 WITH FRIENDS",
+      mmFriendHint: "Create a room or enter your friend's room code.",
+      mmGathering: "Players are gathering. The match starts at four.",
+      mmStart: "Start now (AI fills gaps)",
+      mmRoomCreate1: "Create 1v1 Room",
+      mmRoomCreate2: "Create 2v2 Room",
+      mmLocal: "2 Players on This Computer",
+      mmRoomClosed: "The room was closed.",
+      netSeatAI: "left. AI takes over.",
+      netHostLeft: "The host left, so the match ended"
     },
     ja: {
       pauseTitle: "ポーズ",
       pauseResume: "つづける",
       pauseSettings: "設定",
       pauseLobby: "ロビーに戻る",
-      pauseKeys: "1P  A D 移動 · Space ジャンプ · J 弱 · K 強 · E 必殺 · F ガード · 左Shift ダッシュ\n2P  ← → 移動 · ↑ ジャンプ · , 弱 · . 強 · / 必殺 · ↓ ガード · 右Shift ダッシュ\nP / Esc ポーズ",
       menu: "メニュー",
-      play: "プレイ",
+      play: "通常モード",
+      secPeople: "みんなと対戦",
+      secSolo: "ひとりで練習",
+      dummySub: "時間制限なしで自由に練習",
       shop: "ショップ",
       inv: "インベントリ",
       dummy: "サンドバッグ",
-      selectMode: "モード選択 · SELECT MODE",
-      modeStory: "★ ストーリーモード (3章)",
-      modeStorySub: "黄昏の村襲撃 → 屋上ライバル → 炎鬼最終決戦 (+500 C)",
+      selectMode: "通常モード · SELECT MODE",
       mode1v1: "1:1 対戦",
-      mode1v1Sub: "ローカル2P · 2本先取",
+      mode1v1Sub: "実際のプレイヤーとマッチング · 2本先取",
       mode2v2: "2:2 チーム戦",
-      mode2v2Sub: "味方AI + 敵AI 2体",
+      mode2v2Sub: "実際のプレイヤーとチーム戦 · 空きはAI",
       modeAI: "AI 対戦",
       modeAISub: "即席1:1バトル",
       modeWave: "ウェーブ突破",
@@ -291,13 +315,13 @@ window.I18N = (() => {
       skip: "スキップ",
       tutNext: "[SPACE / クリック] 次へ ▶",
       tut1Title: "TUTORIAL 1 / 4 · 移動 & 宙返りジャンプ",
-      tut1Msg: "[A / D]で移動し、[Space]で360°宙返りジャンプ！",
+      tut1Msg: "[{left} / {right}]で移動し、[{jump}]で360°宙返りジャンプ！",
       tut2Title: "TUTORIAL 2 / 4 · 3連コンボ",
-      tut2Msg: "サンドバッグの前で[J]を3回押して攻撃！",
+      tut2Msg: "サンドバッグの前で[{light}]を3回押して攻撃！",
       tut3Title: "TUTORIAL 3 / 4 · 強攻撃 & 無敵ダッシュ",
-      tut3Msg: "[K]強攻撃または[Shift]無敵ダッシュを使おう！",
+      tut3Msg: "[{heavy}]強攻撃または[{dash}]無敵ダッシュを使おう！",
       tut4Title: "TUTORIAL 4 / 4 · ガード & パリィ",
-      tut4Msg: "[F]キーでガード(直前でジャストパリィ)！",
+      tut4Msg: "[{guard}]キーでガード(直前でジャストパリィ)！",
       trainStats: "TRAINING STATS",
       loading: "16ビットスプライト読込中...",
       loadDone: "準備完了！",
@@ -307,7 +331,6 @@ window.I18N = (() => {
       updDefaultNotes: "新しいバグ修正とコンテンツが追加されました。",
       modeLobby: "ロビー",
       modeTutorial: "チュートリアル",
-      modeStoryTag: "ストーリー CH.",
       modeWaveTag: "ウェーブ ",
       mode2v2Tag: "2:2 チーム戦",
       mode1v1Tag: "1:1 対戦",
@@ -332,6 +355,7 @@ window.I18N = (() => {
       setShake: "画面シェイク",
       setDmg: "ダメージ表示",
       setFlash: "ヒットフラッシュ",
+      setVoice: "アナウンサーの声",
       setGameplay: "ゲームプレイ",
       setAiDiff: "AI難易度",
       aiEasy: "簡単",
@@ -339,17 +363,13 @@ window.I18N = (() => {
       aiHard: "地獄",
       setLang: "言語 (Language)",
       setReset: "初期設定に戻す",
-      modeMatch: "🌐 オンライン対戦",
-      modeMatchSub: "自動マッチ · フレンド部屋コード · 2本先取",
-      mmTitle: "🌐 オンライン対戦",
       mmSearching: "対戦相手を検索中...",
       mmWaitingReal: "実プレイヤーの接続を待機中...",
-      mmNoPlayer: "現在、待機中のプレイヤーがいません。\nAIと対戦しますか？",
-      mmAcceptAI: "はい、AIとプレイします",
-      mmDeclineWait: "拒否 (実プレイヤー待機)",
+      mmNoPlayer: "まだ相手がいません。AIと対戦しますか？",
+      mmAcceptAI: "はい、すぐAIと対戦",
+      mmDeclineWait: "いいえ、待ち続ける",
       mmCancel: "キャンセル",
       modeOnlineTag: "オンライン",
-      mmRoomCreate: "部屋を作る",
       mmRoomJoin: "入室",
       mmRoomPh: "コード",
       mmRoomOpening: "部屋を作成中...",
@@ -359,26 +379,42 @@ window.I18N = (() => {
       mmBadCode: "5文字の部屋コードを入力してください。",
       mmOffline: "オンラインサーバーに接続できません。\nインターネット接続を確認してください。",
       netOppLeft: "相手が退出しました · +50 C",
-      netLost: "相手との接続が切れました"
+      netLost: "相手との接続が切れました",
+      modeFriend: "友達と遊ぶ",
+      modeFriendSub: "部屋コードで1:1、2:2 · 1台で2人プレイ",
+      mmTitle1: "1:1 対戦相手を検索",
+      mmTitle2: "2:2 チームを検索",
+      mmFriendTitle: "友達と遊ぶ",
+      mmRoom1: "友達と1:1",
+      mmRoom2: "友達と2:2",
+      mmFriendHint: "部屋を作るか、友達の部屋コードを入力してください。",
+      mmGathering: "プレイヤーが集まっています。4人で開始します。",
+      mmStart: "今すぐ開始 (空きはAI)",
+      mmRoomCreate1: "1:1の部屋を作る",
+      mmRoomCreate2: "2:2の部屋を作る",
+      mmLocal: "1台のPCで2人プレイ",
+      mmRoomClosed: "部屋が閉じられました。",
+      netSeatAI: "が退出し、AIが交代します",
+      netHostLeft: "ホストが退出したため終了しました"
     },
     zh: {
       pauseTitle: "暂停",
       pauseResume: "继续",
       pauseSettings: "设置",
       pauseLobby: "返回大厅",
-      pauseKeys: "1P  A D 移动 · Space 跳跃 · J 轻击 · K 重击 · E 必杀 · F 防御 · 左Shift 冲刺\n2P  ← → 移动 · ↑ 跳跃 · , 轻击 · . 重击 · / 必杀 · ↓ 防御 · 右Shift 冲刺\nP / Esc 暂停",
       menu: "菜单",
-      play: "开始游戏",
+      play: "普通模式",
+      secPeople: "与他人对战",
+      secSolo: "单人练习",
+      dummySub: "不限时自由练习",
       shop: "商店",
       inv: "背包",
       dummy: "木人桩",
-      selectMode: "选择模式 · SELECT MODE",
-      modeStory: "★ 剧情模式 (3章过场)",
-      modeStorySub: "黄昏村袭击 → 雨夜屋顶 → 炎鬼最终决战 (+500 C)",
+      selectMode: "普通模式 · SELECT MODE",
       mode1v1: "1v1 对战",
-      mode1v1Sub: "本地2P · 三局两胜",
+      mode1v1Sub: "与真实玩家匹配 · 三局两胜",
       mode2v2: "2v2 组队",
-      mode2v2Sub: "友军AI + 2名敌军AI",
+      mode2v2Sub: "与真实玩家组队 · 空位由AI补上",
       modeAI: "AI 对战",
       modeAISub: "快速1v1练习",
       modeWave: "波次挑战",
@@ -410,13 +446,13 @@ window.I18N = (() => {
       skip: "跳过",
       tutNext: "[SPACE / 点击] 下一句 ▶",
       tut1Title: "TUTORIAL 1 / 4 · 移动与空翻跳",
-      tut1Msg: "按 [A / D] 移动，按 [Space] 进行360°空翻跳！",
+      tut1Msg: "按 [{left} / {right}] 移动，按 [{jump}] 进行360°空翻跳！",
       tut2Title: "TUTORIAL 2 / 4 · 轻击3连招",
-      tut2Msg: "在木人桩前按 [J] 攻击3次！",
+      tut2Msg: "在木人桩前按 [{light}] 攻击3次！",
       tut3Title: "TUTORIAL 3 / 4 · 重击与无敌冲刺",
-      tut3Msg: "使用 [K] 重击或 [Shift] 无敌冲刺！",
+      tut3Msg: "使用 [{heavy}] 重击或 [{dash}] 无敌冲刺！",
       tut4Title: "TUTORIAL 4 / 4 · 格挡与弹反",
-      tut4Msg: "按住 [F] 格挡（命中瞬间可完美弹反）！",
+      tut4Msg: "按住 [{guard}] 格挡（命中瞬间可完美弹反）！",
       trainStats: "TRAINING STATS",
       loading: "正在加载16位像素素材...",
       loadDone: "准备就绪！",
@@ -426,7 +462,6 @@ window.I18N = (() => {
       updDefaultNotes: "已发布新的Bug修复与内容更新。",
       modeLobby: "大厅",
       modeTutorial: "教程",
-      modeStoryTag: "剧情 CH.",
       modeWaveTag: "波次 ",
       mode2v2Tag: "2v2 组队",
       mode1v1Tag: "1v1 对战",
@@ -451,6 +486,7 @@ window.I18N = (() => {
       setShake: "画面震动",
       setDmg: "伤害数字显示",
       setFlash: "受击闪白",
+      setVoice: "播报员语音",
       setGameplay: "游戏性",
       setAiDiff: "AI 难度",
       aiEasy: "简单",
@@ -458,17 +494,13 @@ window.I18N = (() => {
       aiHard: "地狱",
       setLang: "语言 (Language)",
       setReset: "恢复默认",
-      modeMatch: "🌐 在线对战",
-      modeMatchSub: "自动匹配 · 好友房间码 · 三局两胜",
-      mmTitle: "🌐 在线对战",
       mmSearching: "正在寻找对手...",
       mmWaitingReal: "正在等待真实玩家连接...",
-      mmNoPlayer: "当前没有等待中的玩家。\n是否与 AI 进行对战？",
-      mmAcceptAI: "是，与 AI 对战",
-      mmDeclineWait: "拒绝（继续等待真人）",
-      mmCancel: "取消匹配",
+      mmNoPlayer: "暂时没有对手。要和AI对战吗？",
+      mmAcceptAI: "是，马上和AI对战",
+      mmDeclineWait: "不，继续等待",
+      mmCancel: "取消",
       modeOnlineTag: "在线对战",
-      mmRoomCreate: "创建房间",
       mmRoomJoin: "加入",
       mmRoomPh: "房间码",
       mmRoomOpening: "正在创建房间...",
@@ -478,7 +510,23 @@ window.I18N = (() => {
       mmBadCode: "请输入5位房间码。",
       mmOffline: "无法连接在线服务器。\n请检查网络连接。",
       netOppLeft: "对手已离开 · +50 C",
-      netLost: "与对手的连接已断开"
+      netLost: "与对手的连接已断开",
+      modeFriend: "和好友一起玩",
+      modeFriendSub: "用房间码1v1、2v2 · 同一台电脑双人",
+      mmTitle1: "寻找1v1对手",
+      mmTitle2: "寻找2v2队伍",
+      mmFriendTitle: "和好友一起玩",
+      mmRoom1: "和好友1v1",
+      mmRoom2: "和好友2v2",
+      mmFriendHint: "创建房间，或输入好友的房间码。",
+      mmGathering: "玩家正在集合，满四人即开始。",
+      mmStart: "立即开始（空位由AI补上）",
+      mmRoomCreate1: "创建1v1房间",
+      mmRoomCreate2: "创建2v2房间",
+      mmLocal: "同一台电脑双人对战",
+      mmRoomClosed: "房间已关闭。",
+      netSeatAI: "已离开，由AI接替",
+      netHostLeft: "房主已离开，对战结束"
     }
   };
 
@@ -504,7 +552,8 @@ window.I18N = (() => {
     return cur;
   }
   function t(key) {
-    return (DICT[cur] && DICT[cur][key]) || (DICT.ko && DICT.ko[key]) || key;
+    const s = (DICT[cur] && DICT[cur][key]) || (DICT.ko && DICT.ko[key]) || key;
+    return window.CONTROLS ? window.CONTROLS.fill(s) : s; // {light} 같은 자리에 지금 키를 넣는다
   }
 
   function applyDOM() {
@@ -520,9 +569,14 @@ window.I18N = (() => {
     setText("lbl-shop", "shop");
     setText("lbl-inv", "inv");
     setText("lbl-dummy", "dummy");
+    setText("lbl-dummy-sub", "dummySub");
+    setText("lbl-sec-people", "secPeople");
+    setText("lbl-sec-solo", "secSolo");
+    setText("lbl-sec-diff", "setAiDiff");
+    setText("diff-easy", "aiEasy");
+    setText("diff-normal", "aiNormal");
+    setText("diff-hard", "aiHard");
     setText("lbl-select-mode", "selectMode");
-    setText("lbl-mode-story", "modeStory");
-    setText("lbl-mode-story-sub", "modeStorySub");
     setText("lbl-mode-1v1", "mode1v1");
     setText("lbl-mode-1v1-sub", "mode1v1Sub");
     setText("lbl-mode-2v2", "mode2v2");
@@ -541,8 +595,8 @@ window.I18N = (() => {
     setText("upd-title", "updTitle");
     setText("upd-download", "updBtn");
     setText("upd-later", "updLater");
-    setText("lbl-mode-match", "modeMatch");
-    setText("lbl-mode-match-sub", "modeMatchSub");
+    setText("lbl-mode-friend", "modeFriend");
+    setText("lbl-mode-friend-sub", "modeFriendSub");
     setText("lbl-settings-title", "settingsTitle");
     setText("lbl-set-audio", "setAudio");
     setText("lbl-set-bgm", "setBgmVol");
@@ -552,6 +606,7 @@ window.I18N = (() => {
     setText("lbl-set-shake", "setShake");
     setText("lbl-set-dmg", "setDmg");
     setText("lbl-set-flash", "setFlash");
+    setText("lbl-set-voice", "setVoice");
     setText("lbl-set-game", "setGameplay");
     setText("lbl-set-aidiff", "setAiDiff");
     setText("lbl-set-lang", "setLang");
@@ -560,28 +615,31 @@ window.I18N = (() => {
     setText("pause-resume", "pauseResume");
     setText("pause-settings", "pauseSettings");
     setText("pause-lobby", "pauseLobby");
-    setText("pause-keys", "pauseKeys");
-    setText("lbl-mm-title", "mmTitle");
+    setText("mm-ask", "mmNoPlayer");
+    setText("mm-start", "mmStart");
+    setText("mm-room-1", "mmRoomCreate1");
+    setText("mm-room-2", "mmRoomCreate2");
+    setText("mm-local", "mmLocal");
     setText("mm-yes", "mmAcceptAI");
     setText("mm-no", "mmDeclineWait");
     setText("mm-cancel", "mmCancel");
-    setText("mm-room-create", "mmRoomCreate");
     setText("mm-room-join", "mmRoomJoin");
     const roomInput = document.getElementById("mm-room-input");
     if (roomInput) roomInput.placeholder = t("mmRoomPh");
 
-    const setBtn = (id, labelKey, keyTxt) => {
+    const setBtn = (id, labelKey) => {
       const el = document.getElementById(id);
-      if (el) el.innerHTML = `<i class="act-ic"></i><span class="act-lb">${t(labelKey)}</span><kbd>${keyTxt}</kbd>`;
+      if (el) el.innerHTML = `<i class="act-ic"></i><span class="act-lb">${t(labelKey)}</span><kbd></kbd>`;
     };
-    setBtn("btn-left", "btnLeft", "A");
-    setBtn("btn-right", "btnRight", "D");
-    setBtn("btn-j", "btnLight", "J");
-    setBtn("btn-k", "btnHeavy", "K");
-    setBtn("btn-e", "btnUlt", "E");
-    setBtn("btn-f", "btnGuard", "F");
-    setBtn("btn-sh", "btnDash", "Sh");
-    setBtn("btn-sp", "btnJump", "Sp");
+    setBtn("btn-left", "btnLeft");
+    setBtn("btn-right", "btnRight");
+    setBtn("btn-j", "btnLight");
+    setBtn("btn-k", "btnHeavy");
+    setBtn("btn-e", "btnUlt");
+    setBtn("btn-f", "btnGuard");
+    setBtn("btn-sh", "btnDash");
+    setBtn("btn-sp", "btnJump");
+    if (window.CONTROLS) window.CONTROLS.relabel();
   }
 
   return { ORDER, LABELS, DICT, detectLang, setLang, getLang, nextLang, t, applyDOM };

@@ -1,18 +1,18 @@
 // 2D ARCADE FIGHT — Data, Story Cutscenes & Persistent Save
 window.GAME_DATA = {
-  APP_VERSION: "2.10.1",
+  APP_VERSION: "3.0.0",
   GITHUB_REPO: "Dema-dev658/game",
   RELEASES_URL: "https://github.com/Dema-dev658/game/releases/latest",
   FIGHTERS: [
-    { id: "Default", name: "기본 파이터", rarity: "일반", price: 0, ultStyle: "파동 충격파", vfx: "#F4EFE6", desc: "균형 잡힌 정권 스트레이트 파이터", sheet: "assets/fighters/sheet_default.png", type: "8frame" },
-    { id: "InkRonin", name: "먹물 로닌", rarity: "희귀", price: 300, ultStyle: "돌진 참격", vfx: "#D4DCF0", desc: "날카로운 발도술(이아이) 참격 검객", sheet: "assets/fighters/sheet_inkronin.png", type: "8frame" },
-    { id: "CyberNinja", name: "사이버 닌자", rarity: "희귀", price: 500, ultStyle: "돌진 참격", vfx: "#FF56B4", desc: "쌍 네온 단검을 휘두르는 고속 닌자", sheet: "assets/fighters/sheet_cyberninja.png", type: "8frame" },
-    { id: "ShadowBrawler", name: "그림자 격투가", rarity: "희귀", price: 600, ultStyle: "돌진 참격", vfx: "#B67CFF", desc: "보랏빛 그림자 클로로 적을 베어내는 암살자", sheet: "assets/fighters/sheet_shadowbrawler.png", type: "8frame" },
-    { id: "FrostKnight", name: "서리 기사", rarity: "영웅", price: 800, ultStyle: "파동 충격파", vfx: "#78E4FF", desc: "빙결 대검으로 전방을 가르는 기사", sheet: "assets/fighters/sheet_frostknight.png", type: "8frame" },
-    { id: "CrimsonStriker", name: "크림슨 스트라이커", rarity: "영웅", price: 900, ultStyle: "파동 충격파", vfx: "#FF5844", desc: "화염 승룡 어퍼컷을 구사하는 열혈 격투가", sheet: "assets/fighters/sheet_crimsonstriker.png", type: "8frame" },
-    { id: "ThunderMonk", name: "번개 승려", rarity: "영웅", price: 1100, ultStyle: "돌진 참격", vfx: "#FFE05C", desc: "뇌격 장풍으로 적을 제압하는 무승", sheet: "assets/fighters/sheet_thundermonk.png", type: "8frame" },
-    { id: "MechaBoxer", name: "메카 복서", rarity: "전설", price: 1400, ultStyle: "파동 충격파", vfx: "#FF9240", desc: "로켓 부스터 파워 펀치를 날리는 강철 복서", sheet: "assets/fighters/sheet_mechaboxer.png", type: "8frame" },
-    { id: "GoldenChamp", name: "골든 챔피언", rarity: "전설", price: 1500, ultStyle: "파동 충격파", vfx: "#F5C463", desc: "황금 글러브 파워 훅의 무패 챔피언", sheet: "assets/fighters/sheet_goldenchamp.png", type: "8frame" }
+    { id: "Default", name: "기본 파이터", rarity: "일반", price: 0, ultStyle: "파동 충격파", vfx: "#F4EFE6", desc: "균형 잡힌 정권 스트레이트 파이터", sheet: "assets/fighters/sheet_default.png", type: "8frame", ext: "assets/fighters/ext_default.png" },
+    { id: "InkRonin", name: "먹물 로닌", rarity: "희귀", price: 300, ultStyle: "돌진 참격", vfx: "#D4DCF0", desc: "날카로운 발도술(이아이) 참격 검객", sheet: "assets/fighters/sheet_inkronin.png", type: "8frame", ext: "assets/fighters/ext_inkronin.png" },
+    { id: "CyberNinja", name: "사이버 닌자", rarity: "희귀", price: 500, ultStyle: "돌진 참격", vfx: "#FF56B4", desc: "쌍 네온 단검을 휘두르는 고속 닌자", sheet: "assets/fighters/sheet_cyberninja.png", type: "8frame", ext: "assets/fighters/ext_cyberninja.png" },
+    { id: "ShadowBrawler", name: "그림자 격투가", rarity: "희귀", price: 600, ultStyle: "돌진 참격", vfx: "#B67CFF", desc: "보랏빛 그림자 클로로 적을 베어내는 암살자", sheet: "assets/fighters/sheet_shadowbrawler.png", type: "8frame", ext: "assets/fighters/ext_shadowbrawler.png" },
+    { id: "FrostKnight", name: "서리 기사", rarity: "영웅", price: 800, ultStyle: "파동 충격파", vfx: "#78E4FF", desc: "빙결 대검으로 전방을 가르는 기사", sheet: "assets/fighters/sheet_frostknight.png", type: "8frame", ext: "assets/fighters/ext_frostknight.png" },
+    { id: "CrimsonStriker", name: "크림슨 스트라이커", rarity: "영웅", price: 900, ultStyle: "파동 충격파", vfx: "#FF5844", desc: "화염 승룡 어퍼컷을 구사하는 열혈 격투가", sheet: "assets/fighters/sheet_crimsonstriker.png", type: "8frame", ext: "assets/fighters/ext_crimsonstriker.png" },
+    { id: "ThunderMonk", name: "번개 승려", rarity: "영웅", price: 1100, ultStyle: "돌진 참격", vfx: "#FFE05C", desc: "뇌격 장풍으로 적을 제압하는 무승", sheet: "assets/fighters/sheet_thundermonk.png", type: "8frame", ext: "assets/fighters/ext_thundermonk.png" },
+    { id: "MechaBoxer", name: "메카 복서", rarity: "전설", price: 1400, ultStyle: "파동 충격파", vfx: "#FF9240", desc: "로켓 부스터 파워 펀치를 날리는 강철 복서", sheet: "assets/fighters/sheet_mechaboxer.png", type: "8frame", ext: "assets/fighters/ext_mechaboxer.png" },
+    { id: "GoldenChamp", name: "골든 챔피언", rarity: "전설", price: 1500, ultStyle: "파동 충격파", vfx: "#F5C463", desc: "황금 글러브 파워 훅의 무패 챔피언", sheet: "assets/fighters/sheet_goldenchamp.png", type: "8frame", ext: "assets/fighters/ext_goldenchamp.png" }
   ],
   MONSTERS: {
     EnemyMelee:   { id: "EnemyMelee",   name: "강철 골렘",    sheet: "assets/fighters/sheet_golem.png", type: "8frame", col: 0, vfx: "#E8A856" },
@@ -46,51 +46,7 @@ window.GAME_DATA = {
     { speaker: "마을 장로", side: "right", skin: "InkRonin", text: "훌륭하오! 이제 어떤 강적이 와도 충분히 맞설 수 있겠소!" },
     { speaker: "SYSTEM", side: "left", skin: "PLAYER", text: "★ 튜토리얼 완료! 보상 +100 C 지급 · 로비로 이동합니다! ★" }
   ],
-  STORY_CHAPTERS: [
-    {
-      chapter: 1, title: "CHAPTER 1 · 황혼 마을의 습격", stage: "MidnightStreet",
-      intro: [
-        { speaker: "마을 장로", side: "right", skin: "InkRonin", text: "큰일이오! 일식 도장의 화염 오니 군단이 황혼 마을까지 쳐들어왔소!" },
-        { speaker: "플레이어", side: "left", skin: "PLAYER", text: "걱정 마세요. 마을을 어지럽히는 녀석들은 제 주먹으로 전부 정리하겠습니다!" },
-        { speaker: "고블린 돌진병", side: "right", monster: "EnemyRusher", text: "키히힛! 네가 여기 수호자냐? 강철 골렘 형님과 함께 박살 내주마!" }
-      ],
-      enemies: [
-        { name: "고블린 돌진병", monsterKey: "EnemyRusher", x: 240, maxHp: 65 },
-        { name: "강철 골렘", monsterKey: "EnemyMelee", x: 350, maxHp: 90 }
-      ],
-      reward: 80
-    },
-    {
-      chapter: 2, title: "CHAPTER 2 · 빗속 옥상의 라이벌", stage: "RooftopRain",
-      intro: [
-        { speaker: "사이버 닌자", side: "right", skin: "CyberNinja", text: "거기 멈춰. 오니 보스에게 가려면 먼저 나를 넘어서야 할 거다." },
-        { speaker: "플레이어", side: "left", skin: "PLAYER", text: "오니의 편에 선 건가? 그렇다면 봐주지 않겠다!" },
-        { speaker: "사이버 닌자", side: "right", skin: "CyberNinja", text: "후후, 패링(F)과 대시(Shift)가 통할지 시험해 보지. 덤벼라!" }
-      ],
-      enemies: [
-        { name: "사이버 닌자", skinId: "CyberNinja", x: 230, maxHp: 120 },
-        { name: "먹물 로닌", skinId: "InkRonin", x: 340, maxHp: 110 }
-      ],
-      reward: 120
-    },
-    {
-      chapter: 3, title: "FINAL CHAPTER · 일식 도장의 패왕", stage: "EclipseDojo",
-      intro: [
-        { speaker: "화염 오니 보스", side: "right", monster: "EnemyBoss", text: "크하하하! 내 부하들을 뚫고 여기까지 오다니, 제법 배짱이 두둑하구나!" },
-        { speaker: "플레이어", side: "left", skin: "PLAYER", text: "여기서 끝이다, 화염 오니! 네 폭주를 완전히 멈춰주마!" },
-        { speaker: "화염 오니 보스", side: "right", monster: "EnemyBoss", text: "바닥의 붉은 경고선(!)이 뜨면 각오해라! 내 화염 금쇄봉으로 날려버리겠다!" }
-      ],
-      enemies: [
-        { name: "화염 오니 보스", monsterKey: "EnemyBoss", isBoss: true, x: 290, maxHp: 260 }
-      ],
-      outro: [
-        { speaker: "화염 오니 보스", side: "right", monster: "EnemyBoss", text: "크윽... 이런 패기와 타격감이라니... 내가 완벽히 패배했다..." },
-        { speaker: "플레이어", side: "left", skin: "PLAYER", text: "드디어 끝났어! 황혼 마을에 다시 평화가 찾아왔다!" },
-        { speaker: "SYSTEM", side: "left", skin: "PLAYER", text: "★ STORY COMPLETE! 보상 +300 C & [아케이드 영웅] 칭호 해금! ★" }
-      ],
-      reward: 300
-    }
-  ]
+  STORY_CHAPTERS: [] // 스토리 내용은 story.js 에 있다 (qa-tests/run_qa.js 가 이 목록을 읽는다)
 };
 
 window.SAVE_STORE = (() => {
@@ -102,35 +58,45 @@ window.SAVE_STORE = (() => {
     equippedTitle: "",
     ownedTitles: {},
     selectedStage: "MidnightStreet",
+    daily: {},
     stats: { wins: 0, bestWave: 0, parries: 0, maxCombo: 0, streak: 0, storyClears: 0, hiddenBossClears: 0 },
+    combo: {}, // 콤보 도전에서 깬 과제 { 파이터 id: { 과제 번호: true } }
     crtEnabled: true,
     bgmMuted: false,
     sfxMuted: false,
     bgmVol: 14,
     sfxVol: 100,
+    announcer: true,
     screenShake: true,
     showDamage: true,
     hitFlash: true,
     aiDifficulty: "normal",
     tutorialDone: false,
+    introSeen: false,
+    endings: {}, // 본 파이터 엔딩
+    story: { q: 0, ends: {} }, // 스토리에서 끝낸 임무 수와 받은 결말 보상 (story.js)
+    controls: {}, // 바꾼 조작 키 (controls.js)
+    restoredAt: 0, // 마지막으로 백업을 되돌린 시각 (backup.js)
     lang: ""
   };
   let data = JSON.parse(JSON.stringify(defaults));
+  let broken = false, raw = null;
   try {
-    const raw = localStorage.getItem(KEY);
+    raw = localStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       data = Object.assign({}, defaults, parsed);
       data.ownedSkins = Object.assign({ Default: true }, parsed.ownedSkins || {});
       data.ownedTitles = Object.assign({}, parsed.ownedTitles || {});
       data.stats = Object.assign({}, defaults.stats, parsed.stats || {});
+      data.daily = Object.assign({}, parsed.daily || {});
     }
-  } catch (_) {}
+  } catch (_) { broken = !!raw; } // 저장 파일이 깨졌으면 backup.js 가 마지막 백업에서 살린다
 
-  let saveHook = null;
+  const saveHooks = [];
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {}
-    if (saveHook) saveHook();
+    for (const cb of saveHooks) cb();
   }
   function checkAchievements(onUnlock) {
     for (const t of window.GAME_DATA.TITLES) {
@@ -144,6 +110,7 @@ window.SAVE_STORE = (() => {
   return {
     get: () => data, save, checkAchievements,
     defaults: () => JSON.parse(JSON.stringify(defaults)),
-    onSave: cb => { saveHook = cb; }
+    broken,
+    onSave: cb => { saveHooks.push(cb); }
   };
 })();

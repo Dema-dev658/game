@@ -181,7 +181,7 @@ html, body {
 .ps-dmg u { display: block; height: 100%; background: var(--amber); }
 .ps-row { display: flex; gap: 8px; font-size: 12px; line-height: 1.35; }
 .ps-row p { margin: 1px 0 0; font-size: 11px; color: var(--muted); }
-.ps-key { flex: none; width: 20px; height: 20px; display: grid; place-items: center; background: var(--amber); color: var(--ink); font-weight: 900; font-size: 11px; }
+.ps-key { flex: none; min-width: 20px; padding: 0 3px; height: 20px; display: grid; place-items: center; background: var(--amber); color: var(--ink); font-weight: 900; font-size: 11px; }
 #previewCanvas { flex: none; width: 128px; height: 128px; image-rendering: pixelated; background: #120D18; border: 2px solid var(--wood); }
 
 /* Bottom Arcade Control Deck (PC Key Visual + Mobile Touch) */
@@ -290,8 +290,21 @@ html, body {
 }
 .mm-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); }
 #mm-code { font-size: 34px; font-weight: 900; letter-spacing: 8px; color: #78D8FF; user-select: text; }
-.mm-room { display: flex; gap: 8px; width: 100%; border-top: 1px solid rgba(228,240,220,0.35); padding-top: 12px; }
-.mm-room .px-btn { flex: 1 1 auto; justify-content: center; white-space: nowrap; }
+#mm-overlay { flex-direction: column; gap: 12px; }
+#mm-actions { width: min(520px, 94vw); padding: 14px; flex-direction: column; gap: 12px; }
+#mm-ask { font-size: 15px; font-weight: 900; color: var(--amber); text-align: center; word-break: keep-all; }
+#mm-status { font-size: 15px; font-weight: 900; color: var(--amber); text-align: center; white-space: pre-line; word-break: keep-all; }
+#mm-roster { font-size: 13px; text-align: center; word-break: break-word; }
+#mm-meta { font-size: 12px; color: var(--muted); }
+#mm-roster:empty, #mm-meta:empty { display: none; }
+#mm-friend { width: 100%; }
+.mm-row { display: flex; gap: 8px; width: 100%; }
+#mm-friend .mm-row { margin-bottom: 8px; }
+.mm-row .px-btn { flex: 1 1 0; justify-content: center; }
+#mm-start, #mm-local, #mm-cancel { width: 100%; justify-content: center; }
+#mm-cancel { border-color: var(--rose); }
+@media (pointer: coarse) { #mm-local { display: none; } }
+@media (max-height: 480px) { #mm-body { padding: 10px 14px; gap: 7px; } #mm-actions { padding: 9px; gap: 8px; } .mm-radar { width: 44px; height: 44px; } }
 #mm-room-input { flex: 1 1 90px; min-width: 0; width: 90px; background: var(--ink); color: var(--text); border: 2px solid var(--cream); padding: 6px 8px; font-size: 15px; font-weight: 900; text-align: center; text-transform: uppercase; }
 @keyframes radarPulse {
   from { transform: scale(0.35); opacity: 1; }

@@ -5,6 +5,7 @@
 
   const TEXT = {
     ko: {
+      gateTitle: "로그인하고 시작하기", gateNote: "처음 한 번만 로그인하면 됩니다. 그 뒤에는 인터넷이 없어도 게임할 수 있습니다.", gateSkip: "이번에는 로그인 없이 시작", gateDown: "지금은 서버에 연결할 수 없어 로그인 없이 시작할 수 있습니다. 다음에 켤 때 다시 안내합니다.",
       login: "로그인", signup: "회원가입", account: "계정", email: "이메일", pw: "비밀번호", pwNew: "비밀번호 (8자 이상)", pw2: "비밀번호 확인",
       nick: "닉네임 (2~12자)", save: "저장", forgot: "비밀번호 찾기", back: "로그인으로 돌아가기", sendReset: "재설정 메일 보내기",
       note: "로그인하면 코인, 스킨, 기록이 다른 기기에서도 이어집니다. 이메일은 로그인과 비밀번호 찾기에만 씁니다.",
@@ -18,6 +19,7 @@
       e_UNSYNCED: "저장하지 못한 진행이 있습니다. 지금 로그아웃하면 그 진행은 사라집니다.", e_OTHER: "처리하지 못했습니다. 잠시 후 다시 해 주세요."
     },
     en: {
+      gateTitle: "Log in to start", gateNote: "You only need to log in once. After that you can play without internet.", gateSkip: "Start without logging in this time", gateDown: "The server can't be reached right now, so you can start without logging in. We'll ask again next time.",
       login: "Log in", signup: "Sign up", account: "Account", email: "Email", pw: "Password", pwNew: "Password (8+ characters)", pw2: "Confirm password",
       nick: "Nickname (2-12 characters)", save: "Save", forgot: "Forgot password", back: "Back to log in", sendReset: "Send reset email",
       note: "Log in to keep your coins, skins and records on every device. Your email is used only for login and password reset.",
@@ -31,6 +33,7 @@
       e_UNSYNCED: "Some progress could not be saved. Logging out now will lose it.", e_OTHER: "Something went wrong. Try again later."
     },
     ja: {
+      gateTitle: "ログインして始める", gateNote: "ログインは最初の一度だけです。その後はインターネットがなくても遊べます。", gateSkip: "今回はログインせずに始める", gateDown: "今はサーバーに接続できないため、ログインせずに始められます。次回の起動時にもう一度ご案内します。",
       login: "ログイン", signup: "新規登録", account: "アカウント", email: "メールアドレス", pw: "パスワード", pwNew: "パスワード (8文字以上)", pw2: "パスワード確認",
       nick: "ニックネーム (2~12文字)", save: "保存", forgot: "パスワードを忘れた", back: "ログインに戻る", sendReset: "再設定メールを送る",
       note: "ログインすると、コイン・スキン・記録を他の端末でも引き継げます。メールはログインとパスワード再設定にのみ使います。",
@@ -44,6 +47,7 @@
       e_UNSYNCED: "保存できていない進行があります。今ログアウトすると失われます。", e_OTHER: "処理できませんでした。しばらくしてからお試しください。"
     },
     zh: {
+      gateTitle: "登录后开始", gateNote: "只需登录一次，之后没有网络也能游玩。", gateSkip: "本次不登录直接开始", gateDown: "目前无法连接服务器，可以不登录直接开始。下次启动时会再次提示。",
       login: "登录", signup: "注册", account: "账号", email: "邮箱", pw: "密码", pwNew: "密码（至少8位）", pw2: "确认密码",
       nick: "昵称（2~12个字符）", save: "保存", forgot: "忘记密码", back: "返回登录", sendReset: "发送重置邮件",
       note: "登录后，金币、皮肤和记录可在其他设备上继续使用。邮箱仅用于登录和找回密码。",
@@ -59,6 +63,8 @@
   };
   const L = k => (TEXT[I18N ? I18N.getLang() : "ko"] || TEXT.ko)[k];
   const CRED = ["INVALID_LOGIN_CREDENTIALS", "INVALID_PASSWORD", "EMAIL_NOT_FOUND", "MISSING_PASSWORD"];
+  // 사용자가 고칠 수 있는 오류. 이 밖의 실패는 서버나 네트워크 문제로 본다
+  const USER_ERRORS = [...CRED, "EMAIL_EXISTS", "INVALID_EMAIL", "MISSING_EMAIL", "WEAK_PASSWORD", "USER_DISABLED", "UNSYNCED"];
   const errText = e => {
     if (!e.code) console.error("[Account]", e);
     return CRED.includes(e.code) ? L("e_CRED") : (L(`e_${e.code}`) || L("e_OTHER"));
@@ -82,7 +88,9 @@
   overlay.append(el("div", { id: "acc-modal", className: "px-win" },
     el("div", { className: "px-titlebar" }, title, el("button", { type: "button", className: "px-close", id: "acc-close", textContent: "X", onclick: click(close) })),
     body));
-  document.getElementById("game-wrap").append(overlay);
+  const wrap = document.getElementById("game-wrap");
+  wrap.append(overlay);
+  wrap.addEventListener("scroll", () => { wrap.scrollTop = 0; }); // overflow: clip 을 모르는 구형 WebView
   // 입력 중인 글자가 게임 조작키로 들어가지 않게 한다
   for (const type of ["keydown", "keyup"]) {
     overlay.addEventListener(type, e => {
@@ -98,7 +106,42 @@
     if (ACC.isExpired()) setMsg(L("expired"));
     overlay.classList.add("open");
   }
-  function close() { if (!busy) overlay.classList.remove("open"); }
+  function close() { if (!busy && !gated()) overlay.classList.remove("open"); }
+
+  // ---- Login gate ----------------------------------------------------------
+  // 이 기기에 계정이 없으면 로비에서 로그인을 요구한다. 한 번 로그인하면 기기에 남으므로 오프라인에서도 통과한다.
+  // 서버나 네트워크가 안 될 때는 이번 실행만 로그인 없이 들어갈 수 있다.
+  let bypassed = false, serverDown = false;
+  const gated = () => !bypassed && !ACC.getUser() && !ACC.isExpired();
+  const canBypass = () => gated() && (serverDown || navigator.onLine === false);
+  const bypassBox = el("div", { id: "acc-bypass" });
+  function syncGate() {
+    const on = gated();
+    overlay.classList.toggle("gate", on);
+    title.textContent = L(on ? "gateTitle" : "account");
+    bypassBox.replaceChildren(...(canBypass() ? [
+      el("div", { className: "acc-note", textContent: L("gateDown") }),
+      button(L("gateSkip"), () => { if (busy) return; bypassed = true; syncGate(); close(); window.GAME_UI.welcome(); })
+    ] : []));
+  }
+  function checkGate() {
+    if (!gated()) return;
+    document.getElementById("play-panel").classList.remove("open");
+    if (!busy) show("signup");
+    syncGate();
+    overlay.classList.add("open");
+  }
+  // 로그인이나 가입이 끝난 뒤: 첫 화면이었다면 바로 로비로, 아니면 계정 화면으로
+  function signedIn(wasGated) {
+    show("profile");
+    if (wasGated) { close(); window.GAME_UI.welcome(); }
+  }
+  window.LOGIN_GATE = { check: checkGate, isGated: gated };
+  for (const type of ["online", "offline"]) window.addEventListener(type, () => { if (overlay.classList.contains("open")) syncGate(); });
+  // 로그인 창 뒤의 로비가 키 입력에 반응하지 않게 한다
+  window.addEventListener("keydown", e => {
+    if (overlay.classList.contains("open") && !overlay.contains(e.target)) e.stopImmediatePropagation();
+  }, true);
 
   let msgEl = null;
   function setMsg(text, ok) { msgEl.textContent = text; msgEl.classList.toggle("ok", !!ok); }
@@ -108,8 +151,8 @@
     const ctrls = [...body.querySelectorAll("button, input")].filter(c => !c.disabled);
     ctrls.forEach(c => { c.disabled = true; });
     try { await fn(); }
-    catch (e) { setMsg(errText(e)); return e; }
-    finally { busy = false; ctrls.forEach(c => { c.disabled = false; }); }
+    catch (e) { if (!USER_ERRORS.includes(e.code)) serverDown = true; setMsg(errText(e)); return e; }
+    finally { busy = false; ctrls.forEach(c => { c.disabled = false; }); syncGate(); }
   }
   const submitBtn = text => el("button", { type: "submit", className: "px-btn active acc-wide", textContent: text });
   const button = (text, fn, cls) => el("button", { type: "button", className: cls || "px-btn acc-wide", textContent: text, onclick: click(fn) });
@@ -126,8 +169,8 @@
     view = next;
     msgEl = el("div", { className: "acc-msg" });
     msgEl.setAttribute("role", "status");
-    title.textContent = L("account");
-    body.replaceChildren(...VIEWS[view]());
+    body.replaceChildren(...VIEWS[view](), bypassBox);
+    syncGate();
   }
 
   function confirmForceLogout() {
@@ -146,13 +189,14 @@
       const email = emailField(), pw = field(L("pw"), { type: "password", autocomplete: "current-password", maxLength: 128 });
       body.onsubmit = async e => {
         e.preventDefault();
-        if (!await run(() => ACC.signIn(email.input.value.trim(), pw.input.value))) show("profile");
+        const wasGated = gated();
+        if (!await run(() => ACC.signIn(email.input.value.trim(), pw.input.value))) signedIn(wasGated);
       };
       return [
         ...(ACC.isExpired() ? [] : [tabs()]), email.node, pw.node, msgEl, submitBtn(L("login")),
         el("div", { className: "acc-links" }, button(L("forgot"), () => show("reset"), "acc-link"),
           ...(ACC.isExpired() ? [button(L("logout"), logout, "acc-link danger")] : [])),
-        el("div", { className: "acc-note", textContent: L("note") })
+        el("div", { className: "acc-note", textContent: L(gated() ? "gateNote" : "note") })
       ];
     },
     signup() {
@@ -166,9 +210,10 @@
         if (!validNick(n)) return setMsg(L("e_NICK"));
         if (pw.input.value.length < 8) return setMsg(L("e_WEAK_PASSWORD"));
         if (pw.input.value !== pw2.input.value) return setMsg(L("e_PW2"));
-        if (!await run(() => ACC.signUp(email.input.value.trim(), pw.input.value, n))) show("profile");
+        const wasGated = gated();
+        if (!await run(() => ACC.signUp(email.input.value.trim(), pw.input.value, n))) signedIn(wasGated);
       };
-      return [tabs(), nick.node, email.node, pw.node, pw2.node, msgEl, submitBtn(L("signup")), el("div", { className: "acc-note", textContent: L("note") })];
+      return [tabs(), nick.node, email.node, pw.node, pw2.node, msgEl, submitBtn(L("signup")), el("div", { className: "acc-note", textContent: L(gated() ? "gateNote" : "note") })];
     },
     reset() {
       const email = emailField();
@@ -217,10 +262,11 @@
   btn.onclick = click(open);
   function syncButton() { const u = ACC.getUser(); lbl.textContent = u ? u.nick : L("login"); }
   ACC.onChange(syncButton);
+  ACC.onChange(u => { if (u) bypassed = false; else checkGate(); });
   if (I18N) {
     const setLang = I18N.setLang, nextLang = I18N.nextLang;
-    I18N.setLang = (...a) => { const r = setLang(...a); syncButton(); return r; };
-    I18N.nextLang = (...a) => { const r = nextLang(...a); syncButton(); return r; };
+    I18N.setLang = (...a) => { const r = setLang(...a); syncButton(); if (gated() && !busy && overlay.classList.contains("open")) show(view); return r; };
+    I18N.nextLang = (...a) => { const r = nextLang(...a); syncButton(); if (gated() && !busy && overlay.classList.contains("open")) show(view); return r; };
   }
   syncButton();
 })();

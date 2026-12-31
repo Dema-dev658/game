@@ -38,3 +38,9 @@
   #side-menu .px-icon, #side-menu .acc-icon { zoom: 0.8; }
   #lobby-ui { top: 46%; }
 }
+/* 첫 로그인 화면: 닫을 수 없다 */
+#acc-overlay.gate #acc-close { display: none; }
+#acc-bypass { display: flex; flex-direction: column; gap: 8px; }
+#acc-bypass:empty { display: none; }
+/* 입력칸에 초점이 갈 때 게임 화면 전체가 위로 밀리지 않게 한다 */
+#game-wrap { overflow: clip; }

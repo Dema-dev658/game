@@ -1,0 +1,49 @@
+/* 2D ARCADE FIGHT — 최근 3경기 리플레이 */
+#m-replay { --c: #F08BC0; }
+.rp-icon { width: 42px; height: 42px; flex-shrink: 0; position: relative; background: var(--ink); }
+.rp-icon::after { content: ""; position: absolute; left: 14px; top: 10px; border: 11px solid transparent; border-left: 17px solid #F08BC0; border-right: 0; }
+
+/* 재생 중에는 조작판과 로비를 숨긴다. 조작판은 바닥 높이 계산에 쓰이므로 자리만 남긴다 */
+.replay-on #lobby-ui, .replay-on #train-stats, .replay-on #btn-lobby, .replay-on #btn-pause, .replay-on #btn-settings, .replay-on #btn-lang { display: none !important; }
+.replay-on #top-center { display: flex !important; }
+.replay-on #control-deck { visibility: hidden; pointer-events: none; }
+
+#replay-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 40; width: min(820px, calc(100vw - 24px)); display: none; align-items: center; gap: 10px; padding: 10px 12px; }
+.replay-on #replay-bar { display: flex; }
+#replay-bar .px-btn { justify-content: center; min-width: 48px; min-height: 40px; padding: 7px 10px 10px; font-size: 12px; white-space: nowrap; }
+#replay-bar input { flex: 1; min-width: 60px; height: 32px; accent-color: var(--amber); cursor: pointer; }
+.rp-time { font-size: 12px; color: var(--cream); white-space: nowrap; }
+
+#replay-menu { position: absolute; inset: 0; z-index: 74; display: none; align-items: center; justify-content: center; background: rgba(14, 11, 26, 0.80); }
+#replay-menu.open { display: flex; }
+#replay-menu > .px-win { width: min(620px, 94vw); max-height: 92vh; display: flex; flex-direction: column; }
+.rp-sub { padding: 12px 16px 0; font-size: 12px; color: var(--muted); word-break: keep-all; }
+.rp-list { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 16px; overflow-y: auto; }
+.rp-empty { padding: 28px 12px; font-size: 13px; line-height: 1.6; text-align: center; color: var(--muted); word-break: keep-all; }
+.rp-card { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--panel); }
+.rp-faces { display: flex; align-items: center; width: 196px; flex-shrink: 0; justify-content: center; }
+.rp-faces canvas { width: 68px; height: 68px; image-rendering: pixelated; }
+.rp-faces canvas + canvas { margin-left: -30px; }
+.rp-faces b { font-size: 12px; color: var(--amber); }
+.rp-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.rp-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; color: var(--muted); }
+.rp-top b { font-size: 15px; color: var(--amber); } .rp-top b.win { color: #8CFFBE; } .rp-top b.lose { color: #FF8A98; }
+.rp-names { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-when { font-size: 11px; color: var(--muted); }
+.rp-watch { white-space: nowrap; min-height: 40px; }
+
+@media (max-width: 600px) {
+  #replay-bar { flex-wrap: wrap; justify-content: center; gap: 8px; }
+  #replay-bar input { flex: 1 0 calc(100% - 100px); order: -2; }
+  .rp-time { order: -1; }
+  #replay-bar .px-btn { flex: 1; padding: 7px 4px 10px; }
+  .rp-card { flex-wrap: wrap; gap: 6px 10px; }
+  .rp-faces { width: 124px; } .rp-faces canvas { width: 44px; height: 44px; }
+  .rp-info { flex: 1 0 calc(100% - 140px); }
+  .rp-watch { width: 100%; justify-content: center; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #replay-bar { bottom: 6px; padding: 5px 10px; }
+  .rp-card { padding: 4px 10px; } .rp-faces canvas { width: 48px; height: 48px; } .rp-faces { width: 140px; }
+  .rp-info { gap: 3px; }
+}
