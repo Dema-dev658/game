@@ -166,7 +166,7 @@ async function online(browser) {
     });
     if (x.id !== "wind" && x.id !== "train") {
       await until(guest, () => !!__T.G.state());
-      await guest.evaluate(() => { const s = __T.G.state().p.s[0]; window.__hold = setInterval(() => { const me = __T.f[0], dx = s - me.x; const k = dx > 14 ? "KeyD" : dx < -14 ? "KeyA" : null; for (const c of ["KeyA", "KeyD"]) window.dispatchEvent(new KeyboardEvent(c === k ? "keydown" : "keyup", { code: c, key: c, bubbles: true })); }, 16); });
+      await guest.evaluate(() => { const x0 = __T.f[0].x, s = [...__T.G.state().p.s].sort((m, n) => Math.abs(m - x0) - Math.abs(n - x0))[0]; /* 먼 자리는 상대에게 막혀 제때 못 갈 수 있어 가장 가까운 자리로 간다 */ window.__hold = setInterval(() => { const me = __T.f[0], dx = s - me.x; const k = dx > 14 ? "KeyD" : dx < -14 ? "KeyA" : null; for (const c of ["KeyA", "KeyD"]) window.dispatchEvent(new KeyboardEvent(c === k ? "keydown" : "keyup", { code: c, key: c, bubbles: true })); }, 16); });
     }
     await until(host, () => __T.G.state() === null);
     await guest.evaluate(() => { clearInterval(window.__hold); for (const c of ["KeyA", "KeyD"]) window.dispatchEvent(new KeyboardEvent("keyup", { code: c, key: c, bubbles: true })); });
