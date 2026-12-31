@@ -114,7 +114,7 @@
     const p1El = document.getElementById("p1-orbs");
     const p2El = document.getElementById("p2-orbs");
     if (!p1El || !p2El) return;
-    if (mode !== "AI" && mode !== "1v1" && mode !== "Online") {
+    if ((mode !== "AI" && mode !== "1v1" && mode !== "Online") || (net && net.team)) {
       p1El.innerHTML = "";
       p2El.innerHTML = "";
       return;
@@ -130,6 +130,8 @@
       isPlayer: !!opts.isPlayer,
       isP2Local: !!opts.isP2Local,
       isRemote: !!opts.isRemote,
+      seat: opts.seat || 0, rem: null,          // 온라인 자리 번호와, 다른 기기가 보내온 입력
+      homeX: opts.x || 0,
       isDummy: !!opts.isDummy,
       isBoss: !!opts.isBoss,
       team: opts.team || "A",
@@ -149,10 +151,49 @@
       aiGuard: 0, aiBack: 0, aiChain: 0, aiReact: false,
       mx: 0, bufKind: null, bufT: 0, lunge: 0, lungeAtk: null, gpGuard: false,
       hidden: !!opts.hidden, enraged: false, chargeT: 0, blinkX: 0, patIdx: 0,
-      winPose: false, winT: 0,
+      winPose: false, winT: 0, down: false, downT: 0, downRot: 0, downHits: 0,
       scale: opts.scale || (opts.isBoss ? 1.38 : 1.0),
       title: opts.title || ""
     };
+  }
+
+  // Defeat fall, measured from each "Hurt" frame: [lying angle, reach below the centre at 0, 1/3, 2/3 and all of it]
+  // (reach is a share of the sprite size; 3% of the pixels may sink into the floor)
+  const DOWN_FIT = {
+    Default: [1.82, 0.46, 0.44, 0.35, 0.2], InkRonin: [1.29, 0.46, 0.34, 0.27, 0.17], CyberNinja: [1.08, 0.46, 0.36, 0.32, 0.26],
+    ShadowBrawler: [1.33, 0.46, 0.38, 0.31, 0.22], FrostKnight: [1.82, 0.46, 0.44, 0.4, 0.23], CrimsonStriker: [1.15, 0.46, 0.39, 0.33, 0.28],
+    ThunderMonk: [1.26, 0.46, 0.38, 0.33, 0.23], MechaBoxer: [1.29, 0.46, 0.39, 0.32, 0.25], GoldenChamp: [1.12, 0.46, 0.38, 0.34, 0.26],
+    EnemyMelee: [1.26, 0.46, 0.39, 0.33, 0.3], EnemyRusher: [1.26, 0.46, 0.38, 0.31, 0.2], EnemyBoss: [1.29, 0.46, 0.37, 0.31, 0.25],
+    HiddenBoss: [1.82, 0.46, 0.38, 0.34, 0.25]
+  };
+  const downFit = a => DOWN_FIT[a.monsterKey || a.skinId] || DOWN_FIT.Default;
+  // Lying bodies are drawn a little flatter so they rest on the floor
+  const downFlat = a => 1 - 0.2 * Math.min(1, a.downRot / downFit(a)[0]);
+  function downLift(a) {
+    const t = downFit(a), p = Math.min(2.999, Math.max(0, a.downRot / t[0] * 3)), i = Math.floor(p);
+    return (t[i + 1] + (t[i + 2] - t[i + 1]) * (p - i)) * downFlat(a);
+  }
+  // Tip over in the air, hit the floor back first, bounce once and stay down
+  function stepDown(a, dt) {
+    if (!a.down) { a.down = true; a.downT = 0; a.downRot = 0.16; a.downHits = 0; a.somersault = 0; a.guarding = false; a.aiTele = 0; }
+    a.state = "Hurt"; a.downT += dt;
+    a.vy -= GRAVITY * dt;
+    a.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x + a.vx * dt));
+    a.y += a.vy * dt;
+    const grounded = a.y <= GROUND_Y;
+    a.downRot = Math.min(downFit(a)[0], a.downRot + dt * (grounded ? 14 : 3.6));
+    a.vx *= Math.pow(grounded ? 0.0004 : 0.45, dt);
+    if (!grounded) return;
+    a.y = GROUND_Y;
+    if (a.downHits < 2 && a.vy < -60) {
+      a.downHits += 1;
+      a.vy = a.downHits === 1 ? Math.min(230, -a.vy * 0.34) : 0;
+      a.squashX = a.downHits === 1 ? 0.80 : 0.92; a.squashY = a.downHits === 1 ? 1.10 : 1.03;
+      AUDIO.sfx("Land");
+      for (const side of [-1, 1]) for (let i = 0; i < (a.downHits === 1 ? 6 : 3); i++) {
+        particles.push({ x: a.x + side * (20 + Math.random() * 40), y: 5, vx: side * (60 + Math.random() * 140), vy: 50 + Math.random() * 90, life: 0.34, max: 0.34, color: "rgba(236,244,228,0.6)", sz: 6 });
+      }
+    } else a.vy = 0;
   }
 
   // Victory pose: sprite frame + body offset for the winner at time winT
@@ -294,7 +335,7 @@
 
   // Combat Execution
   function performAttack(atk, kind) {
-    if (phase !== "Active" || atk.stun > 0 || atk.atkCd > 0) return;
+    if (phase !== "Active" || atk.hp <= 0 || atk.stun > 0 || atk.atkCd > 0) return;
     if (kind === "ult" && atk.ult < 100) return;
     netSendAct(atk, kind);
 
@@ -472,7 +513,7 @@
         parry: now - vic.guardStart <= 0.18 && now >= vic.parryCd,
         crit: !(vic.guarding && o.kind === "ult") && Math.random() < (passiveOf(atk).crit || 0.18)
       };
-      if (net) NET.send({ k: "hit", byHost: !!atk.isPlayer, f: atk.facing, o });
+      if (net) NET.send({ k: "hit", a: atk.seat, v: vic.seat, f: atk.facing, o });
     }
 
     if (vic.guarding && o.kind !== "ult") {
@@ -596,7 +637,7 @@
   }
 
   function doJump(a) {
-    if (paused || phase !== "Active" || a.stun > 0 || a.jumpsUsed >= 2) return;
+    if (paused || phase !== "Active" || a.hp <= 0 || a.stun > 0 || a.jumpsUsed >= 2) return;
     netSendAct(a, "jump");
     if (tutActive && tutStep === 0 && a.isPlayer) {
       tutJumped = true;
@@ -615,7 +656,7 @@
   }
 
   function doDash(a) {
-    if (paused || phase !== "Active" || a.stun > 0 || a.dashCd > 0) return;
+    if (paused || phase !== "Active" || a.hp <= 0 || a.stun > 0 || a.dashCd > 0) return;
     netSendAct(a, "dash");
     if (tutActive && tutStep === 2 && a.isPlayer) nextTutorialStep();
     a.dashTimer = 0.16; a.invuln = 0.16; a.dashCd = 0.85;
@@ -626,7 +667,7 @@
   }
 
   function startGuard(a) {
-    if (!a || paused || phase !== "Active" || a.stun > 0) return;
+    if (!a || paused || phase !== "Active" || a.hp <= 0 || a.stun > 0) return;
     if (!a.guarding) {
       a.guarding = true;
       a.guardStart = performance.now() / 1000;
@@ -971,7 +1012,7 @@
 
     mode = m; p1Wins = 0; p2Wins = 0; waveNum = 1; roundTimer = 99; timerAcc = 0; dropTimer = 12;
     document.getElementById("timer-val").textContent = m === "Story" || m === "Wave" ? "∞" : "99";
-    document.getElementById("p1-name").textContent = net ? net.me.name : "1P";
+    document.getElementById("p1-name").textContent = net ? net.roster[net.seat].name : "1P";
     const tDef = TITLES.find(t => t.id === save.equippedTitle);
     const myTitle = tDef ? tDef.name : "";
 
@@ -998,20 +1039,21 @@
       playVSIntro("TEAM ROSE (2P)", save.equippedSkin, "TEAM SAGE (2 AI)", "CrimsonStriker", () => {
         phase = "Active"; showBanner("FIGHT!", "2:2 팀전 시작!", 1.1);
       });
-    } else {
-      // AI, Local 1v1 or Online
+    } else if (net) {
       clearArena(); phase = "Countdown";
       document.getElementById("p2-wrap").style.display = "block";
-      const oppSkin = net ? getFighterDef(net.opp.skin).id : FIGHTERS[(Math.floor(Math.random() * FIGHTERS.length))].id;
-      const myName = net ? net.me.name : "1P";
-      const oppName = net ? net.opp.name : (m === "1v1" ? "2P" : "AI 도전자");
-      const oppTitle = net ? TITLES.find(t => t.id === net.opp.title) : null;
-      fighters.push(makeActor({ name: myName, isPlayer: true, team: "A", skinId: save.equippedSkin, x: -220, facing: 1, title: myTitle }));
-      fighters.push(makeActor({ name: m === "1v1" ? "2P" : oppName, isP2Local: m === "1v1", isRemote: !!net, team: "B", skinId: oppSkin, x: 220, facing: -1, title: oppTitle ? oppTitle.name : "" }));
+      setupOnlineFighters();
+    } else {
+      // AI or Local 1v1
+      clearArena(); phase = "Countdown";
+      document.getElementById("p2-wrap").style.display = "block";
+      const oppSkin = FIGHTERS[(Math.floor(Math.random() * FIGHTERS.length))].id;
+      const oppName = m === "1v1" ? "2P" : "AI 도전자";
+      fighters.push(makeActor({ name: "1P", isPlayer: true, team: "A", skinId: save.equippedSkin, x: -220, facing: 1, title: myTitle }));
+      fighters.push(makeActor({ name: oppName, isP2Local: m === "1v1", team: "B", skinId: oppSkin, x: 220, facing: -1 }));
       snapCamera();
       renderRoundOrbs();
-      playVSIntro(myName, save.equippedSkin, oppName, oppSkin, () => {
-        if (net) { if (net.host) { NET.send({ k: "go" }); startNextRound(); } return; }
+      playVSIntro("1P", save.equippedSkin, oppName, oppSkin, () => {
         phase = "Active"; showBanner("FIGHT!", m === "1v1" ? "2P: ← → ↑ · ↓ 가드 · 오른쪽 Shift 대시 · , . / 공격" : "ROUND 1", 1.2);
       });
     }
@@ -1086,7 +1128,7 @@
 
   function updateHUDText() {
     const def = getFighterDef(save.equippedSkin);
-    const mKo = mode === "Lobby" ? t("modeLobby") : (mode === "Tutorial" ? t("modeTutorial") : (mode === "Story" ? `${t("modeStoryTag")}${storyIdx + 1}` : (mode === "Wave" ? `${t("modeWaveTag")}${waveNum}` : (mode === "2v2" ? t("mode2v2Tag") : (mode === "Online" ? t("modeOnlineTag") : t("mode1v1Tag"))))));
+    const mKo = mode === "Lobby" ? t("modeLobby") : (mode === "Tutorial" ? t("modeTutorial") : (mode === "Story" ? `${t("modeStoryTag")}${storyIdx + 1}` : (mode === "Wave" ? `${t("modeWaveTag")}${waveNum}` : (mode === "2v2" ? t("mode2v2Tag") : (mode === "Online" ? t(net && net.team ? "mode2v2Tag" : "modeOnlineTag") : t("mode1v1Tag"))))));
     document.getElementById("mode-tag").textContent = `${mKo} · ${tx(def.name)}`;
     document.getElementById("coin-tag").textContent = `${save.coins} C`;
     document.getElementById("shop-coins").textContent = `${save.coins} C`;
@@ -1257,7 +1299,7 @@
     roundTimer = 99; timerAcc = 0;
     document.getElementById("timer-val").textContent = "99";
     winFocus = null; skillQueue = [];
-    for (const f of fighters) { clearStatus(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.guarding = false; f.lunge = 0; f.lungeAtk = null; f.bufT = 0; f.aiTele = 0; f.aiGuard = 0; f.aiChain = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.team === "A" ? -220 : 220; f.facing = f.team === "A" ? 1 : -1; }
+    for (const f of fighters) { clearStatus(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.guarding = false; f.lunge = 0; f.lungeAtk = null; f.bufT = 0; f.aiTele = 0; f.aiGuard = 0; f.aiChain = 0; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.homeX; f.facing = f.team === "A" ? 1 : -1; }
     if (net) net.hist.clear();
     snapCamera();
     phase = "Active"; AUDIO.sfx("Fight"); showBanner(`ROUND ${p1Wins + p2Wins + 1}`, "FIGHT!", 1.1);
@@ -1266,8 +1308,9 @@
   // aWon: true = 내 승리, false = 패배, null = 무승부 (온라인 시간 초과에서만 발생, 라운드 재경기)
   function resolveRoundEnd(aWon, timeOver = false) {
     phase = "Over";
-    if (net && net.host) NET.send({ k: "end", hostWon: aWon, timeOver });
-    if ((mode === "AI" || mode === "1v1" || mode === "Online") && p1Wins < 2 && p2Wins < 2) {
+    if (net && net.host) NET.send({ k: "end", win: aWon === null ? null : (aWon ? "A" : "B"), timeOver });
+    const bestOf3 = mode === "AI" || mode === "1v1" || (mode === "Online" && !net.team);
+    if ((bestOf3 || aWon === null) && p1Wins < 2 && p2Wins < 2) {
       if (aWon === true) p1Wins += 1; else if (aWon === false) p2Wins += 1;
       renderRoundOrbs();
       if (p1Wins < 2 && p2Wins < 2) {
@@ -1343,8 +1386,9 @@
           const hpB = fighters.filter(f => f.team === "B").reduce((s, f) => s + f.hp / f.maxHp, 0);
           resolveRoundEnd(hpA >= hpB, true);
         } else if (roundTimer === 0 && net && net.host) {
-          const [me, opp] = fighters;
-          resolveRoundEnd(me.hp === opp.hp ? null : me.hp > opp.hp, true);
+          const sum = team => fighters.reduce((s, f) => s + (f.team === team ? f.hp / f.maxHp : 0), 0);
+          const diff = sum("A") - sum("B");
+          resolveRoundEnd(Math.abs(diff) < 1e-6 ? null : diff > 0, true);
         }
       }
       dropTimer -= simDt;
@@ -1371,12 +1415,10 @@
       if (a.isDummy && a.hp < a.maxHp && dummyHideTimer < 2.2) { a.hp = a.maxHp; a.x = mode === "Tutorial" ? 140 : 180; }
 
       if (a.hp <= 0) {
-        a.vy -= GRAVITY * simDt;
-        a.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x + a.vx * simDt));
-        a.y = Math.max(GROUND_Y, a.y + a.vy * simDt);
-        a.vx *= 0.88;
+        stepDown(a, simDt);
         continue;
       }
+      a.down = false;
 
       // Human input: movement axis, gamepad, buffered attacks
       if (a.isPlayer || a.isP2Local) {
@@ -1597,7 +1639,8 @@
     if (p1) {
       let focusX = p1.x * 0.65;
       let targetZoom = 1.0;
-      const foe = fighters.find(f => f !== p1 && f.hp > 0);
+      const teamFight = mode === "2v2" || (net && net.team);
+      const foe = (teamFight && nearestFoe(p1, 1e9)) || fighters.find(f => f !== p1 && f.hp > 0);
       if (foe && (mode !== "Wave" || foe.hidden)) {
         focusX = (p1.x + foe.x) * 0.5;
         const dist = Math.abs(p1.x - foe.x);
@@ -2131,13 +2174,19 @@
       const ax = a.x - camX;
       const ay = -a.y;
       const sz = 160 * a.scale;
+      const fallen = a.hp <= 0 && a.down;
+      // Beaten monsters fade away once they have settled
+      const downAlpha = fallen && a.monsterKey ? Math.max(0, Math.min(1, 1 - (a.downT - 1.5) / 0.6)) : 1;
+      if (downAlpha <= 0) continue;
 
       // Grounded Dynamic Shadow
       const shScale = Math.max(0.42, 1 - a.y / 380);
       ctx.fillStyle = "rgba(10, 6, 14, 0.58)";
       ctx.beginPath();
-      ctx.ellipse(ax, 4, 44 * a.scale * shScale, 11 * shScale, 0, 0, Math.PI * 2);
+      ctx.globalAlpha = downAlpha;
+      ctx.ellipse(ax, 4, (fallen ? 44 + 22 * Math.sin(a.downRot) : 44) * a.scale * shScale, 11 * shScale, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.globalAlpha = 1;
 
       // Hidden Boss eclipse aura (grows in phase 2)
       if (a.hidden && a.hp > 0) {
@@ -2166,10 +2215,11 @@
       const breathY = a.state === "Idle" ? Math.sin(a.breath) * 3.5 : (a.state === "Walk" ? Math.abs(Math.sin(a.stateTime * 14)) * -6 : 0);
       ctx.save();
       const vp = a.state === "Victory" && a.hp > 0 ? victoryPose(a) : null;
-      ctx.translate(ax, ay - sz * 0.46 + breathY - (vp ? vp.y : 0));
+      ctx.translate(ax, ay - sz * (fallen ? downLift(a) : 0.46) + breathY - (vp ? vp.y : 0));
       if (a.hp <= 0) {
-        ctx.rotate(-a.facing * Math.PI * 0.45);
-        ctx.globalAlpha = 0.72;
+        if (fallen) ctx.scale(1, downFlat(a));
+        ctx.rotate(-a.facing * (fallen ? a.downRot : 0.16));
+        ctx.globalAlpha = downAlpha;
       } else if (vp) {
         ctx.rotate(vp.rot);
       } else if (a.somersault > 0) {
@@ -2210,6 +2260,8 @@
         ctx.fillRect(ax - w * 0.32, top + 34, 6, 44); ctx.fillRect(ax - w * 0.22, top + 28, 4, 22);
         ctx.restore();
       }
+
+      if (fallen) continue; // no markers, bars or badges over a body on the floor
 
       // 1P / BOSS Overhead Marker
       if (a.isPlayer) {
@@ -2253,6 +2305,11 @@
         ctx.fillStyle = a.team === "A" ? "#70A87A" : "#C44E6C";
         ctx.fillRect(ax - bw * 0.5, ay - sz - 12, bw * Math.max(0, a.hp / a.maxHp), 9);
         ctx.strokeStyle = "#E4F0DC"; ctx.lineWidth = 1.5; ctx.strokeRect(ax - bw * 0.5, ay - sz - 12, bw, 9);
+        if (net && net.team) {
+          ctx.font = "900 12px Galmuri11, monospace"; ctx.textAlign = "center";
+          ctx.fillStyle = "#000"; ctx.fillText(tx(a.name), ax + 1, ay - sz - 18);
+          ctx.fillStyle = a.team === "A" ? "#8CC696" : "#FF8A98"; ctx.fillText(tx(a.name), ax, ay - sz - 19);
+        }
       }
 
       // Equipped Title Badge below fighter feet!
@@ -2547,7 +2604,10 @@
 
   document.querySelectorAll(".mode-card").forEach(btn => {
     btn.onclick = () => {
-      if (btn.dataset.mode === "Match") openMatchmaking();
+      const m = btn.dataset.mode;
+      if (m === "1v1") openMatchmaking(2);
+      else if (m === "2v2") openMatchmaking(4);
+      else if (m === "Friend") openFriendMenu();
       else startMode(btn.dataset.mode);
     };
   });
@@ -2619,10 +2679,11 @@
     store.save(); syncToggles(); syncSettingsUI();
   };
 
-  // Online Versus
-  // 호스트가 전투 판정의 기준이다. 양쪽은 입력과 동작을 서로 보내 상대 캐릭터를 움직이고,
-  // 호스트는 타격 결과와 주기적인 상태를 보내 게스트 화면을 맞춘다.
-  // 두 사람 모두 자신을 왼쪽(A팀)으로 보므로, 주고받는 x/속도/방향은 받는 쪽에서 좌우로 뒤집는다.
+  // Online Versus (1:1, 2:2)
+  // 호스트가 전투 판정의 기준이다. 각자 입력과 동작을 보내 다른 화면의 자기 캐릭터를 움직이고,
+  // 호스트는 타격 결과와 주기적인 상태를 보내 게스트 화면을 맞춘다. AI 자리도 호스트가 조종한다.
+  // 모두가 자기 팀을 왼쪽(A)으로 본다. 주고받는 x/속도/방향은 호스트 화면 기준이고,
+  // 호스트의 상대 팀이 된 사람만 net.flip(-1)으로 좌우를 뒤집는다.
   const NET_SEND_EVERY = 3;        // 60Hz 기준 3틱마다 (20Hz)
   const NET_TIMEOUT_MS = 6000;
   const NET_CD_SLACK = 0.08;       // 전송 지연 흔들림 때문에 쿨다운이 덜 끝난 것처럼 보이는 입력 허용치
@@ -2633,16 +2694,45 @@
     const user = window.ACCOUNT && window.ACCOUNT.getUser ? window.ACCOUNT.getUser() : null;
     return { name: (user && user.nick) || guestName, skin: save.equippedSkin, title: save.equippedTitle, stage: save.selectedStage };
   }
+  function aiProfile() {
+    const def = FIGHTERS[Math.floor(Math.random() * FIGHTERS.length)];
+    return { name: def.name, skin: def.id, title: "", stage: "" };
+  }
 
-  function startOnline(me, match) {
+  function startOnline(match) {
     net = {
-      host: match.host, me, opp: match.opp,
-      stage: match.host ? me.stage : match.opp.stage,
+      host: match.host, seat: match.seat, roster: match.roster, stage: match.stage,
+      team: match.roster.length > 2,
+      flip: match.roster[match.seat].team === "A" ? 1 : -1,
       finished: false, lastRx: performance.now(),
-      tick: 0, mx: 0, sentMx: 0, sentGuard: false, actSeq: 0, hist: new Map(),
-      remoteMx: 0, remoteGuard: false, remoteFacing: -1, remoteTick: 0, remoteAct: 0, warpSeq: 0
+      tick: 0, mx: 0, sentMx: 0, sentGuard: false, actSeq: 0, hist: new Map(), warpSeq: 0
     };
     startMode("Online");
+  }
+
+  function setupOnlineFighters() {
+    const myTeam = net.roster[net.seat].team;
+    const seen = { A: 0, B: 0 };
+    const made = net.roster.map((p, seat) => {
+      const mine = seat === net.seat, team = p.team === myTeam ? "A" : "B", side = team === "A" ? -1 : 1;
+      const dist = net.team ? [240, 150][seen[p.team]++] : 220;
+      const title = TITLES.find(t => t.id === p.title);
+      const a = makeActor({
+        name: p.name, seat, team, skinId: getFighterDef(p.skin).id, title: title ? title.name : "",
+        isPlayer: mine, isRemote: !mine && !(p.ai && net.host), x: side * dist, facing: -side
+      });
+      if (a.isRemote) a.rem = { mx: 0, guard: false, facing: -side, tick: 0, act: 0, rx: performance.now() };
+      return a;
+    });
+    // 나, 우리 팀, 상대 팀 순서로 둔다
+    fighters = made.sort((a, b) => (b.isPlayer - a.isPlayer) || (a.team < b.team ? -1 : a.team > b.team ? 1 : a.seat - b.seat));
+    snapCamera();
+    renderRoundOrbs();
+    const foe = fighters.find(f => f.team === "B");
+    const names = team => fighters.filter(f => f.team === team).map(f => tx(f.name)).join(" & ");
+    playVSIntro(names("A"), fighters[0].skinId, names("B"), foe.skinId, () => {
+      if (net && net.host) { NET.send({ k: "go" }); startNextRound(); }
+    });
   }
 
   function leaveOnline() {
@@ -2651,61 +2741,83 @@
     NET.close();
   }
 
-  function onOpponentGone(quit) {
+  // 자리 하나와 연결이 끊겼을 때. 2:2에서는 호스트가 그 자리를 AI로 바꾸고 계속한다.
+  function onSeatGone(seat, quit) {
     if (!net || net.finished) return;
+    if (net.host && net.team) {
+      const a = fighters.find(f => f.seat === seat);
+      if (!a || !a.isRemote) return;
+      a.isRemote = false; a.rem = null; a.guarding = false;
+      NET.drop(seat);
+      NET.send({ k: "left", s: seat });
+      showBanner(a.name, t("netSeatAI"), 1.6);
+      return;
+    }
     net.finished = true;
     clearMatchTimers();
     document.getElementById("vs-overlay").classList.remove("open");
     phase = "Over";
-    if (quit) {
+    if (quit && !net.team) {
       recordWin(); awardCoins(50); AUDIO.sfx("Victory");
       showBanner("VICTORY!", t("netOppLeft"), 2.4);
     } else {
-      showBanner("DISCONNECTED", t("netLost"), 2.4);
+      showBanner("DISCONNECTED", t(quit ? "netHostLeft" : "netLost"), 2.4);
     }
     scheduleMatch(startLobby, 2500);
   }
 
   function netSendAct(a, act) {
-    if (!net || !a.isPlayer) return;
-    net.actSeq += 1;
-    NET.send({ k: "act", act, f: a.facing, n: net.actSeq });
+    if (!net || (!net.host && !a.isPlayer)) return;
+    if (a.isPlayer) net.actSeq += 1;
+    NET.send({ k: "act", s: a.seat, act, f: a.facing * net.flip, n: net.actSeq }, a.seat);
   }
 
   function netTick() {
-    const [me, opp] = fighters;
-    if (performance.now() - net.lastRx > NET_TIMEOUT_MS) { onOpponentGone(false); return; }
-    net.tick += 1; net.remoteTick += 1;
-    if (!net.host) {
+    const me = fighters[0], now = performance.now();
+    net.tick += 1;
+    if (net.host) {
+      for (const a of fighters) {
+        if (!a.isRemote) continue;
+        a.rem.tick += 1;
+        if (now - a.rem.rx > NET_TIMEOUT_MS) { onSeatGone(a.seat, false); if (net.finished) return; }
+      }
+    } else {
+      if (now - net.lastRx > NET_TIMEOUT_MS) { onSeatGone(0, false); return; }
       net.hist.set(net.tick, { x: me.x, y: me.y });
       net.hist.delete(net.tick - 180);
     }
     const due = net.tick % NET_SEND_EVERY === 0;
     if (due || net.mx !== net.sentMx || me.guarding !== net.sentGuard) {
       net.sentMx = net.mx; net.sentGuard = me.guarding;
-      NET.send({ k: "in", n: net.tick, mx: net.mx, g: me.guarding, f: me.facing });
+      NET.send({ k: "in", s: me.seat, n: net.tick, mx: net.mx * net.flip, g: me.guarding, f: me.facing * net.flip });
     }
     if (due && net.host) {
-      const pack = a => [a.x, a.y, a.vy, a.hp, a.ult].map(v => Math.round(v * 100) / 100);
-      NET.send({ k: "state", tick: net.remoteTick, act: net.remoteAct, time: roundTimer, host: pack(me), guest: pack(opp) });
+      const round = v => Math.round(v * 100) / 100;
+      const seats = {};
+      for (const a of fighters) {
+        if (!a.isPlayer && !a.isRemote) NET.send({ k: "in", s: a.seat, n: 0, mx: round(a.vx / MOVE_SPD), g: a.guarding, f: a.facing });
+        const cue = a.aiTele > 0 ? (a.aiPat === "Ult" ? 2 : 1) : 0;
+        seats[a.seat] = [round(a.x), round(a.y), round(a.vy), round(a.hp), round(a.ult), a.rem ? a.rem.tick : 0, a.rem ? a.rem.act : 0, cue];
+      }
+      NET.send({ k: "state", time: roundTimer, seats });
     }
     if (net.tick % 60 === 0) {
-      document.getElementById("mode-tag").textContent = `${t("modeOnlineTag")} · ${Math.round(NET.getRtt())}ms`;
+      document.getElementById("mode-tag").textContent = `${t(net.team ? "mode2v2Tag" : "modeOnlineTag")} · ${Math.round(NET.getRtt())}ms`;
     }
   }
 
   function stepRemote(a) {
-    if (net.remoteGuard) startGuard(a); else a.guarding = false;
+    if (a.rem.guard) startGuard(a); else a.guarding = false;
     if (a.guarding) { a.vx *= 0.7; return; }
-    a.vx = net.remoteMx * MOVE_SPD * swingSlow(a);
-    a.facing = net.remoteFacing;
+    a.vx = a.rem.mx * MOVE_SPD * swingSlow(a);
+    a.facing = a.rem.facing;
   }
 
   function applyRemoteAct(a, m) {
     const act = m.act;
     if (!["light", "heavy", "ult", "jump", "dash"].includes(act)) return;
-    net.remoteAct = Number(m.n) || 0;
-    a.facing = net.remoteFacing = m.f > 0 ? -1 : 1;
+    a.rem.act = Number(m.n) || 0;
+    a.facing = a.rem.facing = m.f * net.flip > 0 ? 1 : -1;
     if (net.host) {
       if (a.atkCd < NET_CD_SLACK) a.atkCd = 0;
       if (a.dashCd < NET_CD_SLACK) a.dashCd = 0;
@@ -2717,39 +2829,46 @@
     }
     if (act === "jump") doJump(a);
     else if (act === "dash") doDash(a);
-    else { net.remoteGuard = false; performAttack(a, act); }
+    else { a.rem.guard = false; performAttack(a, act); }
   }
 
   function replayHit(m) {
-    const [me, opp] = fighters;
-    const atk = m.byHost ? opp : me, vic = m.byHost ? me : opp;
+    const atk = fighters.find(f => f.seat === m.a), vic = fighters.find(f => f.seat === m.v);
+    if (!atk || !vic) return;
     const held = vic.guarding, facing = atk.facing;
-    atk.facing = m.f > 0 ? -1 : 1;
+    atk.facing = m.f * net.flip > 0 ? 1 : -1;
     if (m.o.kind !== "ult") vic.guarding = !!m.o.roll.guard;
     resolveHit(atk, vic, m.o);
     atk.facing = facing;
     if (!(m.o.roll.guard && m.o.breaksGuard)) vic.guarding = held;
-    net.hist.clear(); // 넉백 이전 위치와 비교하면 엉뚱하게 보정되므로 기록을 새로 쌓는다
+    if (vic.isPlayer || atk.isPlayer) net.hist.clear(); // 넉백 이전 위치와 비교하면 엉뚱하게 보정되므로 기록을 새로 쌓는다
   }
 
   function applyHostState(m) {
-    const [me, opp] = fighters;
-    const [hx, hy, hvy, hhp, hult] = m.host;
-    const [gx, gy, , ghp, gult] = m.guest;
     const fix = err => (Math.abs(err) > NET_SNAP_DIST ? err : err * 0.3);
-    opp.x += fix(-hx - opp.x);
-    if (Math.abs(hy - opp.y) > 40) { opp.y += fix(hy - opp.y); opp.vy = hvy; }
-    opp.hp = hhp; opp.ult = hult;
-    me.hp = ghp;
-    if (m.act >= net.actSeq) me.ult = gult;
-    // 내 캐릭터는 바로 움직여 두었으므로, 호스트가 본 시점의 내 위치와 비교해 차이만 보정한다
-    // 순간이동 직후에는 호스트가 그 동작을 처리하기 전까지의 옛 위치로 되돌리지 않는다
-    const past = m.act >= net.warpSeq ? net.hist.get(m.tick) : null;
-    if (past) {
-      const dx = fix(-gx - past.x);
-      const dy = Math.abs(gy - past.y) > 60 ? fix(gy - past.y) : 0;
-      me.x += dx; me.y = Math.max(GROUND_Y, me.y + dy);
-      for (const h of net.hist.values()) { h.x += dx; h.y += dy; }
+    for (const a of fighters) {
+      const s = m.seats[a.seat];
+      if (!s) continue;
+      const [wx, y, vy, hp, ult, tick, act, cue] = s;
+      const x = wx * net.flip;
+      a.hp = hp;
+      if (!a.isPlayer) {
+        a.x += fix(x - a.x);
+        if (Math.abs(y - a.y) > 40) { a.y += fix(y - a.y); a.vy = vy; }
+        a.ult = ult;
+        a.aiTele = cue ? 0.1 : 0; a.aiPat = cue === 2 ? "Ult" : null;
+        continue;
+      }
+      if (act >= net.actSeq) a.ult = ult;
+      // 내 캐릭터는 바로 움직여 두었으므로, 호스트가 본 시점의 내 위치와 비교해 차이만 보정한다
+      // 순간이동 직후에는 호스트가 그 동작을 처리하기 전까지의 옛 위치로 되돌리지 않는다
+      const past = act >= net.warpSeq ? net.hist.get(tick) : null;
+      if (past) {
+        const dx = fix(x - past.x);
+        const dy = Math.abs(y - past.y) > 60 ? fix(y - past.y) : 0;
+        a.x += dx; a.y = Math.max(GROUND_Y, a.y + dy);
+        for (const h of net.hist.values()) { h.x += dx; h.y += dy; }
+      }
     }
     if (m.time !== roundTimer) {
       roundTimer = m.time; timerAcc = 0;
@@ -2757,114 +2876,156 @@
     }
   }
 
-  function onNetMessage(m) {
+  // from: 보낸 사람의 자리. 호스트는 게스트가 자기 자리의 입력만 보낼 수 있게 한다.
+  function onNetMessage(m, from) {
     if (!net) return;
     net.lastRx = performance.now();
-    const opp = fighters[1];
-    if (m.k === "bye") { onOpponentGone(true); return; }
+    if (m.k === "bye") { onSeatGone(from, true); return; }
     if (net.finished) return;
-    if (m.k === "in") {
-      net.remoteTick = m.n;
-      net.remoteMx = -Math.sign(Number(m.mx) || 0); net.remoteGuard = !!m.g; net.remoteFacing = m.f > 0 ? -1 : 1;
-    } else if (m.k === "act") applyRemoteAct(opp, m);
-    else if (net.host) return;
-    else if (m.k === "state") { if (phase === "Active") applyHostState(m); }
+    if (m.k === "in" || m.k === "act") {
+      const seat = net.host ? from : m.s;
+      const a = fighters.find(f => f.seat === seat);
+      if (!a || !a.rem) return;
+      a.rem.rx = performance.now();
+      if (m.k === "act") { applyRemoteAct(a, m); return; } // 호스트가 받아들이면 netSendAct가 나머지에게 전달한다
+      const limit = net.host ? 1 : 3; // AI는 돌진할 때 사람보다 빠르다
+      a.rem.tick = Number(m.n) || 0;
+      a.rem.mx = Math.max(-limit, Math.min(limit, Number(m.mx) || 0)) * net.flip;
+      a.rem.guard = !!m.g; a.rem.facing = m.f * net.flip > 0 ? 1 : -1;
+      if (net.host) NET.send({ k: "in", s: seat, n: 0, mx: a.rem.mx, g: a.rem.guard, f: a.rem.facing }, seat);
+      return;
+    }
+    if (net.host) return;
+    if (m.k === "state") { if (phase === "Active") applyHostState(m); }
     else if (m.k === "hit") replayHit(m);
     else if (m.k === "go") { clearMatchTimers(); startNextRound(); }
-    else if (m.k === "end") resolveRoundEnd(m.hostWon === null ? null : !m.hostWon, !!m.timeOver);
+    else if (m.k === "end") resolveRoundEnd(m.win === null ? null : m.win === net.roster[net.seat].team, !!m.timeOver);
+    else if (m.k === "left") {
+      const a = fighters.find(f => f.seat === m.s);
+      if (a) showBanner(a.name, t("netSeatAI"), 1.6);
+    }
   }
 
-  // Online Matchmaking (auto queue, friend room code, AI fallback prompt)
-  let mmTimerId = null, mmSec = 0, mmPromptTimer = null;
-  function setMMStatus(key) { document.getElementById("mm-status").textContent = t(key); }
+  // Online Matchmaking: 플레이의 1:1, 2:2는 자동 매칭, 친구랑 하기는 방 코드
+  const MM_PROMPT_MS = 10000;
+  const mmEl = id => document.getElementById(id);
+  let mmTimerId = null, mmSec = 0, mmPromptTimer = null, mmSize = 2, mmAsked = false;
+  function setMMStatus(key) { mmEl("mm-status").textContent = t(key); }
+  function setMMPrompt(open) { mmEl("mm-actions").style.display = open ? "flex" : "none"; }
   function setMMCode(code) {
-    const el = document.getElementById("mm-code");
-    el.textContent = code;
-    el.style.display = code ? "block" : "none";
+    mmEl("mm-code").textContent = code;
+    mmEl("mm-code").style.display = code ? "block" : "none";
   }
-  function clearMMPrompt() {
+  function setMMLobby(l) {
+    mmEl("mm-roster").textContent = l && l.names.length > 1 ? `${l.names.length} / ${l.size} · ${l.names.join(", ")}` : "";
+    mmEl("mm-start").style.display = l && l.host && l.size > 2 && l.names.length > 1 && mmEl("mm-code").textContent ? "" : "none";
+  }
+  // view: "wait" = 찾는 중 화면, "friend" = 방 만들기와 입장 화면
+  function showMM(view, titleKey) {
+    mmEl("play-panel").classList.remove("open");
+    mmEl("mm-overlay").classList.add("open");
+    mmEl("lbl-mm-title").textContent = t(titleKey);
+    mmEl("mm-radar").style.display = view === "wait" ? "" : "none";
+    mmEl("mm-friend").style.display = view === "friend" ? "" : "none";
+    mmEl("mm-meta").textContent = "";
+    if (mmTimerId) { clearInterval(mmTimerId); mmTimerId = null; }
     if (mmPromptTimer) { clearTimeout(mmPromptTimer); mmPromptTimer = null; }
-    document.getElementById("mm-actions").style.display = "none";
+    setMMPrompt(false); setMMCode(""); setMMLobby(null);
   }
   function closeMatchmakingUI() {
-    if (mmTimerId) { clearInterval(mmTimerId); mmTimerId = null; }
-    clearMMPrompt();
-    document.getElementById("mm-room-input").blur();
-    document.getElementById("mm-overlay").classList.remove("open");
+    showMM("wait", "mmTitle1");
+    mmEl("mm-room-input").blur();
+    mmEl("mm-overlay").classList.remove("open");
   }
   function stopMatchmaking() {
-    if (!document.getElementById("mm-overlay").classList.contains("open")) return;
+    if (!mmEl("mm-overlay").classList.contains("open")) return;
     NET.cancel();
     closeMatchmakingUI();
   }
-  function matchCallbacks(me, waitingKey) {
+  function playAIInstead() {
+    stopMatchmaking();
+    startMode(mmSize > 2 ? "2v2" : "AI");
+  }
+  function askAI() {
+    if (mmAsked) return;
+    mmAsked = true;
+    mmEl("mm-ask").textContent = t("mmNoPlayer");
+    setMMPrompt(true);
+  }
+  function matchCallbacks() {
     return {
       onStatus: (st, code) => {
         if (st === "room") { setMMCode(code); setMMStatus("mmRoomReady"); }
         else if (st === "joining") setMMStatus("mmJoining");
-        else if (st === "noroom") setMMStatus("mmNoRoom");
-        else if (st === "offline") setMMStatus("mmOffline");
-        else if (document.getElementById("mm-actions").style.display === "none") setMMStatus(waitingKey());
+        else if (st === "noroom" || st === "roomclosed") { showMM("friend", "mmFriendTitle"); setMMStatus(st === "noroom" ? "mmNoRoom" : "mmRoomClosed"); }
+        else if (st === "offline") { setMMStatus("mmOffline"); if (mmTimerId) askAI(); }
+        else { setMMLobby(null); setMMStatus(mmAsked ? "mmWaitingReal" : "mmSearching"); }
       },
-      onMatch: match => { closeMatchmakingUI(); startOnline(me, match); },
+      onLobby: l => {
+        setMMLobby(l);
+        if (!mmEl("mm-code").textContent) setMMStatus(l.names.length > 1 ? "mmGathering" : "mmWaitingReal");
+      },
+      onMatch: match => { closeMatchmakingUI(); startOnline(match); },
       onMessage: onNetMessage,
-      onClose: () => onOpponentGone(false)
+      onClose: seat => onSeatGone(seat, false),
+      onSolo: playAIInstead,
+      makeAI: aiProfile
     };
   }
-  function openMatchmaking() {
+  function openMatchmaking(size) {
     AUDIO.unlockAndPlayBGM();
     AUDIO.sfx("Click");
-    document.getElementById("play-panel").classList.remove("open");
-    document.getElementById("mm-overlay").classList.add("open");
-    clearMMPrompt();
-    setMMCode("");
-    if (!NET.supported()) { setMMStatus("mmOffline"); return; }
+    mmSize = size; mmAsked = false; mmSec = 0;
+    showMM("wait", size > 2 ? "mmTitle2" : "mmTitle1");
     setMMStatus("mmSearching");
-    mmSec = 0;
-    const metaEl = document.getElementById("mm-meta");
-    metaEl.textContent = "00:00";
-    if (mmTimerId) clearInterval(mmTimerId);
+    mmEl("mm-meta").textContent = "00:00";
     mmTimerId = setInterval(() => {
       mmSec += 1;
-      metaEl.textContent = `${String(Math.floor(mmSec / 60)).padStart(2, "0")}:${String(mmSec % 60).padStart(2, "0")}`;
+      mmEl("mm-meta").textContent = `${String(Math.floor(mmSec / 60)).padStart(2, "0")}:${String(mmSec % 60).padStart(2, "0")}`;
     }, 1000);
-    let waitingKey = "mmSearching";
-    const me = onlineProfile();
-    NET.findMatch(me, matchCallbacks(me, () => waitingKey));
+    if (!NET.supported()) { setMMStatus("mmOffline"); askAI(); return; }
     // AI 제안이 떠 있는 동안에도 탐색은 계속된다
-    mmPromptTimer = setTimeout(() => {
-      waitingKey = "mmWaitingReal";
-      setMMStatus("mmNoPlayer");
-      document.getElementById("mm-actions").style.display = "flex";
-    }, 12000);
+    mmPromptTimer = setTimeout(askAI, MM_PROMPT_MS);
+    NET.findMatch(onlineProfile(), size, matchCallbacks());
   }
-  document.getElementById("mm-room-create").onclick = () => {
+  function openFriendMenu() {
+    AUDIO.unlockAndPlayBGM();
+    AUDIO.sfx("Click");
+    showMM("friend", "mmFriendTitle");
+    setMMStatus(NET.supported() ? "mmFriendHint" : "mmOffline");
+  }
+  function createRoom(size) {
     AUDIO.sfx("Click");
     if (!NET.supported()) return;
-    clearMMPrompt(); setMMCode(""); setMMStatus("mmRoomOpening");
-    const me = onlineProfile();
-    NET.hostRoom(me, matchCallbacks(me, () => "mmRoomReady"));
-  };
+    showMM("wait", size > 2 ? "mmRoom2" : "mmRoom1");
+    setMMStatus("mmRoomOpening");
+    NET.hostRoom(onlineProfile(), size, matchCallbacks());
+  }
+  mmEl("mm-room-1").onclick = () => createRoom(2);
+  mmEl("mm-room-2").onclick = () => createRoom(4);
+  mmEl("mm-local").onclick = () => { closeMatchmakingUI(); startMode("1v1"); };
+  mmEl("mm-start").onclick = () => { AUDIO.sfx("Click"); NET.startWithAI(); };
   function joinRoomFromInput() {
     AUDIO.sfx("Click");
-    const code = NET.normalizeCode(document.getElementById("mm-room-input").value);
+    const code = NET.normalizeCode(mmEl("mm-room-input").value);
     if (!NET.supported()) return;
     if (code.length !== 5) { setMMStatus("mmBadCode"); return; }
-    clearMMPrompt(); setMMCode("");
-    const me = onlineProfile();
-    NET.joinRoom(code, me, matchCallbacks(me, () => "mmJoining"));
+    mmEl("mm-room-input").blur();
+    showMM("wait", "mmFriendTitle");
+    NET.joinRoom(code, onlineProfile(), matchCallbacks());
   }
-  document.getElementById("mm-room-join").onclick = joinRoomFromInput;
-  document.getElementById("mm-room-input").onkeydown = e => { if (e.key === "Enter") joinRoomFromInput(); };
-  document.getElementById("mm-yes").onclick = () => {
+  mmEl("mm-room-join").onclick = joinRoomFromInput;
+  mmEl("mm-room-input").onkeydown = e => { if (e.key === "Enter") joinRoomFromInput(); };
+  mmEl("mm-yes").onclick = () => {
     AUDIO.sfx("Click");
-    stopMatchmaking();
-    startMode("AI");
+    setMMPrompt(false);
+    NET.startWithAI();
   };
-  document.getElementById("mm-no").onclick = () => {
+  mmEl("mm-no").onclick = () => {
     AUDIO.sfx("Click");
-    document.getElementById("mm-actions").style.display = "none";
-    document.getElementById("mm-status").textContent = t("mmWaitingReal");
+    setMMPrompt(false);
+    setMMStatus("mmWaitingReal");
+    NET.keepWaiting();
   };
   document.getElementById("mm-cancel").onclick = () => { AUDIO.sfx("Click"); stopMatchmaking(); };
   document.getElementById("mm-close").onclick = () => { AUDIO.sfx("Click"); stopMatchmaking(); };
