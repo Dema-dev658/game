@@ -32,6 +32,7 @@ const stored = page => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 
     const save = { lang, introSeen: true, tutorialDone: true, bgmMuted: true, sfxMuted: true, equippedSkin: skin, ownedSkins: { Default: true, [skin]: true }, ...extra };
     await ctx.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [KEY, JSON.stringify(save)]);
     const page = await ctx.newPage();
+    await page.addInitScript(() => sessionStorage.setItem("skipSplash", "1"));
     page.errors = [];
     page.on("pageerror", e => page.errors.push(String(e)));
     page.on("console", m => { if (m.type() === "error" && /\[(Ending|GameLoop|Opening)\]/.test(m.text())) page.errors.push(m.text()); });

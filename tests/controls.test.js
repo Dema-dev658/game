@@ -20,6 +20,7 @@ const site = new Promise(r => server.listen(0, "127.0.0.1", () => r(`http://127.
 
 async function open(browser, { save = {}, size = { width: 1100, height: 680 }, touch = false } = {}) {
   const page = await (await browser.newContext({ viewport: size, hasTouch: touch, isMobile: touch, deviceScaleFactor: SHOTS ? 2 : 1 })).newPage();
+  await page.addInitScript(() => sessionStorage.setItem("skipSplash", "1"));
   page.errors = [];
   page.on("pageerror", e => page.errors.push(String(e)));
   page.on("console", m => { if (m.text().includes("[GameLoop]")) page.errors.push(m.text()); });

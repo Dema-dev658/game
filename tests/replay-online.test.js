@@ -21,6 +21,7 @@ const HOOK = `
 `;
 async function client(browser, skin) {
   const page = await (await browser.newContext({ viewport: { width: 900, height: 560 } })).newPage();
+  await page.addInitScript(() => sessionStorage.setItem("skipSplash", "1"));
   page.errors = [];
   page.on("pageerror", e => page.errors.push(String(e)));
   page.on("console", m => { if (/\[GameLoop\]|\[Replay\]/.test(m.text())) page.errors.push(m.text()); });

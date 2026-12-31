@@ -27,6 +27,7 @@ const HOOK = `
 async function open(browser, url, opt = {}) {
   const ctx = opt.ctx || await browser.newContext({ viewport: opt.size || { width: 1280, height: 760 }, deviceScaleFactor: opt.scale || 1 });
   const page = await ctx.newPage();
+  await page.addInitScript(() => sessionStorage.setItem("skipSplash", "1"));
   page.errors = [];
   page.on("pageerror", e => page.errors.push(String(e)));
   page.on("console", m => { if (m.text().includes("[GameLoop]") || m.text().includes("[Replay]")) page.errors.push(m.text()); });

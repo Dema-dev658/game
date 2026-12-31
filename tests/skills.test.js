@@ -16,6 +16,7 @@ const check = (name, ok, info = "") => {
 
 async function open(browser, skin, lang = "ko") {
   const page = await (await browser.newContext({ viewport: { width: 1100, height: 680 } })).newPage();
+  await page.addInitScript(() => sessionStorage.setItem("skipSplash", "1"));
   page.errors = [];
   page.on("pageerror", e => page.errors.push(String(e)));
   page.on("console", m => { if (m.text().includes("[GameLoop]")) page.errors.push(m.text()); });

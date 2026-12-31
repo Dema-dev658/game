@@ -416,7 +416,7 @@ window.AUDIO = (() => {
 
   return {
     init, unlockAndPlayBGM, toggleBGM, toggleSFX, setBGMVolume, setSFXVolume, setHidden, setTrack, setAmbience, stopSFX, say, hushVoice, setVoice, sfx,
-    getTrack: () => track, isPlaying: () => !!playing,
+    getTrack: () => track, isPlaying: () => !!playing, isRunning: () => !!ctx && ctx.state === "running",
     isBGMMuted: () => bgmMuted, isSFXMuted: () => sfxMuted
   };
 })();
