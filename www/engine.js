@@ -149,10 +149,49 @@
       aiGuard: 0, aiBack: 0, aiChain: 0, aiReact: false,
       mx: 0, bufKind: null, bufT: 0, lunge: 0, lungeAtk: null, gpGuard: false,
       hidden: !!opts.hidden, enraged: false, chargeT: 0, blinkX: 0, patIdx: 0,
-      winPose: false, winT: 0,
+      winPose: false, winT: 0, down: false, downT: 0, downRot: 0, downHits: 0,
       scale: opts.scale || (opts.isBoss ? 1.38 : 1.0),
       title: opts.title || ""
     };
+  }
+
+  // Defeat fall, measured from each "Hurt" frame: [lying angle, reach below the centre at 0, 1/3, 2/3 and all of it]
+  // (reach is a share of the sprite size; 3% of the pixels may sink into the floor)
+  const DOWN_FIT = {
+    Default: [1.82, 0.46, 0.44, 0.35, 0.2], InkRonin: [1.29, 0.46, 0.34, 0.27, 0.17], CyberNinja: [1.08, 0.46, 0.36, 0.32, 0.26],
+    ShadowBrawler: [1.33, 0.46, 0.38, 0.31, 0.22], FrostKnight: [1.82, 0.46, 0.44, 0.4, 0.23], CrimsonStriker: [1.15, 0.46, 0.39, 0.33, 0.28],
+    ThunderMonk: [1.26, 0.46, 0.38, 0.33, 0.23], MechaBoxer: [1.29, 0.46, 0.39, 0.32, 0.25], GoldenChamp: [1.12, 0.46, 0.38, 0.34, 0.26],
+    EnemyMelee: [1.26, 0.46, 0.39, 0.33, 0.3], EnemyRusher: [1.26, 0.46, 0.38, 0.31, 0.2], EnemyBoss: [1.29, 0.46, 0.37, 0.31, 0.25],
+    HiddenBoss: [1.82, 0.46, 0.38, 0.34, 0.25]
+  };
+  const downFit = a => DOWN_FIT[a.monsterKey || a.skinId] || DOWN_FIT.Default;
+  // Lying bodies are drawn a little flatter so they rest on the floor
+  const downFlat = a => 1 - 0.2 * Math.min(1, a.downRot / downFit(a)[0]);
+  function downLift(a) {
+    const t = downFit(a), p = Math.min(2.999, Math.max(0, a.downRot / t[0] * 3)), i = Math.floor(p);
+    return (t[i + 1] + (t[i + 2] - t[i + 1]) * (p - i)) * downFlat(a);
+  }
+  // Tip over in the air, hit the floor back first, bounce once and stay down
+  function stepDown(a, dt) {
+    if (!a.down) { a.down = true; a.downT = 0; a.downRot = 0.16; a.downHits = 0; a.somersault = 0; a.guarding = false; a.aiTele = 0; }
+    a.state = "Hurt"; a.downT += dt;
+    a.vy -= GRAVITY * dt;
+    a.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x + a.vx * dt));
+    a.y += a.vy * dt;
+    const grounded = a.y <= GROUND_Y;
+    a.downRot = Math.min(downFit(a)[0], a.downRot + dt * (grounded ? 14 : 3.6));
+    a.vx *= Math.pow(grounded ? 0.0004 : 0.45, dt);
+    if (!grounded) return;
+    a.y = GROUND_Y;
+    if (a.downHits < 2 && a.vy < -60) {
+      a.downHits += 1;
+      a.vy = a.downHits === 1 ? Math.min(230, -a.vy * 0.34) : 0;
+      a.squashX = a.downHits === 1 ? 0.80 : 0.92; a.squashY = a.downHits === 1 ? 1.10 : 1.03;
+      AUDIO.sfx("Land");
+      for (const side of [-1, 1]) for (let i = 0; i < (a.downHits === 1 ? 6 : 3); i++) {
+        particles.push({ x: a.x + side * (20 + Math.random() * 40), y: 5, vx: side * (60 + Math.random() * 140), vy: 50 + Math.random() * 90, life: 0.34, max: 0.34, color: "rgba(236,244,228,0.6)", sz: 6 });
+      }
+    } else a.vy = 0;
   }
 
   // Victory pose: sprite frame + body offset for the winner at time winT
@@ -1365,12 +1404,10 @@
       if (a.isDummy && a.hp < a.maxHp && dummyHideTimer < 2.2) { a.hp = a.maxHp; a.x = mode === "Tutorial" ? 140 : 180; }
 
       if (a.hp <= 0) {
-        a.vy -= GRAVITY * simDt;
-        a.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x + a.vx * simDt));
-        a.y = Math.max(GROUND_Y, a.y + a.vy * simDt);
-        a.vx *= 0.88;
+        stepDown(a, simDt);
         continue;
       }
+      a.down = false;
 
       // Human input: movement axis, gamepad, buffered attacks
       if (a.isPlayer || a.isP2Local) {
@@ -2125,13 +2162,19 @@
       const ax = a.x - camX;
       const ay = -a.y;
       const sz = 160 * a.scale;
+      const fallen = a.hp <= 0 && a.down;
+      // Beaten monsters fade away once they have settled
+      const downAlpha = fallen && a.monsterKey ? Math.max(0, Math.min(1, 1 - (a.downT - 1.5) / 0.6)) : 1;
+      if (downAlpha <= 0) continue;
 
       // Grounded Dynamic Shadow
       const shScale = Math.max(0.42, 1 - a.y / 380);
       ctx.fillStyle = "rgba(10, 6, 14, 0.58)";
       ctx.beginPath();
-      ctx.ellipse(ax, 4, 44 * a.scale * shScale, 11 * shScale, 0, 0, Math.PI * 2);
+      ctx.globalAlpha = downAlpha;
+      ctx.ellipse(ax, 4, (fallen ? 44 + 22 * Math.sin(a.downRot) : 44) * a.scale * shScale, 11 * shScale, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.globalAlpha = 1;
 
       // Hidden Boss eclipse aura (grows in phase 2)
       if (a.hidden && a.hp > 0) {
@@ -2160,10 +2203,11 @@
       const breathY = a.state === "Idle" ? Math.sin(a.breath) * 3.5 : (a.state === "Walk" ? Math.abs(Math.sin(a.stateTime * 14)) * -6 : 0);
       ctx.save();
       const vp = a.state === "Victory" && a.hp > 0 ? victoryPose(a) : null;
-      ctx.translate(ax, ay - sz * 0.46 + breathY - (vp ? vp.y : 0));
+      ctx.translate(ax, ay - sz * (fallen ? downLift(a) : 0.46) + breathY - (vp ? vp.y : 0));
       if (a.hp <= 0) {
-        ctx.rotate(-a.facing * Math.PI * 0.45);
-        ctx.globalAlpha = 0.72;
+        if (fallen) ctx.scale(1, downFlat(a));
+        ctx.rotate(-a.facing * (fallen ? a.downRot : 0.16));
+        ctx.globalAlpha = downAlpha;
       } else if (vp) {
         ctx.rotate(vp.rot);
       } else if (a.somersault > 0) {
@@ -2204,6 +2248,8 @@
         ctx.fillRect(ax - w * 0.32, top + 34, 6, 44); ctx.fillRect(ax - w * 0.22, top + 28, 4, 22);
         ctx.restore();
       }
+
+      if (fallen) continue; // no markers, bars or badges over a body on the floor
 
       // 1P / BOSS Overhead Marker
       if (a.isPlayer) {
