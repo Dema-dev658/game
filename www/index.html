@@ -41,6 +41,7 @@
           <div class="hp-fill p2" id="p2-hp" style="width:100%"></div>
           <div class="seg-notches"></div>
         </div>
+        <div class="mini-ult"><div id="p2-ult"></div></div>
       </div>
     </div>
 
@@ -50,6 +51,7 @@
       <button class="sq-btn on" id="btn-crt" title="CRT 스캔라인 토글">CRT</button>
       <button class="sq-btn on" id="btn-bgm" title="배경음악 음소거">BGM</button>
       <button class="sq-btn on" id="btn-sfx" title="효과음 음소거">SFX</button>
+      <button class="sq-btn" id="btn-pause" title="Pause (P / Esc)">II</button>
       <button class="sq-btn rose" id="btn-lobby" style="display:none;">로비</button>
     </div>
   </div>
@@ -215,6 +217,20 @@
     </div>
   </div>
 
+  <!-- Pause Menu -->
+  <div id="pause-overlay">
+    <div id="pause-modal" class="px-win">
+      <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
+      <div class="px-titlebar"><span id="lbl-pause">일시정지</span></div>
+      <div id="pause-body">
+        <button class="px-btn active" id="pause-resume">계속하기</button>
+        <button class="px-btn" id="pause-settings">설정</button>
+        <button class="px-btn" id="pause-lobby">로비로 나가기</button>
+        <div id="pause-keys"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Settings Modal -->
   <div id="settings-overlay">
     <div id="settings-modal" class="px-win">
@@ -319,6 +335,7 @@
 
 <script src="data.js"></script>
 <script src="i18n.js"></script>
+<script src="i18n-content.js"></script>
 <script src="audio.js"></script>
 <script src="engine.js"></script>
 </body>

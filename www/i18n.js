@@ -5,6 +5,11 @@ window.I18N = (() => {
 
   const DICT = {
     ko: {
+      pauseTitle: "일시정지",
+      pauseResume: "계속하기",
+      pauseSettings: "설정",
+      pauseLobby: "로비로 나가기",
+      pauseKeys: "1P  A D 이동 · Space 점프 · J 평타 · K 강공 · E 필살 · F 가드 · 왼쪽 Shift 대시\n2P  ← → 이동 · ↑ 점프 · , 평타 · . 강공 · / 필살 · ↓ 가드 · 오른쪽 Shift 대시\nP / Esc 일시정지",
       menu: "MENU",
       play: "플레이",
       shop: "상점",
@@ -107,6 +112,11 @@ window.I18N = (() => {
       mmCancel: "매칭 취소"
     },
     en: {
+      pauseTitle: "PAUSED",
+      pauseResume: "Resume",
+      pauseSettings: "Settings",
+      pauseLobby: "Quit to Lobby",
+      pauseKeys: "1P  A D move · Space jump · J light · K heavy · E super · F guard · Left Shift dash\n2P  ← → move · ↑ jump · , light · . heavy · / super · ↓ guard · Right Shift dash\nP / Esc pause",
       menu: "MENU",
       play: "Play",
       shop: "Shop",
@@ -209,6 +219,11 @@ window.I18N = (() => {
       mmCancel: "Cancel"
     },
     ja: {
+      pauseTitle: "ポーズ",
+      pauseResume: "つづける",
+      pauseSettings: "設定",
+      pauseLobby: "ロビーに戻る",
+      pauseKeys: "1P  A D 移動 · Space ジャンプ · J 弱 · K 強 · E 必殺 · F ガード · 左Shift ダッシュ\n2P  ← → 移動 · ↑ ジャンプ · , 弱 · . 強 · / 必殺 · ↓ ガード · 右Shift ダッシュ\nP / Esc ポーズ",
       menu: "メニュー",
       play: "プレイ",
       shop: "ショップ",
@@ -311,6 +326,11 @@ window.I18N = (() => {
       mmCancel: "キャンセル"
     },
     zh: {
+      pauseTitle: "暂停",
+      pauseResume: "继续",
+      pauseSettings: "设置",
+      pauseLobby: "返回大厅",
+      pauseKeys: "1P  A D 移动 · Space 跳跃 · J 轻击 · K 重击 · E 必杀 · F 防御 · 左Shift 冲刺\n2P  ← → 移动 · ↑ 跳跃 · , 轻击 · . 重击 · / 必杀 · ↓ 防御 · 右Shift 冲刺\nP / Esc 暂停",
       menu: "菜单",
       play: "开始游戏",
       shop: "商店",
@@ -488,6 +508,11 @@ window.I18N = (() => {
     setText("lbl-set-aidiff", "setAiDiff");
     setText("lbl-set-lang", "setLang");
     setText("set-reset", "setReset");
+    setText("lbl-pause", "pauseTitle");
+    setText("pause-resume", "pauseResume");
+    setText("pause-settings", "pauseSettings");
+    setText("pause-lobby", "pauseLobby");
+    setText("pause-keys", "pauseKeys");
     setText("lbl-mm-title", "mmTitle");
     setText("mm-yes", "mmAcceptAI");
     setText("mm-no", "mmDeclineWait");
