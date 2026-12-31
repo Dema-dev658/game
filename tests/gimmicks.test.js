@@ -19,6 +19,7 @@ const until = (p, fn, arg, ms = 15000) => p.waitForFunction(fn, arg, { timeout: 
 
 async function open(browser, stage, { delay = 0, size = [1100, 680], lang = "ko", port = PORT } = {}) {
   const page = await (await browser.newContext({ viewport: { width: size[0], height: size[1] } })).newPage();
+  await page.addInitScript(() => sessionStorage.setItem("skipSplash", "1"));
   page.errors = [];
   page.on("pageerror", e => page.errors.push(String(e)));
   page.on("console", m => { if (m.text().includes("[GameLoop]")) page.errors.push(m.text()); });

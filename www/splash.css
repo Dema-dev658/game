@@ -1,0 +1,36 @@
+/* 2D ARCADE FIGHT — 시작 화면: 팀 로고 → 게임 로고 */
+#splash { position: absolute; inset: 0; z-index: 100; background: #1B1E25; overflow: hidden; cursor: pointer; transition: opacity 0.35s; user-select: none; -webkit-user-select: none; }
+#splash.out { opacity: 0; pointer-events: none; }
+#splash.done { display: none; }
+#sp-team, #sp-game { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+
+/* 팀 로고: 배경색이 로고 그림의 배경색과 같아야 이음매가 보이지 않는다 */
+#sp-team { flex-direction: column; background: #1B1E25; opacity: 0; transition: opacity 0.3s; }
+#splash.team #sp-team { opacity: 1; }
+#sp-team img { display: block; width: min(560px, 72vw, 104vh); height: auto; }
+#sp-mark { opacity: 0; }
+#sp-name { clip-path: inset(0 100% 0 0); }
+#splash.team #sp-mark { animation: spMark 0.5s cubic-bezier(.2,1.5,.5,1) 0.1s both; }
+#splash.team #sp-name { animation: spName 0.55s steps(10) 0.75s both; }
+@keyframes spMark { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: none; } }
+@keyframes spName { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+
+/* 게임 로고: 로비 로고(theme.css의 .lg-top, .lg-main)와 같은 모양을 크게 */
+#sp-game { background: #0E0B1A; visibility: hidden; }
+#splash.game #sp-game { visibility: visible; }
+#sp-bg { position: absolute; inset: 0; background: url("assets/stages/EclipseDojo.png") center / cover; image-rendering: pixelated; opacity: 0.38; }
+#splash.game #sp-bg { animation: spZoom 3s ease-out both; }
+#sp-logo { position: relative; display: flex; flex-direction: column; align-items: center; line-height: 1; white-space: nowrap; transform: rotate(-3deg); filter: drop-shadow(0 8px 0 rgba(14,11,26,0.85)); }
+#splash.game #sp-logo { animation: spSlam 0.24s cubic-bezier(.5,0,.9,.6) both; }
+#splash #sp-logo .lg-top { font-size: min(44px, 5vw, 9vh); padding: 0.2em 0.65em 0.3em; letter-spacing: 0.16em; }
+#splash #sp-logo .lg-main { font-size: min(190px, 21vw, 38vh); }
+#sp-flash { position: absolute; inset: 0; background: #FFF4DC; opacity: 0; pointer-events: none; }
+#splash.game.hit #sp-flash { animation: spFlash 0.35s ease-out both; }
+#splash.game.hit.shake #sp-game { animation: spShake 0.3s steps(6) both; }
+@keyframes spZoom { from { transform: scale(1.12); } to { transform: scale(1.02); } }
+@keyframes spSlam { from { transform: rotate(-3deg) scale(3.2); opacity: 0; } to { transform: rotate(-3deg) scale(1); opacity: 1; } }
+@keyframes spFlash { from { opacity: 0.55; } to { opacity: 0; } }
+@keyframes spShake { 0% { transform: translate(-10px, 6px); } 25% { transform: translate(9px, -6px); } 50% { transform: translate(-6px, 4px); } 75% { transform: translate(4px, -2px); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  #splash.game.hit #sp-flash, #splash.game.hit.shake #sp-game, #splash.game #sp-bg { animation: none; }
+}

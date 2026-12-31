@@ -3337,12 +3337,15 @@
   }
 
   let loaded = 0, booted = false;
-  const OPENING = window.OPENING, ENDINGS = window.ENDINGS;
+  const SPLASH = window.SPLASH, OPENING = window.OPENING, ENDINGS = window.ENDINGS;
   function finishBoot() {
     if (booted) return;
     // 그림이 캐시에서 먼저 끝나도, 뒤에 오는 계정 스크립트까지 읽힌 다음 시작한다
     if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", finishBoot); return; }
     booted = true;
+    if (SPLASH && SPLASH.isActive()) SPLASH.after(() => startGame(true)); else startGame(false);
+  }
+  function startGame(behindSplash) {
     resize();
     document.getElementById("load-status").textContent = t("loadDone");
     renderStages();
@@ -3356,7 +3359,10 @@
       });
     }
     else enter(false);
-    setTimeout(() => document.getElementById("loading-screen").classList.add("hide"), 350);
+    const loading = document.getElementById("loading-screen");
+    // 시작 로고가 걷힐 때 이미 끝난 로딩 창이 비치지 않게 바로 없앤다
+    if (behindSplash) { loading.style.transition = "none"; loading.classList.add("hide"); }
+    else setTimeout(() => loading.classList.add("hide"), 350);
   }
   function onAssetLoad() {
     loaded += 1;
@@ -3379,6 +3385,7 @@
   const FIXED_DT = 1 / 60;
   // Picks the music from the game state, so every way in or out of a match is covered
   function syncMusic() {
+    if (SPLASH && SPLASH.isActive()) { AUDIO.setTrack("none"); return; }
     if (OPENING && OPENING.isActive()) { AUDIO.setTrack(OPENING.track()); return; }
     if (ENDINGS && ENDINGS.isActive()) { AUDIO.setTrack(ENDINGS.track()); return; }
     if (mode === "Story") { AUDIO.setTrack(STORY.track()); return; }
@@ -3392,7 +3399,7 @@
   // Sounds that follow the game state instead of a single event (also covers online play)
   const heard = { ult: 0, combo: 0, time: 99, beat: 0, step: 0 };
   function syncSounds(dt) {
-    const opening = OPENING && OPENING.isActive();
+    const opening = (SPLASH && SPLASH.isActive()) || (OPENING && OPENING.isActive());
     AUDIO.setAmbience(opening ? null : getStage().id);
     const p1 = fighters.find(f => f.isPlayer);
     if (opening || !p1 || isFrozen() || REPLAY.on) return; // 리플레이는 기록된 소리를 낸다

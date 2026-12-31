@@ -38,6 +38,7 @@ async function openClient(browser, port, { down = false, ctx = null } = {}) {
     });
   }
   const page = ctx.pages()[0] || await ctx.newPage();
+  await page.addInitScript(() => sessionStorage.setItem("skipSplash", "1"));
   page.errors = [];
   page.on("pageerror", e => { if (page.url() !== "about:blank") page.errors.push(String(e)); });
   page.on("console", m => { if (page.url() !== "about:blank" && /\[(GameLoop|Ranking|Account)\]/.test(m.text())) page.errors.push(m.text()); });

@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="controls.css" />
   <link rel="stylesheet" href="backup.css" />
   <link rel="stylesheet" href="replay.css" />
+  <link rel="stylesheet" href="splash.css" />
 </head>
 <body>
 <div id="game-wrap">
@@ -375,6 +376,19 @@
     </div>
   </div>
 
+  <!-- Startup Logos: team, then game -->
+  <div id="splash">
+    <div id="sp-team">
+      <img id="sp-mark" src="assets/splash/team_mark.png" width="722" height="378" alt="C2D" />
+      <img id="sp-name" src="assets/splash/team_name.png" width="722" height="100" alt="MAD STUDIO" />
+    </div>
+    <div id="sp-game">
+      <div id="sp-bg"></div>
+      <div id="sp-logo"><span class="lg-top">2D ARCADE</span><span class="lg-main">FIGHT</span></div>
+      <div id="sp-flash"></div>
+    </div>
+  </div>
+
   <!-- Boot Loading Screen -->
   <div id="loading-screen">
     <div id="load-card" class="px-win">
@@ -397,6 +411,7 @@
 <script src="skills.js"></script>
 <script src="controls.js"></script>
 <script src="audio.js"></script>
+<script src="splash.js"></script>
 <script src="vendor/peerjs.min.js"></script>
 <script src="net.js"></script>
 <script src="cloud-config.js"></script>
