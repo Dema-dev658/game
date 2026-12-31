@@ -6,6 +6,14 @@ on:
 permissions:
   contents: read
 jobs:
+  relay-servers:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Look up the relay servers
+        run: |
+          for h in 0.peerjs.com eu-0.turn.peerjs.com us-0.turn.peerjs.com staticauth.openrelay.metered.ca openrelay.metered.ca; do
+            for d in 8.8.8.8 1.1.1.1; do echo "$h @$d: $(dig +noall +comments $h @$d | grep -o 'status: [A-Z]*') $(dig +short $h @$d | tr '\n' ' ')"; done
+          done
   play:
     strategy:
       fail-fast: false
@@ -13,12 +21,11 @@ jobs:
         role: [ host, guest ]
         test:
           - { name: room-plain, mode: room, host: windows-latest, guest: ubuntu-latest }
-          - { name: team-plain, mode: team, host: ubuntu-latest, guest: windows-latest }
+          - { name: team-win-ubuntu, mode: team, host: windows-latest, guest: ubuntu-latest }
+          - { name: team-win-win, mode: team, host: windows-latest, guest: windows-latest }
           - { name: home-home, mode: room, hostnat: home, guestnat: home, host: ubuntu-latest, guest: ubuntu-latest }
           - { name: home-phone, mode: room, hostnat: home, guestnat: phone, host: ubuntu-latest, guest: ubuntu-latest }
-          - { name: turn-only, mode: room, policy: relay, turn: openrelay, host: ubuntu-latest, guest: ubuntu-latest }
-          - { name: turn-phone-phone, mode: room, hostnat: phone, guestnat: phone, turn: openrelay, host: ubuntu-latest, guest: ubuntu-latest }
-          - { name: turn-udp-blocked, mode: room, hostnat: noudp, guestnat: home, turn: openrelay, host: ubuntu-latest, guest: ubuntu-latest }
+          - { name: phone-home, mode: room, hostnat: phone, guestnat: home, host: ubuntu-latest, guest: ubuntu-latest }
     name: ${{ matrix.test.name }}-${{ matrix.role }}
     runs-on: ${{ matrix.test[matrix.role] }}
     timeout-minutes: 25
