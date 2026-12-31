@@ -114,6 +114,7 @@ window.SAVE_STORE = (() => {
     aiDifficulty: "normal",
     tutorialDone: false,
     introSeen: false,
+    endings: {}, // 본 파이터 엔딩
     lang: ""
   };
   let data = JSON.parse(JSON.stringify(defaults));

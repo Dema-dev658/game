@@ -1605,7 +1605,7 @@
             store.checkAchievements(t => showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4));
             store.save();
             startVictory("A", false);
-            scheduleMatch(() => playCutscene("ENDING · 평화를 되찾은 마을", ch.outro, startLobby), 2600);
+            scheduleMatch(() => playCutscene("ENDING · 평화를 되찾은 마을", ch.outro, () => (ENDINGS ? ENDINGS.play(save.equippedSkin, startLobby) : startLobby())), 2600);
           } else {
             showBanner(`CHAPTER ${ch.chapter} CLEAR!`, tx("+{0} C · 다음 챕터로 이동", ch.reward), 1.8);
             startVictory("A");
@@ -2629,6 +2629,7 @@
     const op = document.getElementById("set-opening");
     op.style.display = OPENING && mode === "Lobby" ? "" : "none";
     if (OPENING) op.textContent = OPENING.replayLabel();
+    if (ENDINGS) ENDINGS.syncButton(mode === "Lobby");
   }
   function openSettings() {
     AUDIO.sfx("Click");
@@ -3110,7 +3111,7 @@
   }
 
   let loaded = 0, booted = false;
-  const OPENING = window.OPENING;
+  const OPENING = window.OPENING, ENDINGS = window.ENDINGS;
   function finishBoot() {
     if (booted) return;
     // 그림이 캐시에서 먼저 끝나도, 뒤에 오는 계정 스크립트까지 읽힌 다음 시작한다
@@ -3147,6 +3148,7 @@
   // Picks the music from the game state, so every way in or out of a match is covered
   function syncMusic() {
     if (OPENING && OPENING.isActive()) { AUDIO.setTrack(OPENING.track()); return; }
+    if (ENDINGS && ENDINGS.isActive()) { AUDIO.setTrack(ENDINGS.track()); return; }
     if (mode === "Lobby" || mode === "Tutorial") { AUDIO.setTrack("lobby"); return; }
     const boss = stageOverride === "EclipseDojo" || fighters.some(f => f.isBoss && f.hp > 0);
     // The boss theme plays on through the K.O. and victory pose
