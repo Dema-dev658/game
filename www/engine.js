@@ -64,10 +64,10 @@
   let csActive = false, csLines = [], csPos = 0, csChar = 0, csCb = null;
   let tutActive = false, tutStep = 0, tutHits = 0, tutMoved = false, tutJumped = false;
   let pendingTimers = [];
+  let net = null; // 온라인 대전 중에만 존재 (아래 "Online Versus" 참고)
   let winFocus = null, matchEndFn = null, quoteShownAt = 0; // Victory pose + quote
   let stageOverride = null; // Hidden boss arena (does not touch the saved stage)
   const HIDDEN_WAVE = 15;
-  let net = null; // 온라인 대전 중에만 존재 (아래 "Online Versus" 참고)
 
   for (let i = 0; i < 48; i++) {
     weather.push({ x: Math.random() * 1400 - 700, y: Math.random() * 600 - 480, s: 1.5 + Math.random() * 2.5, vy: 40 + Math.random() * 240, vx: (Math.random() - 0.5) * 35 });
