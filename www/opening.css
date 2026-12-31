@@ -16,3 +16,11 @@
 @media (max-height: 480px) {
   #op-box { bottom: 12px; padding: 8px 16px; min-height: 72px; }
 }
+/* 첫 실행 언어 선택 */
+#op-lang { display: none; position: absolute; width: min(360px, calc(100vw - 40px)); padding: 20px; background: rgba(26, 22, 48, 0.96); cursor: default; }
+#opening.lang #op-lang { display: block; }
+#opening.lang #op-box, #opening.lang #op-skip { display: none !important; }
+#op-lang-title { font-size: 16px; font-weight: 900; color: var(--amber); text-align: center; margin-bottom: 16px; }
+#op-lang-list { display: grid; gap: 10px; }
+#op-lang .px-btn { justify-content: center; text-align: center; font-size: 16px; min-height: 48px; }
+@media (max-height: 480px) { #op-lang-list { grid-template-columns: 1fr 1fr; } }

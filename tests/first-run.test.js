@@ -65,7 +65,16 @@ const DONE = { lang: "ko", introSeen: true, tutorialDone: true, bgmMuted: true, 
 
   { // 새 사용자의 전체 흐름
     const { page, ctx, server } = await open(browser, url, { save: { lang: "ko", bgmMuted: true, sfxMuted: true } });
-    check("첫 실행: 오프닝이 먼저 나온다", await isOpen(page, "opening") && !await isOpen(page, "acc-overlay") && !await isOpen(page, "tutorial-box"));
+    check("첫 실행: 언어 선택이 가장 먼저 나온다", await page.isVisible("#op-lang") && !await page.isVisible("#op-box") && !await page.isVisible("#op-skip"));
+    check("저장된 언어가 미리 골라져 있다", (await page.textContent("#op-lang .active")) === "한국어");
+    await page.keyboard.press("ArrowDown");
+    check("방향키로 옮기면 안내도 그 언어로 바뀐다", (await page.textContent("#op-lang-title")) === "Choose your language");
+    await page.keyboard.press("Enter"); await page.waitForTimeout(400);
+    check("고른 언어로 컷신이 시작된다", /^[ -~]+$/.test(await page.textContent("#op-text")) && (await stored(page)).lang === "en", await page.textContent("#op-text"));
+    await page.reload(); await page.waitForSelector("#loading-screen.hide", { state: "attached" });
+    check("컷신을 다 보기 전에 껐다 켜면 고른 언어로 다시 묻는다", (await page.textContent("#op-lang .active")) === "English");
+    await page.click('#op-lang [data-lang="ko"]');
+    check("언어를 고르면 오프닝이 나온다", await isOpen(page, "opening") && !await isOpen(page, "acc-overlay") && !await isOpen(page, "tutorial-box"));
     const scenes = [];
     for (let i = 0; i < 400 && await isOpen(page, "opening"); i++) {
       const s = await page.evaluate(() => window.OPENING.scene());
