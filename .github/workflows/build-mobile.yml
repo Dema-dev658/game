@@ -59,6 +59,8 @@ jobs:
           KS="$HOME/.android/debug.keystore"
           mkdir -p "$HOME/.android"
           rm -f "$KS"
+          # 지정하지 않으면 러너의 XDG_CONFIG_HOME 등 다른 위치의 키를 쓸 수 있다
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
           if [ -n "$KEYSTORE_BASE64" ]; then
             printf '%s' "$KEYSTORE_BASE64" | base64 -di > "$KS"
           elif [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
