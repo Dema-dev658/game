@@ -50,7 +50,7 @@ window.OPENING = (() => {
   const skipBtn = el("button", { id: "op-skip", type: "button", className: "px-btn" });
   const root = el("div", { id: "opening" }, cv, box, skipBtn);
   document.getElementById("game-wrap").append(root);
-  const g = cv.getContext("2d");
+  let g = cv.getContext("2d");
 
   const H = 216, GY = 158; // 화면 높이, 땅 높이
   let W = 384;
@@ -474,5 +474,12 @@ window.OPENING = (() => {
   });
   skipBtn.addEventListener("click", e => { e.stopPropagation(); AUDIO.unlockAndPlayBGM(); finish(); AUDIO.sfx("Click"); });
 
-  return { play, askLanguage, isPicking: () => picking, load, isActive: () => active, track: () => MUSIC[BEATS[pos].scene] || "lobby", replayLabel: () => pick(UI.replay), scene: () => BEATS[pos].scene, count: BEATS.length };
+  // 엔딩(endings.js)이 같은 거리 그림을 자기 캔버스에 그릴 때 쓴다
+  function paint(ctx, width, fn) {
+    const g0 = g, w0 = W;
+    g = ctx; W = width;
+    try { fn({ street, fire }); } finally { g = g0; W = w0; }
+  }
+
+  return { play, paint, askLanguage, isPicking: () => picking, load, isActive: () => active, track: () => MUSIC[BEATS[pos].scene] || "lobby", replayLabel: () => pick(UI.replay), scene: () => BEATS[pos].scene, count: BEATS.length };
 })();
