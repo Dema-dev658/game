@@ -7,7 +7,7 @@ window.BUILD_CHANNEL = (() => {
   return /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "web" : "direct";
 })();
 window.GAME_DATA = {
-  APP_VERSION: "3.1.4",
+  APP_VERSION: "3.1.5",
   // 새 버전 안내는 직접 내려받은 판에서만 띄운다. 스토어와 웹은 플랫폼이 알아서 최신 판을 준다.
   UPDATE_NOTICE: window.BUILD_CHANNEL === "direct",
   GITHUB_REPO: "Dema-dev658/game",

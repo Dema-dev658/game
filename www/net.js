@@ -14,6 +14,14 @@ window.NET = (() => {
   // 자리 번호(시작 순서)별 팀. 자동 매칭은 번갈아 나누고, 친구 방은 먼저 온 친구와 같은 팀이 된다.
   const TEAMS = { queue: ["A", "B", "A", "B"], room: ["A", "A", "B", "B"], duel: ["A", "B"] };
 
+  // 직접 연결이 막히는 인터넷(휴대폰 통신망 등)에서는 중계(TURN) 서버를 거친다. PeerJS 기본 중계 서버는 없어졌다.
+  // 아래 값은 앱에 공개되는 중계 전용 값이다. Metered의 Secret key는 여기에 적지 말 것 (공개 저장소).
+  const RELAY = [{
+    urls: ["turn:global.relay.metered.ca:80", "turn:global.relay.metered.ca:80?transport=tcp", "turn:global.relay.metered.ca:443", "turns:global.relay.metered.ca:443?transport=tcp"],
+    username: "da0521c63476e3c380a8ba54", credential: "0JQzRHxzvu1oMBar"
+  }];
+  const ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, ...RELAY], sdpSemantics: "unified-plan" };
+
   let peer = null, gen = 0, timers = [], pingId = null;
   let cb = {}, profile = null, size = 2, isRoom = false, declined = false;
   let restart = null;    // 시그널링이 끊긴 채 혼자 남았을 때 다시 기다리는 방법
@@ -60,7 +68,7 @@ window.NET = (() => {
   function connect(id, handlers) {
     const g = gen;
     const guard = fn => (...a) => { if (g === gen && fn) fn(...a); };
-    const p = new window.Peer(id, Object.assign({ debug: 0 }, window.NET_CONFIG || {}));
+    const p = new window.Peer(id, Object.assign({ debug: 0, config: ICE }, window.NET_CONFIG || {}));
     peer = p;
     p.on("open", guard(handlers.open));
     p.on("connection", guard(handlers.connection));

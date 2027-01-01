@@ -24,6 +24,7 @@ C2D Mad Studio(아래 "저희")가 만든 게임 **2D Arcade Fight**가 어떤 �
 
 - **Google Firebase** (로그인, 저장, 랭킹): [개인정보 보호](https://firebase.google.com/support/privacy). 정보가 다른 나라에 있는 Google 서버에서 처리될 수 있습니다.
 - **PeerJS와 Google STUN 서버** (온라인 대전 연결): 연결할 때 IP 주소가 전달됩니다.
+- **Metered** (온라인 대전 중계): 상대와 직접 연결되지 않을 때 대전 신호를 암호화된 채로 전달합니다. 이때 IP 주소가 전달됩니다.
 - **GitHub** (직접 내려받은 판의 새 버전 확인): 확인할 때 IP 주소가 전달됩니다.
 
 저희는 정보를 팔지 않으며, 위 서비스와 법에서 요구하는 경우 말고는 넘기지 않습니다. 게임을 받은 스토어나 사이트(Microsoft Store, itch.io 등)에는 그곳의 방침이 따로 적용됩니다.
@@ -81,6 +82,7 @@ Passwords are handled by Google Firebase, and we cannot see your original passwo
 
 - **Google Firebase** (login, cloud save, ranking): [Privacy information](https://firebase.google.com/support/privacy). Information may be processed on Google servers in other countries.
 - **PeerJS and Google STUN servers** (online connections): they receive your IP address when you connect.
+- **Metered** (online match relay): when a direct connection is not possible, it passes the encrypted match data along and receives your IP address.
 - **GitHub** (new version check in directly downloaded versions): it receives your IP address when the game checks.
 
 We do not sell your information, and we share it only with the services above or where the law requires it. The store or site you got the game from (Microsoft Store, itch.io and so on) has its own policy.
