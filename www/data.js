@@ -30,6 +30,7 @@ window.GAME_DATA = {
     EnemyBoss:    { id: "EnemyBoss",    name: "화염 오니 보스", sheet: "assets/fighters/sheet_oni.png", type: "8frame", col: 0, vfx: "#FF4E42" },
     AbyssCaptain: { id: "AbyssCaptain", name: "심연의 선장", sheet: "assets/fighters/sheet_abyss_captain.png", type: "8frame", col: 0, vfx: "#4FE0D0" },
     TrainingDummy:{ id: "TrainingDummy",name: "목인 샌드백",   sheet: "assets/fighters/sheet_monsters_boss.png", col: 3, vfx: "#E4F0DC", row2Hurt: true },
+    VillageElder: { id: "VillageElder", name: "마을 장로",     sheet: "assets/story/sheet_elder.png", type: "8frame", col: 0, vfx: "#D4DCF0" },
     HiddenBoss:   { id: "HiddenBoss",   name: "일식 마왕",     sheet: "assets/fighters/sheet_hidden_boss.png", type: "8frame", col: 0, vfx: "#B67CFF" }
   },
   STAGES: [
@@ -50,12 +51,12 @@ window.GAME_DATA = {
     { id: "EclipseSlayer", name: "일식을 벤 자", cond: "웨이브 15에 숨은 강적 격파", stat: "hiddenBossClears", target: 1, color: "#B67CFF" }
   ],
   TUTORIAL_INTRO: [
-    { speaker: "마을 장로", side: "right", skin: "InkRonin", text: "어서 오시오, 젊은 격투가여! 일식 도장의 화염 오니 군단이 황혼 마을을 노리고 있소." },
+    { speaker: "마을 장로", side: "right", skin: "InkRonin", monster: "VillageElder", text: "어서 오시오, 젊은 격투가여! 일식 도장의 화염 오니 군단이 황혼 마을을 노리고 있소." },
     { speaker: "플레이어", side: "left", skin: "PLAYER", text: "알겠습니다! 먼저 기본 조작과 기술을 몸에 익힌 뒤 녀석들을 막아내겠습니다!" },
-    { speaker: "마을 장로", side: "right", skin: "InkRonin", text: "좋소! 눈앞의 목인 샌드백을 상대로 이동 · 덤블링 점프 · 콤보 · 가드를 차례로 익혀 보시오!" }
+    { speaker: "마을 장로", side: "right", skin: "InkRonin", monster: "VillageElder", text: "좋소! 눈앞의 목인 샌드백을 상대로 이동 · 덤블링 점프 · 콤보 · 가드를 차례로 익혀 보시오!" }
   ],
   TUTORIAL_OUTRO: [
-    { speaker: "마을 장로", side: "right", skin: "InkRonin", text: "훌륭하오! 이제 어떤 강적이 와도 충분히 맞설 수 있겠소!" },
+    { speaker: "마을 장로", side: "right", skin: "InkRonin", monster: "VillageElder", text: "훌륭하오! 이제 어떤 강적이 와도 충분히 맞설 수 있겠소!" },
     { speaker: "SYSTEM", side: "left", skin: "PLAYER", text: "★ 튜토리얼 완료! 보상 +100 C 지급 · 로비로 이동합니다! ★" }
   ],
   STORY_CHAPTERS: [] // 스토리 내용은 story.js 에 있다 (qa-tests/run_qa.js 가 이 목록을 읽는다)

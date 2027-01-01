@@ -170,7 +170,7 @@ window.ENDINGS = (() => {
   const image = src => { if (!IMG[src]) { IMG[src] = new Image(); IMG[src].src = src; } return IMG[src]; };
   const ready = i => i && i.complete && i.naturalWidth > 0;
   const sheet = id => image(FIGHTERS.find(f => f.id === id).sheet);
-  const ONI = "assets/fighters/sheet_oni.png", ELDER = "assets/fighters/sheet_inkronin.png", DAILY = "assets/story/hero_daily.png", KIDS = "assets/story/kids.png";
+  const ONI = "assets/fighters/sheet_oni.png", ELDER = "assets/story/sheet_elder.png", DAILY = "assets/story/hero_daily.png", KIDS = "assets/story/kids.png";
   const STAGE_OF = { InkRonin: "MidnightStreet", CyberNinja: "NeonSubway", ShadowBrawler: "RooftopRain", ThunderMonk: "SkyTemple", TideWrestler: "MoonlitHarbor" };
   const stageSrc = id => `assets/stages/${id}.png`;
   function load(id) {
@@ -316,14 +316,14 @@ window.ENDINGS = (() => {
     // 기본 파이터
     home(t) {
       city(40 + t * 34, false);
-      const x = Math.round(W * 0.42), f = Math.floor(t * 3.4) % 2;
-      shadow(x, 24); daily(f, x, FY - f * 2);
+      const x = Math.round(W * 0.42);
+      shadow(x, 11); PUPPET.draw(g, "me", "walk", t * 34, x, FY);
       fadeIn(t, 0.9, "255,250,235");
     },
     spark(t) {
       city(streetCam, false);
-      const x = Math.round(W * 0.42); shadow(x, 24); daily(0, x, FY);
-      const s = Math.max(0, Math.sin(t * 2.4)), px = x + 28, py = FY - 62;
+      const x = Math.round(W * 0.42); shadow(x, 11); PUPPET.draw(g, "me", "hands", t, x, FY);
+      const s = Math.max(0, Math.sin(t * 2.4)), px = x + 15, py = FY - 36;
       R(px - 1, py - 1, 4, 4, "#FFF7D8");
       if (s > 0) { const l = Math.round(s * 11); R(px, py - l, 2, l * 2 + 2, "#46CDEB"); R(px - l, py, l * 2 + 2, 2, "#46CDEB"); R(px - 1, py - 1, 4, 4, "#FFFFFF"); }
       for (let i = 0; i < 7; i++) { const k = (t * 0.5 + i / 7) % 1; R(px + Math.sin(i * 9) * 16 * k, py - k * 46, 2, 2, ["#46CDEB", "#FF56B4", "#FFC23D"][i % 3]); }
@@ -434,7 +434,7 @@ window.ENDINGS = (() => {
     },
     echo(t) {
       city(420, false);
-      const x = Math.round(W * 0.42); shadow(x, 24); daily(0, x, FY);
+      const x = Math.round(W * 0.42); shadow(x, 11); PUPPET.draw(g, "me", "up", t, x, FY);
       g.lineWidth = 2;
       for (let i = 0; i < 4; i++) { const u = (t * 0.3 + i / 4) % 1; g.strokeStyle = `rgba(255,244,200,${0.6 * (1 - u)})`; g.beginPath(); g.arc(W * 0.68, 20, 10 + u * 190, 0, 7); g.stroke(); }
       fadeIn(t);

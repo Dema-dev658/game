@@ -42,6 +42,7 @@
     "assets/fighters/sheet_monsters_boss.png",
     "assets/fighters/sheet_hidden_boss.png",
     "assets/story/sheet_kid.png",
+    "assets/story/sheet_elder.png",
     "assets/ui/menu_icon_sheet_alpha.png",
     "assets/ui/arcade_icon_sheet_alpha.png",
     ...FIGHTERS.filter(f => f.ext).map(f => f.ext)
