@@ -1381,7 +1381,7 @@
     if (e.repeat) return;
     keys[e.code] = true;
     if (csActive) {
-      if (e.code === "Space" || e.code === "Enter" || CONTROLS.is(e.code, "light")) advanceCutscene();
+      if ((e.code === "Space" && !STORY.inHub()) || e.code === "Enter" || CONTROLS.is(e.code, "light")) advanceCutscene(); // 마을에서는 점프 키로 대화하지 않는다
       if (e.code === "Escape") finishCutscene();
       return;
     }
@@ -1402,7 +1402,7 @@
     if (isFrozen()) { if (e.code === "Escape") closeSettings(); return; }
     const act1 = CONTROLS.action("p1", e.code, !p2), act2 = p2 && CONTROLS.action("p2", e.code);
     // 포커스가 남은 버튼이 조작 키(Space, Enter)로 눌리지 않게 한다
-    if ((act1 || act2) && mode !== "Lobby" && !/^(INPUT|SELECT)$/.test(e.target.tagName)) e.preventDefault();
+    if ((act1 || act2) && (mode !== "Lobby" || !LOBBY.busy() || e.target.closest?.(".npc")) && !/^(INPUT|SELECT)$/.test(e.target.tagName)) e.preventDefault();
     if (e.code === "KeyB" && !act1 && mode === "Lobby" && !LOBBY.busy()) { openShop("Shop"); return; }
     if (e.code === "Escape") { closeShop(); closeSettings(); stopMatchmaking(); document.getElementById("play-panel").classList.remove("open"); return; }
     if (LOBBY.keydown(e, act1)) return;
@@ -1453,6 +1453,10 @@
   document.getElementById("pause-resume").onclick = () => { AUDIO.sfx("Click"); setPaused(false); };
   document.getElementById("pause-settings").onclick = () => openSettings();
   document.getElementById("pause-lobby").onclick = () => { AUDIO.sfx("Click"); startLobby(); };
+  QUIT.init({
+    hold() { releaseInputs(); if (paused || !canPause()) return false; setPaused(true); return true; },
+    resume() { setPaused(false); }
+  });
   document.addEventListener("visibilitychange", () => {
     AUDIO.setHidden(document.hidden);
     if (document.hidden && canPause()) setPaused(true);
@@ -1950,17 +1954,18 @@
     return a.y <= 4 && (a.state === "Attack" || a.state === "Ultimate") && a.stateTime < 0.18 ? 0.45 : 1;
   }
 
-  // Soft body collision: fighters no longer stand inside each other
+  // 걷거나 밀려나는 동안에는 서로 지나갈 수 있고, 둘 다 멈춰 겹쳐 있을 때만 살며시 벌어진다
+  const passing = a => Math.abs(a.vx) > 40 || a.y > 4;
   function separateBodies() {
     for (let i = 0; i < fighters.length; i++) {
       for (let j = i + 1; j < fighters.length; j++) {
         const a = fighters[i], b = fighters[j];
         if (a.hp <= 0 || b.hp <= 0 || a.isDummy || b.isDummy || a.npc || b.npc) continue;
-        if (a.dashTimer > 0 || b.dashTimer > 0 || a.holdVic || b.holdVic || Math.abs(a.y - b.y) > 60) continue;
+        if (a.dashTimer > 0 || b.dashTimer > 0 || a.holdVic || b.holdVic || passing(a) || passing(b)) continue;
         const minD = (a.team === b.team ? 56 : 48) * Math.max(a.scale, b.scale);
         const dx = b.x - a.x, overlap = minD - Math.abs(dx);
         if (overlap <= 0) continue;
-        const dir = dx >= 0 ? 1 : -1, push = Math.min(overlap * 0.5, 5);
+        const dir = dx >= 0 ? 1 : -1, push = Math.min(overlap * 0.5, 2);
         const wa = a.isBoss ? 0 : (b.isBoss ? 2 : 1), wb = b.isBoss ? 0 : (a.isBoss ? 2 : 1);
         a.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x - dir * push * wa));
         b.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, b.x + dir * push * wb));

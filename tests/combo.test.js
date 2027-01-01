@@ -112,6 +112,7 @@ const solve = (page, idx, react) => page.evaluate(([idx, react]) => new Promise(
   // 실패 판정
   await pickFighter(probe, "Default");
   const st = () => probe.evaluate(() => COMBO.debug.state);
+  await sleep(300); // 모드가 시작 위치를 잡은 뒤에 옮긴다
   await probe.evaluate(() => { __T.f[0].x = 40; });
   await probe.keyboard.press("j"); await sleep(250);
   check("첫 타격 인정", (await st()).pos === 1);

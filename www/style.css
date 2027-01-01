@@ -278,6 +278,17 @@ html, body {
 #tut-msg { font-size: 14px; font-weight: 900; color: var(--cream); }
 #tut-prog { font-size: 14px; font-weight: 900; color: var(--amber); white-space: nowrap; }
 
+/* Quit Confirm */
+#quit-overlay { position: fixed; inset: 0; z-index: 9999; background: rgba(10,6,12,0.78); display: none; align-items: center; justify-content: center; }
+#quit-overlay.open { display: flex; }
+#quit-modal { width: min(400px, calc(92vw / var(--ui))); }
+#quit-body { padding: 22px 18px 18px; display: flex; flex-direction: column; gap: 20px; }
+#quit-ask { font-size: 18px; font-weight: 900; text-align: center; word-break: keep-all; }
+#quit-body .mm-row { display: flex; gap: 10px; }
+#quit-body .px-btn { flex: 1; justify-content: center; }
+#set-desktop { justify-content: center; }
+#set-desktop[hidden] { display: none; }
+
 /* Pause Menu, Opponent Super Gauge, Low-HP Warning */
 #pause-overlay {
   position: absolute; inset: 0; z-index: 70; background: var(--veil);

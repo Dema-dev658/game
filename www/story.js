@@ -652,7 +652,8 @@ window.STORY = (() => {
     if (e.repeat) return;
     const d = { ArrowUp: -1, KeyW: -1, ArrowLeft: -1, KeyA: -1, ArrowDown: 1, KeyS: 1, ArrowRight: 1, KeyD: 1 }[e.code];
     if (d) { e.preventDefault(); AUDIO.sfx("Click"); focus(cur + d); }
-    else if (["Enter", "Space", "KeyJ"].includes(e.code)) { e.preventDefault(); take(cur); }
+    else if (e.code === "Space") e.preventDefault(); // 점프 키로는 대화하지 않는다
+    else if (["Enter", "KeyJ"].includes(e.code)) { e.preventDefault(); take(cur); }
     else if (e.code === "Escape") take(options.length - 1); // 마지막은 늘 그만두기
   }
   const pads = () => (navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []).map(p => [0, 12, 13, 1].map(b => !!(p.buttons[b] && p.buttons[b].pressed)));

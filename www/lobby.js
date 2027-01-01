@@ -352,7 +352,8 @@ window.LOBBY = (() => {
     if (e.repeat) return;
     const d = { ArrowLeft: -1, KeyA: -1, ArrowUp: -1, KeyW: -1, ArrowRight: 1, KeyD: 1, ArrowDown: 1, KeyS: 1 }[e.code];
     if (d) { e.preventDefault(); AUDIO.sfx("Click"); mark(cur + d); }
-    else if (["Enter", "Space"].includes(e.code) || (CONTROLS && CONTROLS.is(e.code, "light"))) { e.preventDefault(); picks.children[cur].click(); }
+    else if (e.code === "Space") e.preventDefault(); // 점프 키로는 대화하지 않는다
+    else if (e.code === "Enter" || (CONTROLS && CONTROLS.is(e.code, "light"))) { e.preventDefault(); picks.children[cur].click(); }
     else if (e.code === "Escape") closeTalk();
   }
   const pads = () => (navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []).map(p => [0, 14, 15, 1].map(b => !!(p.buttons[b] && p.buttons[b].pressed)));

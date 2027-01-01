@@ -275,6 +275,7 @@
         <button class="px-close" id="close-settings">X</button>
       </div>
       <div class="set-body">
+        <button class="px-btn" id="set-desktop" hidden>바탕화면으로 가기</button>
         <div class="set-sec">
           <div class="set-hdr" id="lbl-set-audio">오디오</div>
           <label class="set-row"><span id="lbl-set-bgm">배경음악 볼륨</span><div class="set-ctrl"><input type="range" id="set-bgm-vol" min="0" max="100" value="14" /><span id="set-bgm-val">14%</span><button type="button" class="mute-btn on" id="btn-bgm">음소거</button></div></label>
@@ -310,6 +311,20 @@
           <button class="px-btn" id="set-opening" style="margin-right:auto;">오프닝 다시 보기</button>
           <button class="px-btn" id="set-reset">기본값 초기화</button>
           <button class="px-btn active" id="set-save-close">OK</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quit Confirm (desktop) -->
+  <div id="quit-overlay">
+    <div id="quit-modal" class="px-win">
+      <div class="px-titlebar"><span id="quit-title">게임 종료</span></div>
+      <div id="quit-body">
+        <div id="quit-ask">종료하시겠습니까?</div>
+        <div class="mm-row">
+          <button class="px-btn" id="quit-yes">예</button>
+          <button class="px-btn active" id="quit-no">아니요</button>
         </div>
       </div>
     </div>
@@ -403,6 +418,7 @@
 <script src="skills.js"></script>
 <script src="controls.js"></script>
 <script src="audio.js"></script>
+<script src="quit.js"></script>
 <script src="splash.js"></script>
 <script src="net.js"></script>
 <script src="cloud-config.js"></script>
