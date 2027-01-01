@@ -52,6 +52,7 @@ window.OPENING = (() => {
   document.getElementById("game-wrap").append(root);
   let g = cv.getContext("2d");
 
+  const PUP = window.PUPPET;
   const H = 216, GY = 158; // 화면 높이, 땅 높이
   let W = 384;
   function resize() {
@@ -67,8 +68,7 @@ window.OPENING = (() => {
   const IMG = {};
   function load() {
     for (const [k, src] of Object.entries({
-      daily: "assets/story/hero_daily.png", hero: "assets/fighters/sheet_default.png",
-      elder: "assets/fighters/sheet_inkronin.png", village: "assets/stages/MidnightStreet.png"
+      village: "assets/stages/MidnightStreet.png"
     })) if (!IMG[k]) { IMG[k] = new Image(); IMG[k].src = src; }
   }
   const ready = i => i && i.complete && i.naturalWidth > 0;
@@ -85,20 +85,7 @@ window.OPENING = (() => {
       if (i) for (let x = 0; x < W; x += 2) { R(x + (i % 2), y0 + i * h - 1, 1, 1, c); R(x, y0 + i * h - 3, x % 4 ? 0 : 1, 1, c); }
     });
   }
-  // 발끝이 (x, y)에 오도록 128px 칸 하나를 그린다
-  function sprite(img, cell, col, row, x, y, flip, rot, scale = 1) {
-    if (!ready(img)) return;
-    g.save();
-    g.translate(Math.round(x), Math.round(y - 58 * scale));
-    if (rot) g.rotate(rot);
-    if (flip) g.scale(-1, 1);
-    const s = 128 * scale;
-    g.drawImage(img, col * cell, row * cell, cell, cell, -s / 2, -s / 2, s, s);
-    g.restore();
-  }
-  const daily = (f, x, y, rot, flip) => sprite(IMG.daily, 128, f, 0, x, y, flip, rot);
-  const fighter = (col, row, x, y, rot) => sprite(IMG.hero, 256, col, row, x, y, false, rot);
-  const shadow = (x, y, w) => { g.fillStyle = "rgba(10,6,20,0.35)"; g.beginPath(); g.ellipse(Math.round(x), y, w, 4, 0, 0, 7); g.fill(); };
+  const shadow = (x, y, w) => { g.fillStyle = "rgba(10,6,20,0.35)"; g.beginPath(); g.ellipse(Math.round(x), y, w, 2.5, 0, 0, 7); g.fill(); };
 
   // ---- City ----------------------------------------------------------------
   const DAY = { sky: ["#3F4C8C", "#6A64A6", "#A97BAE", "#E79A9A", "#F9BE8C", "#FFE0A3"], far: "#8A6A9E", mid: "#5D4C82", lit: "#FFE29A", road: "#3D3B55", side: "#8D86A0", edge: "#C9C1D2" };
@@ -120,31 +107,41 @@ window.OPENING = (() => {
       }
     }
   }
-  function shops(cam, war) {
-    const bw = 92, first = Math.floor(cam / bw) - 1, names = SIGNS[lang()] || SIGNS.ko;
+  function shops(cam, war) { // 문 42px, 한 층 27px. 키 50px 인물에 맞춘 크기
+    const bw = 116, first = Math.floor(cam / bw) - 1, names = SIGNS[lang()] || SIGNS.ko, base = GY - 14;
     for (let i = first; i < first + Math.ceil(W / bw) + 3; i++) {
-      const k = ((i % 6) + 6) % 6, x = i * bw - cam, h = 74 + rnd(i + 5) * 36, y = GY - 14 - h;
-      R(x, y, bw - 6, h, (war ? WALLS_WAR : WALLS)[k]);
-      R(x, y, 4, h, "rgba(255,255,255,0.14)"); R(x + bw - 14, y, 8, h, "rgba(20,10,40,0.20)");
-      R(x - 2, y - 4, bw - 2, 5, war ? "#1C1218" : "#4B3F60"); R(x - 2, y - 4, bw - 2, 1, war ? "#4A2B2C" : "#8878A0");
-      R(x + 12, y - 13, 14, 9, war ? "#1C1218" : "#5A4E74"); R(x + 14, y - 11, 10, 1, "rgba(0,0,0,0.3)");
-      for (let r = 0; r * 19 < h - 58; r++) for (let c = 0; c < 4; c++) {
-        const wx = x + 9 + c * 19, wy = y + 9 + r * 19, on = rnd(i * 17 + r * 5 + c) > (war ? 0.86 : 0.45);
-        R(wx - 1, wy - 1, 13, 13, "rgba(20,12,36,0.55)");
-        R(wx, wy, 11, 11, on ? (war ? WAR.lit : DAY.lit) : (war ? "#120A14" : "#46558A"));
-        if (!on && !war) R(wx + 1, wy + 1, 3, 9, "#6E82B8");
-        R(wx + 5, wy, 1, 11, "rgba(20,12,36,0.55)"); R(wx - 1, wy + 12, 13, 2, "rgba(255,255,255,0.20)");
+      const k = ((i % 6) + 6) % 6, x = i * bw - cam, fl = [2, 1, 1, 2, 0, 1][k], h = 64 + fl * 27, y = base - h, w = bw - 6;
+      R(x, y, w, h, (war ? WALLS_WAR : WALLS)[k]);
+      for (let b = 0; b * 6 < h - 62; b++) for (let c = 0; c < 9; c++) if (rnd(i * 5 + b * 3 + c * 7) > 0.72) R(x + 2 + c * 12 + (b % 2) * 5, y + 4 + b * 6, 7, 2, c % 2 ? "rgba(255,255,255,0.10)" : "rgba(20,10,40,0.10)");
+      R(x, y, 3, h, "rgba(255,255,255,0.16)"); R(x + w - 7, y, 7, h, "rgba(20,10,40,0.20)");
+      R(x - 2, y - 4, w + 4, 5, war ? "#1C1218" : "#4B3F60"); R(x - 2, y - 4, w + 4, 1, war ? "#4A2B2C" : "#9A8AB4"); R(x, y + 1, w, 2, "rgba(20,10,40,0.28)");
+      R(x + 14, y - 15, 20, 11, war ? "#1C1218" : "#5A4E74"); R(x + 16, y - 13, 16, 1, "rgba(0,0,0,0.3)"); R(x + 16, y - 10, 16, 1, "rgba(0,0,0,0.3)");
+      for (let r = 0; r < fl; r++) for (let c = 0; c < 4; c++) {
+        const wx = x + 10 + c * 25, wy = y + 7 + r * 27, on = rnd(i * 17 + r * 5 + c) > (war ? 0.84 : 0.5);
+        R(wx - 2, wy - 2, 18, 21, "rgba(20,12,36,0.45)");
+        R(wx, wy, 14, 17, on ? (war ? WAR.lit : DAY.lit) : (war ? "#120A14" : "#46558A"));
+        if (on && !war) { R(wx, wy, 3, 17, "#F4B96C"); R(wx + 11, wy, 3, 17, "#F4B96C"); R(wx, wy, 14, 3, "#FFF3C4"); }
+        if (!on && !war) { R(wx + 1, wy + 1, 4, 15, "#6E82B8"); R(wx + 9, wy + 1, 2, 15, "#5A6CA2"); }
+        R(wx + 6, wy, 2, 17, "rgba(20,12,36,0.55)"); R(wx, wy + 8, 14, 1, "rgba(20,12,36,0.45)"); R(wx - 2, wy + 18, 18, 2, "rgba(255,255,255,0.24)");
       }
       // 간판과 가게 앞
-      const sy = GY - 58;
-      R(x + 3, sy, bw - 12, 14, war ? "#2A1A20" : SIGN_C[k]); R(x + 3, sy, bw - 12, 1, "rgba(255,255,255,0.35)");
+      const sy = base - 62, sc = war ? "#2A1A20" : SIGN_C[k];
+      R(x + 2, sy, w - 4, 15, sc); R(x + 2, sy, w - 4, 1, "rgba(255,255,255,0.4)"); R(x + 2, sy + 14, w - 4, 1, "rgba(0,0,0,0.35)");
       g.font = "11px Galmuri11, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillStyle = war ? "#6E4A46" : "#FFF4DC"; g.fillText(names[k], Math.round(x + bw / 2 - 3), sy + 8);
-      R(x + 3, sy + 14, bw - 12, 30, war ? "#140C14" : "#2B2744");
-      R(x + 6, sy + 17, 46, 24, war ? "#1D1420" : "#FFD98A");
-      if (!war) { R(x + 6, sy + 33, 46, 8, "#C98C5A"); for (let s = 0; s < 6; s++) R(x + 9 + s * 7, sy + 28, 4, 5, SIGN_C[(s + k) % 6]); R(x + 10, sy + 18, 3, 14, "rgba(255,255,255,0.35)"); }
-      R(x + 57, sy + 17, 18, 27, war ? "#0E080E" : "#6F86B8"); R(x + 72, sy + 29, 2, 5, "#FFF4DC");
-      for (let a = 0; a < 8; a++) R(x + 3 + a * 10, sy + 14, 10, 5, a % 2 ? (war ? "#3A2628" : "#FFF4DC") : (war ? "#2A1A20" : SIGN_C[k]));
+      g.fillStyle = war ? "#6E4A46" : "#FFF4DC"; g.fillText(names[k], Math.round(x + w / 2), sy + 8);
+      R(x + 2, sy + 15, w - 4, 47, war ? "#140C14" : "#2B2744");
+      R(x + 6, sy + 23, 62, 32, war ? "#1D1420" : "#FFD98A"); R(x + 6, base - 7, 62, 7, war ? "#22161C" : "#6A4A5E");
+      if (!war) {
+        R(x + 6, sy + 23, 62, 6, "#FFEBB4"); R(x + 6, sy + 41, 62, 2, "#A8704A"); R(x + 6, sy + 53, 62, 2, "#A8704A");
+        for (let s = 0; s < 8; s++) { R(x + 9 + s * 7, sy + 35, 5, 6, SIGN_C[(s + k) % 6]); R(x + 9 + s * 7, sy + 35, 5, 1, "#FFF4DC"); R(x + 8 + s * 7, sy + 47 + (s % 2), 6, 6 - (s % 2), SIGN_C[(s * 2 + k + 1) % 6]); }
+        for (let s = 0; s < 9; s++) R(x + 24 - s, sy + 24 + s * 3, 3, 3, "rgba(255,255,255,0.30)");
+      }
+      R(x + 36, sy + 23, 1, 32, "rgba(20,12,36,0.6)");
+      R(x + 74, sy + 20, 26, 42, war ? "#0E080E" : "#4A3A5E"); R(x + 77, sy + 23, 20, 39, war ? "#160E18" : "#7C94C4");
+      if (!war) { R(x + 78, sy + 24, 5, 37, "#9DB4DC"); R(x + 79, sy + 32, 10, 6, "#FFF4DC"); }
+      R(x + 93, sy + 40, 2, 8, war ? "#3A2628" : "#FFF4DC");
+      for (let a = 0; a < 11; a++) { const aw = a === 10 ? w - 4 - 100 : 10, c = a % 2 ? (war ? "#3A2628" : "#FFF4DC") : sc; R(x + 2 + a * 10, sy + 15, aw, 6, c); R(x + 3 + a * 10, sy + 21, aw - 2, 1, c); }
+      R(x + 2, sy + 22, w - 4, 2, "rgba(20,10,40,0.35)");
     }
   }
   function street(cam, war) {
@@ -198,45 +195,65 @@ window.OPENING = (() => {
   }
 
   // ---- Scenes (t = 장면이 시작된 뒤 흐른 시간) ------------------------------
-  const CAM0 = 40, SPEED = 58;
+  const CAM0 = 40, SPEED = 38, FLOOR = GY + 6; // 걷는 속도는 보폭에 맞춰 발이 미끄러지지 않는다
   let streetCam = CAM0;
   const heroX = () => Math.round(W * 0.42);
+  const person = (look, anim, t, x, y, o) => { shadow(x, y, 11); PUP.draw(g, look, anim, t, x, y, o); };
+  // 지나가는 사람들 [모습, 처음 위치(화면 너비 기준), 걷는 속도, 발 높이]. 음수는 왼쪽으로 걷는다
+  const CROWD = [["a", 0.78, -30, GY - 3], ["c", 0.16, 30, GY - 4], ["b", 1.25, -34, GY - 2], ["d", 1.7, -28, GY - 4], ["a", 2.1, -32, GY - 3]];
+  let crowdX = [];
+  function crowd(t) {
+    crowdX = CROWD.map(([look, at, v, y], i) => {
+      const x = at * W + v * t + CAM0 - streetCam;
+      if (x > -30 && x < W + 30) person(look, "walk", Math.abs(v) * t + i * 9, x, y, { flip: v < 0 });
+      return x;
+    });
+  }
   const SCENES = {
     street(t) {
       streetCam = CAM0 + t * SPEED;
       street(streetCam, false);
-      const f = Math.floor(t * 5) % 2;
-      shadow(heroX(), GY + 5, 24);
-      daily(f, heroX(), GY + 4 - f * 2, 0);
+      crowd(t);
+      person("me", "walk", t * SPEED, heroX(), FLOOR);
     },
     alarm(t) {
       street(streetCam, false);
-      const pulse = Math.sin(t * 5) > 0;
-      R(0, 0, W, H, `rgba(200,20,40,${pulse ? 0.34 : 0.18})`);
-      shadow(heroX(), GY + 5, 24);
-      daily(2, heroX() + (t < 0.25 ? -3 : 0), GY + 4 - (t < 0.3 ? Math.sin(t / 0.3 * 3.14) * 10 : 0), 0);
-      if (t < 1.2) { const y = GY - 108; R(heroX() + 26, y, 6, 16, "#FFF4DC"); R(heroX() + 26, y + 19, 6, 6, "#FFF4DC"); }
-      for (let i = 0; i < 3; i++) plane(-60 - i * 46 + Math.max(0, t - 1.6) * 90, 26 + i * 13);
+      const pulse = 0.5 + Math.sin(t * 5) * 0.5;
+      // 모두 멈춰 섰다가 달아난다
+      CROWD.forEach(([look, at, v, y], i) => {
+        const x0 = crowdX[i] === undefined ? at * W : crowdX[i], go = Math.max(0, t - 1.9 - i * 0.18), dir = v < 0 ? -1 : 1, x = x0 + dir * (go * 96);
+        if (x < -30 || x > W + 30) return;
+        if (go > 0) person(look, "run", go * 96, x, y, { flip: dir < 0, face: look === "c" ? "" : "shout" });
+        else person(look, t < 0.8 ? "idle" : "shock", t < 0.8 ? t : t - 0.8, x, y, { flip: dir < 0 });
+      });
+      for (let i = 0; i < 3; i++) plane(-60 - i * 46 + Math.max(0, t - 1.6) * 90, 20 + i * 11);
+      const me = BEATS[pos].who === "me";
+      if (me) person("me", "shock", beatT, heroX(), FLOOR, { face: "shout" });
+      else person("me", t < 1 ? "stop" : "alarm", t < 1 ? t : t - 1, heroX(), FLOOR, { phone: t > 0.25 && t < 2.1 });
+      R(0, 0, W, H, `rgba(200,20,40,${0.12 + pulse * 0.16})`);
+      if (t < 1.4) { const y = FLOOR - 70 - Math.max(0, 1 - t / 0.15) * 6; R(heroX() + 1, y, 5, 10, "#150E1C"); R(heroX() + 2, y + 1, 3, 8, "#FFF4DC"); R(heroX() + 1, y + 11, 5, 5, "#150E1C"); R(heroX() + 2, y + 12, 3, 3, "#FFF4DC"); }
     },
     war(t) {
       street(streetCam, true);
-      for (let i = 0; i < 4; i++) plane(((t * 120 + i * 110) % (W + 260)) - 120, 16 + (i % 3) * 14);
-      fire(W * 0.12, 98, 15, t); fire(W * 0.74, 86, 19, t + 3); fire(W * 0.94, 134, 13, t + 5);
-      for (let i = 0; i < 12; i++) { const s = t - i * 0.62; blast(rnd(i * 5 + 1) * W, 60 + rnd(i * 3) * 66, s, 14 + rnd(i) * 12); }
-      shadow(heroX(), GY + 5, 24);
-      daily(2, heroX(), GY + 4, 0);
-      embers(t, 26, "#FFB03A");
+      for (let i = 0; i < 4; i++) plane(((t * 120 + i * 110) % (W + 260)) - 120, 14 + (i % 3) * 12);
+      fire(W * 0.12, 98, 13, t); fire(W * 0.74, 86, 16, t + 3); fire(W * 0.94, 134, 11, t + 5);
+      for (let i = 0; i < 12; i++) { const s = t - i * 0.62; blast(rnd(i * 5 + 1) * W, 56 + rnd(i * 3) * 60, s, 12 + rnd(i) * 9); }
+      [["b", 0.02, 1], ["a", 1.06, -1], ["d", -0.5, 1], ["c", 1.7, -1]].forEach(([look, at, dir], i) => { const x = at * W + dir * t * 92; if (x > -30 && x < W + 30) person(look, "run", t * 92 + i * 17, x, GY - 3, { flip: dir < 0, face: "shout" }); });
       crackLine(clamp((t - 2.2) / 1.6, 0, 1), 0);
+      if (t < 2.2) person("me", "up", t, heroX(), FLOOR);
+      else person("me", "sway", t, heroX(), FLOOR, { face: "shout" });
+      embers(t, 26, "#FFB03A");
     },
     crack(t) {
-      const open = clamp(t / 0.9, 0, 1), gap = open * open * (W * 0.30), hx = heroX();
+      const open = clamp(t / 0.9, 0, 1), gap = open * open * (W * 0.16), hx = heroX();
       street(streetCam, true);
-      fire(W * 0.08, 98, 17, t); fire(W * 0.80, 86, 22, t + 3);
+      fire(W * 0.08, 98, 14, t); fire(W * 0.80, 86, 18, t + 3);
       crackLine(1, gap);
-      const drop = Math.max(0, t - 0.55);
-      daily(2, hx + Math.sin(t * 40) * 1, GY + 4 + drop * drop * 230, drop * 1.1);
-      // 구멍 앞쪽 가장자리가 떨어지는 몸을 가린다
-      for (let i = 0; i < 16; i++) { const k = (t * 1.3 + rnd(i)) % 1; R(hx + (rnd(i * 3) - 0.5) * gap * 1.6, GY + 6 + k * k * 80, 3 + rnd(i) * 6, 3 + rnd(i + 4) * 5, i % 2 ? "#40303E" : "#1E1722"); }
+      const drop = Math.max(0, t - 0.55), dy = drop * drop * 260;
+      // 앞쪽 땅 아래로 사라지게, 구멍 안쪽만 보인다
+      if (!drop) person("me", "sway", t + 3, hx, FLOOR, { face: "shout" });
+      else if (dy < 110) { g.save(); g.beginPath(); g.rect(hx - 60, 0, 120, FLOOR + 2); g.rect(hx - gap * 0.6, FLOOR, gap * 1.2 + 2, H); g.clip(); PUP.draw(g, "me", "flail", t, hx, FLOOR + dy, { face: "shout", rot: drop * 0.9 }); g.restore(); }
+      for (let i = 0; i < 16; i++) { const k = (t * 1.3 + rnd(i)) % 1; R(hx + (rnd(i * 3) - 0.5) * gap * 1.6, GY + 6 + k * k * 80, 2 + rnd(i) * 5, 2 + rnd(i + 4) * 4, i % 2 ? "#40303E" : "#1E1722"); }
       embers(t, 26, "#FFB03A");
       if (t > 1.45) R(0, 0, W, H, `rgba(4,2,10,${clamp((t - 1.45) / 0.4, 0, 1)})`);
     },
@@ -244,7 +261,7 @@ window.OPENING = (() => {
       const p = clamp((t - 1.6) / 3.6, 0, 1); // 0 현실 → 1 게임 세상
       const mix = (a, b) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * p)).join(",")})`;
       R(0, 0, W, H, mix([22, 8, 16], [14, 11, 38]));
-      const cx = W / 2, cy = H * 0.44;
+      const cx = W / 2, cy = H * 0.42;
       // 아래에서 다가오는 통로
       for (let i = 0; i < 9; i++) {
         const k = ((i / 9 + t * 0.55) % 1), z = k * k, w = 14 + z * W * 1.3, h = 10 + z * H * 1.4;
@@ -256,13 +273,15 @@ window.OPENING = (() => {
       // 건물 조각이 점점 네온 픽셀로 바뀐다
       const NEON = ["#46CDEB", "#FF56B4", "#FFC23D", "#3DBE7A", "#B67CFF"];
       for (let i = 0; i < 26; i++) {
-        const k = (t * (0.35 + rnd(i) * 0.4) + rnd(i * 5)) % 1, side = i % 2 ? 1 : -1, x = cx + side * (34 + rnd(i * 13) * W * 0.44), y = H + 20 - k * (H + 50), s = 4 + rnd(i * 3) * 9;
-        if (rnd(i * 17) < p) { const u = 5; R(x, y, u, u, NEON[i % 5]); if (i % 3 === 0) { R(x + u, y, u, u, NEON[i % 5]); R(x, y + u, u, u, NEON[(i + 1) % 5]); } }
+        const k = (t * (0.35 + rnd(i) * 0.4) + rnd(i * 5)) % 1, side = i % 2 ? 1 : -1, x = cx + side * (30 + rnd(i * 13) * W * 0.44), y = H + 20 - k * (H + 50), s = 3 + rnd(i * 3) * 7;
+        if (rnd(i * 17) < p) { const u = 4; R(x, y, u, u, NEON[i % 5]); if (i % 3 === 0) { R(x + u, y, u, u, NEON[i % 5]); R(x, y + u, u, u, NEON[(i + 1) % 5]); } }
         else { g.save(); g.translate(Math.round(x), Math.round(y)); g.rotate(t * 2 * side + i); R(-s / 2, -s / 2, s, s * 0.7, i % 3 ? "#5A3A3C" : "#7D5A50"); R(-s / 2, -s / 2, s, 2, "#A57A66"); g.restore(); }
       }
-      const y = cy + 60 + Math.sin(t * 3) * 5, rot = -0.5 + Math.sin(t * 1.3) * 0.9, game = p > 0.25 && rnd(Math.floor(t * 12)) < p * 1.1;
-      const draw = (dx) => (game ? fighter(3, 1, cx + dx, y, rot) : daily(2, cx + dx, y, rot));
-      if (p > 0.2 && p < 0.98) { g.globalAlpha = 0.45; draw(-4 - rnd(Math.floor(t * 9)) * 5); draw(4 + rnd(Math.floor(t * 7)) * 5); g.globalAlpha = 1; }
+      // 등부터 떨어지며 팔다리를 젓는다. 한쪽으로 천천히 돌고, 옷이 번쩍이며 게임 속 모습으로 바뀐다
+      const y = cy + 34 + Math.sin(t * 2.2) * 6, x = cx + Math.sin(t * 1.1) * 9, rot = -1.1 + Math.sin(t * 0.8) * 0.55;
+      const game = p > 0.25 && rnd(Math.floor(t * 8)) < p * 1.25;
+      const draw = dx => PUP.draw(g, game ? "hero" : "me", "flail", t, x + dx, y, { face: "shout", rot });
+      if (p > 0.2 && p < 0.98) { g.globalAlpha = 0.4; draw(-3 - rnd(Math.floor(t * 9)) * 4); draw(3 + rnd(Math.floor(t * 7)) * 4); g.globalAlpha = 1; }
       draw(0);
       if (p > 0.3) for (let i = 0; i < 4; i++) { const n = Math.floor(t * 10) + i * 9; if (rnd(n) > 0.6) R(0, rnd(n + 2) * H, W, 2 + rnd(n) * 4, `rgba(70,205,235,${0.12 + p * 0.16})`); }
       if (t < 0.4) R(0, 0, W, H, `rgba(4,2,10,${1 - t / 0.4})`);
@@ -272,11 +291,12 @@ window.OPENING = (() => {
       if (t < 0.5) R(0, 0, W, H, `rgba(255,255,255,${(1 - t / 0.5) * (save.hitFlash === false ? 0.3 : 0.9)})`);
     },
     wake(t) {
-      // 누워서 올려다본 시점
+      // 누워서 올려다본 시점. 장로가 몸을 숙여 들여다본다
       if (ready(IMG.village)) g.drawImage(IMG.village, 420, 0, 700, 260, -20 + Math.sin(t) * 3, 0, W + 40, H);
       else R(0, 0, W, H, "#E07A4A");
       R(0, 0, W, H, "rgba(255,170,110,0.18)");
-      sprite(IMG.elder, 256, Math.floor(t * 1.4) % 2, 0, W / 2 + Math.sin(t * 0.9) * 2, H + 66 + Math.sin(t * 1.6) * 2, true, 0.05, 2);
+      const lean = clamp((t - 0.9) / 1.2, 0, 1), e = lean * lean * (3 - 2 * lean);
+      PUP.elderFace(g, W / 2 + Math.sin(t * 0.9) * 2, 168 - e * 26 + Math.sin(t * 1.6) * 1.5, t);
       // 눈꺼풀: 두 번 깜빡이고 뜬다
       const o = t < 0.7 ? t / 0.7 * 0.35 : t < 1.0 ? 0.35 * (1 - (t - 0.7) / 0.3) : t < 1.7 ? (t - 1) / 0.7 * 0.7 : t < 1.9 ? 0.7 - (t - 1.7) * 2.5 : 0.2 + (t - 1.9) * 1.5;
       if (o < 1.3) {
@@ -289,13 +309,14 @@ window.OPENING = (() => {
         const sh = 560, sw = Math.min(1536, sh * W / H), dw = W, dh = sh * W / sw;
         g.drawImage(IMG.village, (1536 - sw) / 2, 640 - sh, sw, sh, 0, H - dh, dw, dh);
       } else R(0, 0, W, H, "#5A2A3A");
-      const spread = Math.min(84, W * 0.26), y = GY + 2;
+      const spread = Math.min(38, W * 0.17), y = GY + 2, b = BEATS[pos], mine = b.who === "me", nth = BEATS.slice(0, pos).filter(q => q.scene === "village").length;
       for (let i = 0; i < 14; i++) { const k = (t * 0.09 + rnd(i)) % 1; R(((rnd(i * 5) * W + t * 14 + Math.sin(t + i) * 12) % (W + 10)), k * H, 2, 2, i % 2 ? "#FFB7D0" : "#FF8FB4"); }
-      shadow(W / 2 - spread, y + 1, 26); shadow(W / 2 + spread, y + 1, 24);
-      const up = clamp((t - 0.35) / 0.4, 0, 1), beat = BEATS[pos], idle = Math.floor(t * 1.6) % 2;
-      if (up < 1) fighter(3, 1, W / 2 - spread, y + (1 - up) * 24, -1.35 * (1 - up));
-      else fighter(beat.who === "me" && t < 5 ? 3 : idle, beat.who === "me" && t < 5 ? 1 : 0, W / 2 - spread, y, 0);
-      sprite(IMG.elder, 256, idle, 0, W / 2 + spread, y, true, 0);
+      const talking = b.text && chars < pick(b.text).length && Math.floor(t * 7) % 2 ? "talk" : "";
+      // 일어나 손을 보고 놀란 뒤, 이야기를 듣고 싸울 자세를 잡는다
+      const last = pos === BEATS.length - 1, up = t < 2.9 && nth === 0;
+      const act = up ? ["getup", t] : nth === 0 ? ["hands", t - 2.9] : last ? ["ready", beatT] : mine ? ["talk", beatT] : ["idle", t];
+      person("hero", act[0], act[1], W / 2 - spread, y, { face: mine && t > 1.1 ? (nth === 0 && !up ? "shout" : talking) : t < 0.9 ? "shut" : "" });
+      person("elder", mine ? "cane" : "caneTalk", mine ? t : beatT, W / 2 + spread, y, { flip: true });
     }
   };
   function embers(t, n, c) { for (let i = 0; i < n; i++) { const k = (t * (0.2 + rnd(i) * 0.3) + rnd(i * 3)) % 1; R((rnd(i * 9) * W + k * 40) % W, H - k * H, 1 + (i % 2), 1 + (i % 2), c); } }
