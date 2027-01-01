@@ -16,7 +16,10 @@ window.NET = (() => {
 
   // 직접 연결이 막히는 인터넷(휴대폰 통신망 등)에서는 중계(TURN) 서버를 거친다. PeerJS 기본 중계 서버는 없어졌다.
   // 아래 값은 앱에 공개되는 중계 전용 값이다. Metered의 Secret key는 여기에 적지 말 것 (공개 저장소).
-  const RELAY = [];
+  const RELAY = [{
+    urls: ["turn:global.relay.metered.ca:80", "turn:global.relay.metered.ca:80?transport=tcp", "turn:global.relay.metered.ca:443", "turns:global.relay.metered.ca:443?transport=tcp"],
+    username: "da0521c63476e3c380a8ba54", credential: "0JQzRHxzvu1oMBar"
+  }];
   const ICE = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, ...RELAY], sdpSemantics: "unified-plan" };
 
   let peer = null, gen = 0, timers = [], pingId = null;

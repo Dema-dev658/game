@@ -3,7 +3,7 @@ name: Online match across networks
 on:
   push:
     branches: [ claude/project-thread-paj22r ]
-    paths: [ 'tests/internet/**' ]
+    paths: [ 'tests/internet/**', 'www/net.js' ]
 permissions:
   contents: read
 jobs:
