@@ -308,7 +308,7 @@ window.STORY = (() => {
     return list.map(([who, text]) => ({
       speaker: nameOf(who), text: pick(text), side: who === "me" ? "left" : "right",
       skin: who === "me" ? HERO : (who === "kid" || who.startsWith("Enemy") ? undefined : skinOf(who)),
-      monster: who === "kid" ? "VillageKid" : (who.startsWith("Enemy") ? who : undefined)
+      monster: who === "kid" ? "VillageKid" : who === "elder" ? "VillageElder" : (who.startsWith("Enemy") ? who : undefined)
     }));
   }
   function talk(title, list, then) {
@@ -329,7 +329,7 @@ window.STORY = (() => {
     for (const [id, sx] of Object.entries(SPOTS)) {
       if (!joined(id)) continue;
       const kid = id === "kid";
-      const a = api.make({ id: `npc_${id}`, name: nameOf(id), npc: id, team: "A", skinId: skinOf(id), monsterKey: kid ? "VillageKid" : null, x: sx, facing: sx > x ? -1 : 1, scale: kid ? 0.66 : 1 });
+      const a = api.make({ id: `npc_${id}`, name: nameOf(id), npc: id, team: "A", skinId: skinOf(id), monsterKey: kid ? "VillageKid" : id === "elder" ? "VillageElder" : null, x: sx, facing: sx > x ? -1 : 1, scale: kid ? 0.66 : 1 });
       api.fighters().push(a);
     }
     api.snap(); api.hud(); live(); renderPanel();

@@ -160,7 +160,7 @@ window.ENDINGS = (() => {
   const image = src => { if (!IMG[src]) { IMG[src] = new Image(); IMG[src].src = src; } return IMG[src]; };
   const ready = i => i && i.complete && i.naturalWidth > 0;
   const sheet = id => image(FIGHTERS.find(f => f.id === id).sheet);
-  const ONI = "assets/fighters/sheet_oni.png", ELDER = "assets/fighters/sheet_inkronin.png", DAILY = "assets/story/hero_daily.png", KIDS = "assets/story/kids.png";
+  const ONI = "assets/fighters/sheet_oni.png", ELDER = "assets/story/sheet_elder.png", DAILY = "assets/story/hero_daily.png", KIDS = "assets/story/kids.png";
   const STAGE_OF = { InkRonin: "MidnightStreet", CyberNinja: "NeonSubway", ShadowBrawler: "RooftopRain", ThunderMonk: "SkyTemple" };
   const stageSrc = id => `assets/stages/${id}.png`;
   function load(id) {
