@@ -255,7 +255,7 @@ window.STORY = (() => {
     },
     // ---- 제7장: 오니를 쓰러뜨린 뒤의 이야기 (임무 3개) ----
     {
-      giver: "elder", title: T("바다에서 온 장사", "The Wrestler from the Sea", "海から来た力士", "来自大海的力士"), coins: 80, joins: "TideWrestler",
+      giver: "elder", title: T("바다에서 온 장사", "The Wrestler from the Sea", "海から来た力士", "来自大海的力士"), coins: 80, joins: "TideWrestler", dark: true,
       intro: [
         ["elder", T("큰일이오. 항구의 등대가 꺼졌소. 떨어진 이들을 이 마을로 이끌던 불빛이오.", "Trouble. The harbor lighthouse has gone dark. Its light guides the fallen to our village.", "一大事じゃ。港の灯台が消えた。落ちてきた者をこの村へ導く灯じゃ。", "出大事了。港口的灯塔熄灭了，那是指引坠落之人来到村子的光。")],
         ["me", T("불이 없으면 그 사람들은 어떻게 되나요?", "What happens to them without the light?", "灯がないと、その人たちはどうなるんですか?", "没有那道光，那些人会怎样？")],
@@ -274,7 +274,7 @@ window.STORY = (() => {
       ]
     },
     {
-      giver: "TideWrestler", title: T("등대를 지켜라", "Hold the Lighthouse", "灯台を守れ", "守住灯塔"), coins: 90, goal: "survive", need: 40, text: "harbor", allies: ["TideWrestler"],
+      giver: "TideWrestler", title: T("등대를 지켜라", "Hold the Lighthouse", "灯台を守れ", "守住灯塔"), coins: 90, goal: "survive", need: 40, text: "harbor", dark: true, allies: ["TideWrestler"],
       intro: [
         ["TideWrestler", T("꼬마가 등대 꼭대기에서 불씨를 살리고 있어. 시간이 좀 걸린대.", "The kid is up in the lighthouse, coaxing the flame. It will take a while.", "あの子が灯台の上で火種をおこしてる。少し時間がかかるそうだ。", "那孩子正在灯塔顶上生火，还需要一点时间。")],
         ["TideWrestler", T("우리는 부두를 막는다. 파도가 오면 뛰어! 바다는 막는 게 아니라 넘는 거야.", "We hold the pier. When a wave comes, jump! You don't block the sea, you go over it.", "俺たちは桟橋を守る。波が来たら跳べ! 海は防ぐもんじゃない、越えるもんだ。", "我们守住码头。浪来了就跳！大海不是用来挡的，是用来跃过的。")]
@@ -704,13 +704,14 @@ window.STORY = (() => {
   }
 
   function leave() { state = "off"; quest = null; near = null; shards = []; hide(); renderPanel(); renderLobby(); }
+  const darkHarbor = () => !!quest && !!quest.dark && !(quest.goal === "survive" && left <= 0); // 다 버티면 등대가 켜진다
   const inHub = () => state === "hub";
   function track() {
     if (inHub()) return "lobby";
     return isBossGoal() ? "boss" : "fight";
   }
   return {
-    init(a) { api = a; }, enter, leave, tick, judge, press, draw, track, inHub, progressText,
+    init(a) { api = a; }, enter, leave, tick, judge, press, draw, track, inHub, darkHarbor, progressText,
     heroSkin: () => solo || HERO, tag: () => (inHub() ? pick(UI.village) : chapterText(idx).split(" · ")[0]),
     QUESTS, CHAPTERS, UI, NAMES, CHAT, AFTER, LAST
   };

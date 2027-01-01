@@ -2216,9 +2216,10 @@
   const stageArt = {};
   const stageArtUrl = id => `assets/stages/${id}.png`;
   for (const s of STAGES) { stageArt[s.id] = new Image(); stageArt[s.id].src = stageArtUrl(s.id); }
+  stageArt.MoonlitHarborDark = new Image(); stageArt.MoonlitHarborDark.src = stageArtUrl("MoonlitHarborDark"); // 등대가 꺼진 항구 (스토리 7장)
 
   function drawStageArt(st, viewW, viewH) {
-    const img = stageArt[st.id];
+    const img = stageArt[st.id === "MoonlitHarbor" && mode === "Story" && STORY.darkHarbor() ? "MoonlitHarborDark" : st.id];
     if (!img || !img.complete || img.naturalWidth === 0) return false;
     const PARALLAX = 0.25;
     const k = Math.max((viewW + STAGE_MAX_X * 2 * PARALLAX + 40) / img.naturalWidth, (viewH + 40) / img.naturalHeight);
