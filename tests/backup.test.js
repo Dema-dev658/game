@@ -91,12 +91,12 @@ function fakeFirebase(server) {
     await page.keyboard.press("Escape");
     check("Esc로 닫힌다", !await page.isVisible("#backup-overlay"));
 
-    await page.click("#daily-card .dm-attend"); // 출석 +50
+    await page.evaluate(() => window.DAILY.open()); await page.click("#daily-overlay .dm-attend"); // 출석 +50
     const mission = await page.evaluate(() => {
       const D = window.DAILY, before = window.SAVE_STORE.get().coins;
       for (let i = 0; i < 60; i++) { D.hit(true, 10); D.parry(); }
       D.render();
-      document.querySelector("#daily-card .dm-claim").click();
+      document.querySelector("#daily-overlay .dm-claim").click(); D.close();
       return window.SAVE_STORE.get().coins - before;
     });
     await page.evaluate(() => window.__skip(24 * 3600e3)); // 미션 받은 날이 지나도 몫을 기억한다
@@ -148,7 +148,7 @@ function fakeFirebase(server) {
     // 오프라인에서 되돌린 뒤, 그사이 바뀐 서버와 합친다
     await sync(b.page);
     await set(b.page, 700, ["FrostKnight"], 12);
-    await b.page.evaluate(() => { const d = document.querySelector("#daily-card .dm-attend"); d.click(); }); // 750
+    await b.page.evaluate(() => { window.DAILY.open(); document.querySelector("#daily-overlay .dm-attend").click(); window.DAILY.close(); }); // 750
     const day = Object.keys((await st(b.page)).daily.att.days).length;
     await a.ctx.route(/^https:/, r => r.abort());
     await sync(b.page);

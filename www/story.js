@@ -18,7 +18,7 @@ window.STORY = (() => {
   window.GAME_DATA.MONSTERS.VillageKid = { id: "VillageKid", name: "마을 아이", sheet: "assets/story/sheet_kid.png", col: 0, vfx: "#6FC8E8" };
 
   const UI = {
-    mode: T("스토리 모드", "Story Mode", "ストーリー\u200bモード", "剧情模式"),
+    mode: T("스토리", "Story", "ストーリー", "剧情"),
     first: T("장로가 기다리고 있어요", "The Elder is waiting", "長老が待っています", "长老正在等你"),
     cleared: T("완료 · 동료들의 결말", "Cleared · Friends' endings", "クリア · 仲間の結末", "已通关 · 同伴的结局"),
     chapter: T("제{0}장 · {1}", "Chapter {0} · {1}", "第{0}章 · {1}", "第{0}章 · {1}"),
@@ -307,7 +307,7 @@ window.STORY = (() => {
   function lines(list) {
     return list.map(([who, text]) => ({
       speaker: nameOf(who), text: pick(text), side: who === "me" ? "left" : "right",
-      skin: who === "me" ? HERO : (who === "kid" || who.startsWith("Enemy") ? undefined : skinOf(who)),
+      elder: who === "elder", skin: who === "me" ? HERO : (who === "kid" || who.startsWith("Enemy") ? undefined : skinOf(who)),
       monster: who === "kid" ? "VillageKid" : (who.startsWith("Enemy") ? who : undefined)
     }));
   }
@@ -529,7 +529,7 @@ window.STORY = (() => {
   function draw(ctx, camX) {
     if (state === "off") return;
     const label = (s, x, y, size, color) => {
-      ctx.font = `900 ${size}px Galmuri11, monospace`; ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#120D18";
+      ctx.font = I18N.cf(size); ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "#120D18";
       ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y);
     };
     if (state === "hub") {
@@ -541,7 +541,7 @@ window.STORY = (() => {
         const todo = f.npc === giver || (cleared() && isEnding(f.npc) && !(save.endings && save.endings[skinOf(f.npc)]));
         if (near === f.npc) {
           const s = `${talkKey()} · ${pick(UI.talk)}`;
-          ctx.font = "900 14px Galmuri11, monospace";
+          ctx.font = I18N.cf(14);
           const w = ctx.measureText(s).width + 20, y = window.innerHeight < 480 ? 6 : top - 44; // 낮은 화면에서는 위쪽 안내 창에 가리지 않게 발밑에 둔다
           ctx.fillStyle = "#120D18"; ctx.fillRect(x - w / 2 - 3, y - 3, w + 6, 30);
           ctx.fillStyle = "#FFC23D"; ctx.fillRect(x - w / 2, y, w, 24);
@@ -651,6 +651,7 @@ window.STORY = (() => {
     return quest && quest.goal === "boss" ? "boss" : "fight";
   }
   return {
+    untouched: () => prog().q === 0, done: cleared, questName: () => (cleared() ? "" : pick(QUESTS[prog().q].title)),
     init(a) { api = a; }, enter, leave, tick, judge, press, draw, track, inHub, progressText,
     heroSkin: () => solo || HERO, tag: () => (inHub() ? pick(UI.village) : chapterText(idx).split(" · ")[0]),
     QUESTS, CHAPTERS, UI, NAMES, CHAT, AFTER, LAST

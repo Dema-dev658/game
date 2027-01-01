@@ -8,7 +8,6 @@
 window.STAGE_GIMMICKS = (() => {
   const L = (ko, en, ja, zh) => ({ ko, en, ja, zh });
   const lang = () => (window.I18N ? window.I18N.getLang() : "ko");
-  const FONT = "Galmuri11, monospace";
   const FIRST_WAIT = [9, 13], NEXT_WAIT = [13, 19]; // 초
   const LATE = 0.7; // 지연된 게스트 판정까지 끝낼 여유(초)
   const EDGE = 500;
@@ -286,7 +285,7 @@ window.STAGE_GIMMICKS = (() => {
       c.restore();
     }
     function bang(c, x, y) {
-      c.font = `900 30px ${FONT}`; c.textAlign = "center"; c.lineWidth = 6; c.strokeStyle = "#120D18";
+      c.font = window.I18N.cf(30); c.textAlign = "center"; c.lineWidth = 6; c.strokeStyle = "#120D18";
       c.strokeText("!", x, y); c.fillStyle = blink() > 0.5 ? "#FFD978" : "#FF5844"; c.fillText("!", x, y);
     }
 
@@ -419,7 +418,7 @@ window.STAGE_GIMMICKS = (() => {
     }
     function drawLabel(c, def, p, top) {
       const text = def.text[lang()] || def.text.en, arrow = def.id === "wind" ? (p.d > 0 ? "  ▶▶" : "  ◀◀") : "";
-      c.font = `900 22px ${FONT}`; c.textAlign = "center";
+      c.font = window.I18N.cf(22); c.textAlign = "center";
       const w = c.measureText(text + arrow).width + 44;
       c.save(); c.translate(0, top); c.scale(...api.labelScale(w));
       c.fillStyle = "rgba(18,13,24,0.88)"; c.fillRect(-w / 2, -24, w, 38);

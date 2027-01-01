@@ -176,8 +176,8 @@ const stored = page => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 
         const out = [], inside = (sel, n) => { const r = document.querySelector(sel).getBoundingClientRect(); if (r.width === 0 || r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) out.push(`${n} ${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)}`); };
         const wait = ms => new Promise(r => setTimeout(r, ms));
         document.getElementById("m-account").style.display = "";
-        const menu = document.getElementById("side-menu").getBoundingClientRect(), deck = document.getElementById("control-deck").getBoundingClientRect();
-        if (menu.bottom > deck.top && menu.right > deck.left) out.push(`menu ${Math.round(menu.bottom)} > deck ${Math.round(deck.top)}`);
+        const menu = document.getElementById("side-menu").getBoundingClientRect(), lobby = document.getElementById("top-right").getBoundingClientRect(); inside("#side-menu", "menu");
+        if (menu.top < lobby.bottom) out.push(`menu ${Math.round(menu.top)} < top ${Math.round(lobby.bottom)}`);
         document.getElementById("m-play").click(); await wait(60); inside("#play-panel", "play"); document.getElementById("close-play").click();
         document.getElementById("m-story").click(); await wait(120); inside("#story-panel", "panel");
         document.querySelector("#story-panel .px-btn").click(); await wait(60); inside("#story-choice > .px-win", "journal");

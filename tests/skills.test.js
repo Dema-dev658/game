@@ -76,6 +76,7 @@ async function use(page, key, dist = 90, shot = 0, name = "") {
 
   const totals = await Promise.all(sorted.map(async f => {
     const page = await open(browser, f.id), sk = table[f.id];
+    await page.evaluate(() => document.getElementById("m-dummy").click()); // 마을에서는 J가 말 걸기라서 샌드백 연습으로 들어간다
     const light = await use(page, "j"), heavy = await use(page, "k", 90, 90, `${f.id}-k`);
     const ult = await use(page, "e", 110, f.id === "Default" ? 120 : 330, `${f.id}-e`);
     const sum = hits => hits.reduce((a, h) => a + Math.round(h.dmg * sk.power), 0);

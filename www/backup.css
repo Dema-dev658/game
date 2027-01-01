@@ -1,26 +1,26 @@
 /* 2D ARCADE FIGHT — 자동 저장과 백업 슬롯 */
-#backup-overlay { position: absolute; inset: 0; z-index: 77; background: rgba(14, 11, 26, 0.80); display: none; align-items: center; justify-content: center; }
+#backup-overlay { position: absolute; inset: 0; z-index: 77; background: var(--veil); display: none; align-items: center; justify-content: center; }
 #backup-overlay.open { display: flex; }
-.bk-modal { width: min(560px, 94vw); max-height: 92vh; overflow-y: auto; }
+.bk-modal { width: min(560px, calc(94vw / var(--ui))); max-height: calc(92vh / var(--ui)); overflow-y: auto; }
 .bk-modal .px-titlebar { position: sticky; top: 0; z-index: 1; }
 .bk-body { display: flex; flex-direction: column; gap: 9px; padding: 14px 16px 16px; }
-.bk-head { font-size: 13px; font-weight: 900; color: var(--amber); margin-top: 4px; }
-.bk-note { font-size: 12px; line-height: 1.6; color: var(--muted); word-break: keep-all; overflow-wrap: anywhere; }
+.bk-head { font-size: 14px; font-weight: 900; color: var(--amber); margin-top: 4px; }
+.bk-note { font-size: 14px; line-height: 1.6; color: var(--muted); word-break: keep-all; overflow-wrap: anywhere; }
 .bk-row { display: flex; align-items: center; gap: 10px; background: var(--panel); padding: 9px 10px; }
 .bk-main { flex: 1; min-width: 0; }
-.bk-name { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 12px; color: var(--cream); }
+.bk-name { display: flex; flex-wrap: wrap; gap: 3px 10px; font-size: 14px; color: var(--cream); }
 .bk-name span { color: var(--muted); }
-.bk-sum { font-size: 11px; line-height: 1.5; color: var(--muted); margin-top: 5px; word-break: keep-all; }
-.bk-row .px-btn { padding: 7px 10px 10px; font-size: 11px; white-space: nowrap; }
-.bk-table { display: grid; grid-template-columns: 1fr auto auto; gap: 8px 22px; background: var(--panel); padding: 12px; font-size: 12px; }
+.bk-sum { font-size: 13px; line-height: 1.5; color: var(--muted); margin-top: 5px; word-break: keep-all; }
+.bk-row .px-btn { padding: 7px 10px 10px; font-size: 13px; white-space: nowrap; }
+.bk-table { display: grid; grid-template-columns: 1fr auto auto; gap: 8px 22px; background: var(--panel); padding: 12px; font-size: 14px; }
 .bk-table > :nth-child(3n+1) { color: var(--muted); }
 .bk-table > :not(:nth-child(3n+1)) { text-align: right; }
 .bk-table .diff { color: var(--amber); }
 .bk-acts { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
-.bk-msg { font-size: 12px; line-height: 1.5; color: #8CFFBE; }
-.bk-msg.bad { color: #FF8FA8; }
+.bk-msg { font-size: 14px; line-height: 1.5; color: #a9dcb4; }
+.bk-msg.bad { color: #ff9a8c; }
 .bk-msg:empty { display: none; }
 #set-backup { justify-content: center; }
-#autosave-tag { position: absolute; left: 164px; top: 42px; z-index: 20; font-size: 11px; color: #8CFFBE; text-shadow: 1px 1px 0 #000; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+#autosave-tag { position: absolute; left: 164px; top: 42px; z-index: 20; font-size: 13px; color: #a9dcb4; text-shadow: 1px 1px 0 #000; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
 #autosave-tag.on { opacity: 1; }
 @media (max-width: 520px) { .bk-row { flex-wrap: wrap; justify-content: flex-end; } .bk-main { flex-basis: 100%; } }

@@ -65,7 +65,7 @@
 
   // ---- Lobby badge ----
   const badge = el("button", { id: "rank-badge", type: "button", onclick: () => { AUDIO.sfx("Click"); open(); } });
-  document.getElementById("lobby-ui").append(badge);
+  (document.getElementById("me-row") || document.getElementById("lobby-ui")).append(badge);
   function drawBadge() {
     const r = R.getLocal(), played = r && r.wins + r.losses > 0;
     badge.replaceChildren(emblem(played ? r.rating : 0), el("span", { textContent: played ? `${tierName(r.rating)} ${r.rating}` : L("rank") }));

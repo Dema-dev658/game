@@ -63,7 +63,7 @@
     "[{0}] 칭호 해금!": ["Title unlocked: [{0}]", "称号 [{0}] 解放!", "解锁称号 [{0}]！"],
     "콤보 데미지: {0} (최고 {1})": ["Combo damage: {0} (best {1})", "コンボダメージ: {0} (最高 {1})", "连击伤害: {0} (最高 {1})"],
     "현재 {0} HIT · 최대 {1} HIT": ["Now {0} HIT · Best {1} HIT", "現在 {0} HIT · 最大 {1} HIT", "当前 {0} HIT · 最高 {1} HIT"],
-    "왼쪽의 스토리 모드에서 이야기를 이어 가세요!": ["Continue the tale in Story Mode on the left!", "左のストーリーモードで物語を続けよう!", "在左侧的剧情模式中继续故事吧！"],
+    "마을 장로에게 말을 걸어 이야기를 시작하세요!": ["Talk to the Village Elder to begin the story!", "村の長老に話しかけて物語を始めよう!", "去和村中长老对话，开始剧情吧！"],
     "다음 단계 ({0}/5)": ["Next step ({0}/5)", "次のステップ ({0}/5)", "下一步 ({0}/5)"],
     "{guard}+{light} 풀기!": ["{guard}+{light} Break free!", "{guard}+{light} 抜けろ!", "{guard}+{light} 挣脱！"],
     "{2guard}+{2light} 풀기!": ["{2guard}+{2light} Break free!", "{2guard}+{2light} 抜けろ!", "{2guard}+{2light} 挣脱！"],

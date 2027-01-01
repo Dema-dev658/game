@@ -70,6 +70,7 @@ function fakeFirebase(server) {
   }
   const st = page => page.evaluate(() => { const s = window.SAVE_STORE.get(); return JSON.parse(JSON.stringify({ coins: s.coins, daily: s.daily })); });
   const sync = page => page.evaluate(() => window.ACCOUNT.sync());
+  const board = page => page.evaluate(() => window.DAILY.open()); // 마을 게시판 (미션과 출석)
   // 오늘의 미션을 모두 채운다
   const finish = page => page.evaluate(() => {
     const D = window.DAILY;
@@ -79,18 +80,18 @@ function fakeFirebase(server) {
 
   jobs.push(async () => { // 보상과 날짜
     const { page, ctx } = await device({ rev: 0 });
-    check("오늘 미션은 세 개", await page.locator("#daily-card .dm-row").count() === 3);
+    await board(page);
+    check("오늘 미션은 세 개", await page.locator("#daily-overlay .dm-notes .dm-row").count() === 3);
     check("날짜가 같으면 미션도 같고, 12일 동안 모든 미션이 나온다", await page.evaluate(() => {
       const ids = new Set();
       for (let i = 1; i <= 24; i++) window.DAILY.missionsFor(`2027-01-${String(i).padStart(2, "0")}`).forEach(m => ids.add(m.id));
       return ids.size === Object.values(window.DAILY.POOL).flat().length;
     }));
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "lobby.png") });
-    await page.click("#daily-card .dm-attend");
+    await page.click("#daily-overlay .dm-attend");
     check("출석 1일째 +50 C", (await st(page)).coins === 300, (await st(page)).coins);
-    check("같은 날 출석은 한 번뿐", await page.locator("#daily-card .dm-attend").count() === 0);
+    check("같은 날 출석은 한 번뿐", await page.locator("#daily-overlay .dm-attend").count() === 0);
     await finish(page);
-    await page.click(".dm-more");
     for (let i = 0; i < 4; i++) await page.locator("#daily-overlay .dm-claim").first().click();
     check("미션 셋과 전체 보상 +300 C", (await st(page)).coins === 600, (await st(page)).coins);
     check("받을 것이 더 없다", await page.locator("#daily-overlay .dm-claim").count() === 0);
@@ -98,17 +99,18 @@ function fakeFirebase(server) {
     check("창 뒤에서 상점이 열리지 않는다", !await page.evaluate(() => document.getElementById("shop-overlay").classList.contains("open")));
     await page.keyboard.press("Escape");
     check("Esc로 닫힌다", !await page.isVisible("#daily-overlay"));
+    await board(page);
     await page.evaluate(() => { window.__setDay("2027-01-01"); window.DAILY.render(); });
     let s = await st(page);
-    check("다음 날에는 진행이 비고 출석이 다시 열린다", !Object.keys(s.daily.prog).length && !Object.keys(s.daily.claimed).length && await page.locator("#daily-card .dm-attend").count() === 1);
+    check("다음 날에는 진행이 비고 출석이 다시 열린다", !Object.keys(s.daily.prog).length && !Object.keys(s.daily.claimed).length && await page.locator("#daily-overlay .dm-attend").count() === 1);
     for (const d of ["01", "02", "04", "05", "06", "07"]) {
       await page.evaluate(x => { window.__setDay(`2027-01-${x}`); window.DAILY.render(); }, d);
-      await page.click("#daily-card .dm-attend");
+      await page.click("#daily-overlay .dm-attend");
     }
     s = await st(page);
     check("하루를 빠져도 이어져 7일 합계 780 C", s.daily.att.n === 7 && s.coins === 600 + 730, `${s.daily.att.n}, ${s.coins}`);
     await page.evaluate(() => { window.__setDay("2027-01-06"); window.DAILY.render(); });
-    check("시계를 되돌려도 다시 받을 수 없다", await page.locator("#daily-card .dm-attend").count() === 0);
+    check("시계를 되돌려도 다시 받을 수 없다", await page.locator("#daily-overlay .dm-attend").count() === 0);
     check("페이지 오류 없음", page.errors.length === 0, page.errors[0]);
     await ctx.close();
   });
@@ -131,18 +133,19 @@ function fakeFirebase(server) {
     const server = { rev: 0 };
     const a = await device(server), b = await device(server);
     await sync(a.page); await sync(b.page);
+    await board(a.page); await board(b.page);
     // 서로 모르는 채로 같은 보상을 받는다
-    await a.page.click("#daily-card .dm-attend"); await b.page.click("#daily-card .dm-attend");
+    await a.page.click("#daily-overlay .dm-attend"); await b.page.click("#daily-overlay .dm-attend");
     const id = await a.page.evaluate(() => window.DAILY.missionsFor("2026-12-31")[0].id);
     await a.page.evaluate(i => { window.SAVE_STORE.get().daily.prog[i] = 1; }, id);
     await sync(a.page); await sync(b.page); await sync(a.page);
     let sa = await st(a.page), sb = await st(b.page);
     check("두 기기에서 받은 출석은 한 번만 쌓인다", sa.coins === 300 && sb.coins === 300 && sa.daily.att.n === 1, `${sa.coins}, ${sb.coins}`);
     check("미션 진행이 다른 기기로 이어진다", sb.daily.prog[id] === 1);
-    await finish(a.page); await a.page.locator("#daily-card .dm-claim").first().click();
+    await finish(a.page); await a.page.locator("#daily-overlay .dm-claim").first().click();
     await sync(a.page); await sync(b.page);
     sb = await st(b.page);
-    check("받은 보상이 다른 기기에도 받음으로 나온다", sb.coins === (await st(a.page)).coins && await b.page.locator("#daily-card .dm-row.got").count() === 1);
+    check("받은 보상이 다른 기기에도 받음으로 나온다", sb.coins === (await st(a.page)).coins && await b.page.locator("#daily-overlay .dm-row.got").count() === 1);
     const m = await a.page.evaluate(() => {
       const d = (day, prog, n = 0, days = {}) => ({ day, prog, claimed: {}, att: { n, days } });
       const M = window.DAILY.merge;
@@ -166,9 +169,10 @@ function fakeFirebase(server) {
       const d = ds.find(x => { const m = window.DAILY.missionsFor(x).map(y => y.id); return m.includes("hit") && (m.includes("ko") || m.includes("wave")); });
       window.__setDay(d); window.DAILY.render(); return d;
     });
+    await page.evaluate(() => document.getElementById("m-dummy").click()); await page.waitForTimeout(200);
     for (let i = 0; i < 12; i++) { await page.keyboard.press("j"); await page.waitForTimeout(40); }
     check("로비 샌드백은 세지 않는다", !(await st(page)).daily.prog.hit, day);
-    await page.click("#m-play"); await page.click('[data-mode="Wave"]');
+    await page.click("#btn-lobby"); await page.click("#m-play"); await page.click('[data-mode="Wave"]');
     let shot = false;
     for (let i = 0; i < 400; i++) {
       await page.keyboard.press(i % 9 === 8 ? "e" : i % 3 ? "j" : "k"); await page.waitForTimeout(60);
@@ -178,16 +182,15 @@ function fakeFirebase(server) {
     }
     const p = (await st(page)).daily.prog;
     check("실제 전투의 타격과 처치가 쌓인다", p.hit >= 5 && (p.ko >= 1 || p.wave >= 1), JSON.stringify(p));
-    check("전투 중에는 미션 카드가 숨는다", !await page.isVisible("#daily-card"));
+    check("전투 중에는 미션 버튼이 숨는다", !await page.isVisible("#daily-chip"));
     check("페이지 오류 없음", page.errors.length === 0, page.errors[0]);
     await ctx.close();
   };
   for (const [n, size, lang] of [["PC", { width: 1280, height: 760 }, "ko"], ["좁은 PC", { width: 1024, height: 640 }, "en"], ["세로 휴대폰", { width: 360, height: 640 }, "ja"], ["큰 세로 휴대폰", { width: 412, height: 915 }, "ko"], ["가로 휴대폰", { width: 740, height: 360 }, "zh"]]) jobs.push(async () => {
     const { page, ctx } = await device({ rev: 0 }, { size, save: { lang } });
-    const small = await page.isVisible("#daily-chip");
     const hits = await page.evaluate(() => {
-      const box = e => e.getBoundingClientRect(), me = box(document.querySelector("#daily-chip").offsetParent ? document.querySelector("#daily-chip") : document.querySelector("#daily-card"));
-      const bad = ["side-menu", "control-deck", "top-right", "top-left", "game-logo"].filter(i => { const r = box(document.getElementById(i)); return r.width && me.left < r.right && r.left < me.right && me.top < r.bottom && r.top < me.bottom; });
+      const box = e => e.getBoundingClientRect(), me = box(document.getElementById("side-menu"));
+      const bad = ["top-right", "top-left", "lobby-hint"].filter(i => { const r = box(document.getElementById(i)); return r.width && me.left < r.right && r.left < me.right && me.top < r.bottom && r.top < me.bottom; });
       if (me.left < 0 || me.right > innerWidth || me.top < 0 || me.bottom > innerHeight) bad.push("screen");
       return bad.join();
     });
@@ -195,7 +198,7 @@ function fakeFirebase(server) {
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${size.width}-lobby.png`) });
     await finish(page);
     await page.waitForTimeout(100);
-    await page.click(small ? "#daily-chip" : ".dm-more");
+    await page.click("#daily-chip");
     check(`${n}: 창이 화면 안에 들어오고 가로로 넘치지 않는다`, await page.evaluate(() => { const m = document.querySelector(".dd-modal"), r = m.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && m.scrollWidth <= m.clientWidth; }));
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${size.width}-modal.png`) });
     await ctx.close();

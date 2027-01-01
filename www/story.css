@@ -1,55 +1,31 @@
 /* 2D ARCADE FIGHT — 스토리 모드 */
-#story-panel { position: absolute; top: 84px; left: 50%; transform: translateX(-50%); z-index: 28; display: none; max-width: min(620px, 92vw); padding: 9px 14px 11px; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: center; }
+#story-panel { position: absolute; top: 84px; left: 50%; transform: translateX(-50%); z-index: 28; display: none; max-width: min(620px, calc(92vw / var(--ui))); padding: 9px 14px 11px; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: center; }
 #story-panel.open { display: grid; }
-.st-title { font-size: 12px; font-weight: 900; color: var(--amber); word-break: keep-all; }
+.st-title { font-size: 14px; font-weight: 900; color: var(--amber); word-break: keep-all; }
 .st-goal { font-size: 14px; font-weight: 900; color: var(--cream); margin-top: 4px; line-height: 1.4; word-break: keep-all; }
 #story-panel .px-btn { grid-column: 2; grid-row: 1 / 3; white-space: nowrap; padding: 8px 12px 11px; }
 
-#story-choice { position: absolute; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: rgba(14, 11, 26, 0.72); padding: 14px; }
+#story-choice { position: absolute; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center; background: var(--veil); padding: 14px; }
 #story-choice.open { display: flex; }
 #story-choice > .px-win { width: min(440px, 100%); max-height: 100%; display: flex; flex-direction: column; }
 #story-choice > .wide { width: min(560px, 100%); }
 .st-list { display: grid; gap: 9px; padding: 14px; overflow-y: auto; }
 .st-list .px-btn { font-size: 14px; text-align: left; white-space: normal; word-break: keep-all; line-height: 1.4; min-height: 44px; }
-.st-sub { font-size: 12px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
-.st-chap { font-size: 12px; font-weight: 900; color: var(--amber); margin-top: 6px; }
+.st-sub { font-size: 14px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
+.st-chap { font-size: 14px; font-weight: 900; color: var(--amber); margin-top: 6px; }
 .st-row { display: flex; justify-content: space-between; gap: 12px; }
-.st-row em { font-style: normal; font-size: 12px; opacity: 0.8; white-space: nowrap; }
-.st-off { font-size: 14px; padding: 10px 14px; color: var(--muted); background: #1E1936; }
+.st-row em { font-style: normal; font-size: 14px; opacity: 0.8; white-space: nowrap; }
+.st-off { font-size: 14px; padding: 10px 14px; color: var(--muted); background: #1f0f15; }
 .st-off.now { color: var(--cream); }
 
-/* 로비: 스토리 모드와 일반 모드 */
-#m-story { background: #6A3BC0; box-shadow: inset 0 -5px 0 #47248C, inset 0 3px 0 #A57CF0; padding: 11px 12px 15px !important; text-align: left; }
-#m-story:hover { background: #7C4BD6; }
-#m-story .ms-title { display: block; font-size: 18px; white-space: nowrap; }
-#m-story .ms-sub { display: block; font-size: 11px; line-height: 1.4; margin-top: 4px; color: #FFE9A8; white-space: normal; word-break: keep-all; }
-#m-story.call { animation: storyCall 1.1s steps(2) infinite; }
-@keyframes storyCall { 50% { outline: 3px solid var(--amber); } }
-#m-play { font-size: 18px !important; }
-
-.mode-sec { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px 0; font-size: 12px; font-weight: 900; color: var(--amber); }
-.mode-sec + .mode-grid { padding-top: 8px; padding-bottom: 4px; }
-#m-dummy { --c: #C9B8A0; }
-.ai-diff { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; }
-.ai-diff .px-btn { padding: 4px 9px 7px; font-size: 11px; }
-#solo-grid + .stage-sec { margin-top: 10px; }
-
 @media (max-width: 600px) and (orientation: portrait) {
-  #story-panel { top: 158px; width: calc(100vw - 24px); max-width: none; }
+  #story-panel { top: 158px; width: calc(100vw / var(--ui) - 24px); max-width: none; }
   #story-panel.hub { top: 122px; }
-  #m-story .ms-title, #m-play { font-size: 16px !important; }
-}
-@media (max-width: 600px) and (max-height: 740px) and (orientation: portrait) {
-  #m-story { padding: 4px 10px 8px !important; } #m-story .ms-sub { display: none; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
-  #story-panel { top: 60px; padding: 5px 10px 7px; max-width: 58vw; }
+  #story-panel { top: 60px; padding: 5px 10px 7px; max-width: calc(58vw / var(--ui)); }
   #story-panel.hub { top: 8px; }
-  .st-goal { font-size: 12px; margin-top: 2px; }
+  .st-goal { font-size: 14px; margin-top: 2px; }
   #story-panel .px-btn { padding: 4px 9px 7px; }
-  #m-story, #m-play { padding: 2px 8px 6px !important; } #m-story .ms-title, #m-play { font-size: 14px !important; } #m-story .ms-sub { display: none; }
-  .st-list { gap: 6px; padding: 10px; } .st-list .px-btn { min-height: 0; font-size: 12px; }
+  .st-list { gap: 6px; padding: 10px; } .st-list .px-btn { min-height: 0; font-size: 14px; }
 }
-#m-story.ja .ms-title { font-size: 14px !important; } /* "ストーリーモード"는 글자가 많아 버튼 테두리에 걸린다 */
-@media (max-width: 860px) { #m-story .ms-title { white-space: normal; word-break: keep-all; line-height: 1.2; } }
-#m-story.ja .ms-sub { word-break: normal; }

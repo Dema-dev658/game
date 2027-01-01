@@ -47,6 +47,8 @@
 
   // World Constants
   const STAGE_MIN_X = -520, STAGE_MAX_X = 520, GROUND_Y = 0;
+  const LOBBY = window.LOBBY;
+  const edgeX = () => (mode === "Lobby" ? LOBBY.EDGE : STAGE_MAX_X); // 마을은 경기장보다 넓다
   const GRAVITY = 2100, JUMP_VEL = 760, MOVE_SPD = 350, DASH_SPD = 840;
 
   let mode = "Lobby"; // Lobby | Tutorial | Story | AI | 1v1 | 2v2 | Wave
@@ -262,6 +264,10 @@
   }
 
   function getSpriteRect(actor) {
+    if (actor.npc && !actor.monsterKey) { // 마을 사람은 싸움 자세 대신 편히 선다
+      const r = LOBBY.standing(actor.npc === "elder" ? "elder" : actor.skinId);
+      if (r) return { img: r.img, sx: r.sx, sy: r.sy, sw: r.cell, sh: r.cell };
+    }
     const vp = actor.state === "Victory" ? victoryPose(actor) : null;
     if (vp) {
       const vd = actor.monsterKey ? MONSTERS[actor.monsterKey] : getFighterDef(actor.skinId);
@@ -379,6 +385,7 @@
   function tryAttack(a, kind) {
     if (!a || paused || phase !== "Active" || a.hp <= 0) return;
     if (mode === "Story" && a.isPlayer && STORY.press(kind)) return;
+    if (a.isPlayer && LOBBY.press(kind)) return;
     if (a.heldBy) { if (kind === "light" && guardKey(a)) breakThrow(a.heldBy, a, true); return; }
     if (kind === "light" && guardKey(a) && a.stun <= 0 && a.y <= 4) { performThrow(a); return; }
     if (kind === "ult" && a.ult < 100) return;
@@ -936,6 +943,7 @@
 
   function snapCamera() {
     const p1 = fighters.find(f => f.isPlayer);
+    if (p1 && mode === "Lobby") { LOBBY.view(canvas.width, canvas.height, deckH); camX = LOBBY.focus(p1); return; }
     const other = fighters.find(f => !f.isPlayer && f.hp > 0);
     if (p1 && other) camX = (p1.x + other.x) * 0.5;
     else if (p1) camX = p1.x * 0.65;
@@ -964,19 +972,14 @@
 
   // Retro Story Cutscene Engine
   function drawActorPortrait(cv, skinId, monsterKey, flip) {
-    const c = cv.getContext("2d"); c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height);
-    let img = null, sx = 0, sy = 0;
-    if (monsterKey && MONSTERS[monsterKey]) {
-      const m = MONSTERS[monsterKey]; img = images[m.sheet]; sx = m.col * 256; sy = 0;
-    } else {
-      const def = getFighterDef(skinId === "PLAYER" ? save.equippedSkin : skinId);
-      img = images[def.sheet]; sx = def.type === "duo" ? def.col * 256 : 0; sy = 0;
-    }
-    if (!img || !img.complete || img.naturalWidth === 0) return;
-    c.save();
-    if (flip) { c.translate(cv.width, 0); c.scale(-1, 1); }
-    c.drawImage(img, sx, sy, 256, 256, 0, 0, cv.width, cv.height);
-    c.restore();
+    LOBBY.bust(cv, actorImage(skinId, monsterKey), monsterKey || skinId, flip);
+  }
+  // 대화하는 사람의 그림 칸. 파이터는 편히 선 자세, 몬스터는 기본 자세
+  function actorImage(skinId, monsterKey) {
+    if (skinId === "elder") return LOBBY.standing("elder");
+    if (!monsterKey || !MONSTERS[monsterKey]) return LOBBY.standing(skinId === "PLAYER" || !skinId ? save.equippedSkin : skinId);
+    const m = MONSTERS[monsterKey];
+    return { img: images[m.sheet], sx: m.col * 256, sy: 0, cell: 256 };
   }
 
   // Face close-up next to a health bar; redrawn only when the fighter changes
@@ -990,13 +993,14 @@
     faceKeys[id] = key;
     const c = document.getElementById(id).getContext("2d");
     c.imageSmoothingEnabled = false;
-    c.clearRect(0, 0, 52, 52);
-    c.drawImage(img, (def.type === "8frame" ? 0 : def.col || 0) * 256 + 76, key === "EnemyRusher" ? 92 : 14, 104, 104, 0, 0, 52, 52);
+    const cs = c.canvas.width;
+    c.clearRect(0, 0, cs, cs);
+    c.drawImage(img, (def.type === "8frame" ? 0 : def.col || 0) * 256 + 76, key === "EnemyRusher" ? 92 : 14, 104, 104, 0, 0, cs, cs);
   }
 
   function playCutscene(chapterTitle, lines, onDone) {
     csActive = true;
-    csLines = lines.map(l => ({ ...l, speaker: tx(l.speaker), text: tx(l.text) }));
+    csLines = lines.map(l => ({ ...l, elder: l.elder || l.speaker === "마을 장로", speaker: tx(l.speaker), text: tx(l.text) }));
     csPos = 0; csChar = 0; csCb = onDone;
     phase = "Countdown";
     document.getElementById("cs-chap").textContent = tx(chapterTitle);
@@ -1009,7 +1013,7 @@
     const firstLeft = lines.find(l => l.side === "left");
     const firstRight = lines.find(l => l.side === "right");
     if (firstLeft) drawActorPortrait(lCv, firstLeft.skin || "PLAYER", firstLeft.monster, false);
-    if (firstRight) drawActorPortrait(rCv, firstRight.skin, firstRight.monster, true);
+    if (firstRight) drawActorPortrait(rCv, firstRight.elder || firstRight.speaker === "마을 장로" ? "elder" : firstRight.skin, firstRight.monster, true);
 
     document.getElementById("cutscene-overlay").classList.add("open");
     renderCutsceneLine();
@@ -1025,7 +1029,7 @@
       drawActorPortrait(lCv, line.skin || "PLAYER", line.monster, false);
       lCv.className = "cs-active"; rCv.className = "cs-dim";
     } else {
-      drawActorPortrait(rCv, line.skin, line.monster, true);
+      drawActorPortrait(rCv, line.elder ? "elder" : line.skin, line.monster, true);
       rCv.className = "cs-active"; lCv.className = "cs-dim";
     }
   }
@@ -1067,7 +1071,9 @@
     scheduleMatch(() => { ov.classList.remove("open"); if (cb) cb(); }, 1350);
   }
 
-  function startLobby() {
+  // keep === true 면 서 있던 자리와 연습 상태를 그대로 둔다 (저장 데이터를 새로 불러왔을 때)
+  function startLobby(keep) {
+    const was = keep === true && mode === "Lobby" && fighters.find(f => f.isPlayer);
     leaveOnline();
     COMBO.leave();
     STORY.leave();
@@ -1076,8 +1082,9 @@
     document.getElementById("tutorial-box").classList.remove("open");
     mode = "Lobby"; phase = "Active"; clearArena();
     const tDef = TITLES.find(t => t.id === save.equippedTitle);
-    fighters.push(makeActor({ name: "1P", isPlayer: true, team: "A", skinId: save.equippedSkin, x: -120, facing: 1, title: tDef ? tDef.name : "" }));
-    fighters.push(makeActor({ name: "목인 샌드백", isDummy: true, team: "B", monsterKey: "TrainingDummy", x: 180, facing: -1, maxHp: 500 }));
+    fighters.push(makeActor({ name: "1P", isPlayer: true, team: "A", skinId: save.equippedSkin, x: was ? was.x : -120, facing: was ? was.facing : 1, scale: LOBBY.scale, title: tDef ? tDef.name : "" }));
+    fighters.push(makeActor({ name: "목인 샌드백", isDummy: true, team: "B", monsterKey: "TrainingDummy", x: 180, facing: -1, scale: LOBBY.scale, maxHp: 500 }));
+    LOBBY.enter(!!was);
     snapCamera();
     document.getElementById("lobby-ui").style.display = "flex";
     document.getElementById("top-center").style.display = "none";
@@ -1134,7 +1141,7 @@
       AUDIO.sfx("Victory");
       playCutscene("TUTORIAL CLEAR!", window.GAME_DATA.TUTORIAL_OUTRO, () => {
         startLobby();
-        showBanner("WELCOME!", "왼쪽의 스토리 모드에서 이야기를 이어 가세요!", 2.0);
+        showBanner("WELCOME!", "마을 장로에게 말을 걸어 이야기를 시작하세요!", 2.0);
       });
     } else {
       updateTutorialUI();
@@ -1335,7 +1342,10 @@
   function updateHUDText() {
     const def = getFighterDef(mode === "Story" ? STORY.heroSkin() : save.equippedSkin);
     const mKo = mode === "Lobby" ? t("modeLobby") : (mode === "Tutorial" ? t("modeTutorial") : (mode === "Story" ? STORY.tag() : (mode === "Wave" ? `${t("modeWaveTag")}${waveNum}` : (mode === "2v2" ? t("mode2v2Tag") : (mode === "Online" ? t(net && net.team ? "mode2v2Tag" : "modeOnlineTag") : t("mode1v1Tag"))))));
-    document.getElementById("mode-tag").textContent = `${mKo} · ${tx(def.name)}`;
+    const nameTag = document.createElement("span");
+    nameTag.className = "mt-name"; nameTag.textContent = ` · ${tx(def.name)}`; // 작은 화면에서는 숨긴다
+    document.getElementById("mode-tag").replaceChildren(mKo, nameTag);
+    if (mode === "Lobby") document.getElementById("mode-tag").textContent = tx(def.name);
     if (mode === "Combo") document.getElementById("mode-tag").textContent = COMBO.tag();
     if (REPLAY.on) document.getElementById("mode-tag").textContent = REPLAY.tag();
     document.getElementById("coin-tag").textContent = `${save.coins} C`;
@@ -1346,11 +1356,11 @@
   window.GAME_UI = {
     refresh() {
       const me = fighters.find(f => f.isPlayer);
-      if (mode === "Lobby" && me) startLobby();
+      if (mode === "Lobby" && me) startLobby(true);
       else updateHUDText();
     },
     earn: awardCoins,
-    welcome() { showBanner("WELCOME!", "왼쪽의 스토리 모드에서 이야기를 이어 가세요!", 2.0); }
+    welcome() { showBanner("WELCOME!", "마을 장로에게 말을 걸어 이야기를 시작하세요!", 2.0); }
   };
 
   // Input Handling (Keyboard + Gamepad + Touch Arcade Deck)
@@ -1386,8 +1396,9 @@
     const act1 = CONTROLS.action("p1", e.code, !p2), act2 = p2 && CONTROLS.action("p2", e.code);
     // 포커스가 남은 버튼이 조작 키(Space, Enter)로 눌리지 않게 한다
     if ((act1 || act2) && mode !== "Lobby" && !/^(INPUT|SELECT)$/.test(e.target.tagName)) e.preventDefault();
-    if (e.code === "KeyB" && !act1 && mode === "Lobby") { openShop("Shop"); return; }
+    if (e.code === "KeyB" && !act1 && mode === "Lobby" && !LOBBY.busy()) { openShop("Shop"); return; }
     if (e.code === "Escape") { closeShop(); closeSettings(); stopMatchmaking(); document.getElementById("play-panel").classList.remove("open"); return; }
+    if (LOBBY.keydown(e, act1)) return;
     if (p1) {
       if (act1 === "light") { tryAttack(p1, "light"); pulseBtn("btn-j"); }
       if (act1 === "heavy") { tryAttack(p1, "heavy"); pulseBtn("btn-k"); }
@@ -1572,7 +1583,7 @@
     if (chromaFlash > 0) chromaFlash = Math.max(0, chromaFlash - dt);
 
     // Distant rooftop lightning flash
-    if (getStage().weather === "rain") {
+    if (getStage().weather === "rain" && mode !== "Lobby") {
       lightningCd -= dt;
       if (lightningCd <= 0 && !REPLAY.on) { lightningFlash = 0.22; lightningCd = 5 + Math.random() * 7; }
       if (lightningFlash > 0) lightningFlash = Math.max(0, lightningFlash - dt);
@@ -1633,6 +1644,7 @@
     GIMMICK.step(simDt);
     COMBO.tick(simDt);
     STORY.tick(simDt);
+    LOBBY.tick(simDt);
 
     // Update Actors
     const p1 = fighters.find(f => f.isPlayer);
@@ -1661,7 +1673,7 @@
           ? (held("p1", "right") || touchActs.right ? 1 : 0) - (held("p1", "left") || touchActs.left ? 1 : 0)
           : (held("p2", "right") ? 1 : 0) - (held("p2", "left") ? 1 : 0);
         const gpX = pollGamepad(a, a.isPlayer ? 0 : 1); if (gpX !== 0) mx = gpX;
-        if (a.isPlayer) mx = COMBO.steer(mx);
+        if (a.isPlayer) mx = LOBBY.steer(COMBO.steer(mx));
         a.mx = mx;
         if (a.bufT > 0) {
           a.bufT -= simDt;
@@ -1719,7 +1731,7 @@
 
       // Gravity & 360° Somersault
       a.vy -= GRAVITY * simDt;
-      a.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x + (a.vx + GIMMICK.drift(a)) * simDt));
+      a.x = Math.max(-edgeX(), Math.min(edgeX(), a.x + (a.vx + GIMMICK.drift(a)) * simDt));
       a.y += a.vy * simDt;
 
       if (a.somersault > 0) {
@@ -1762,7 +1774,7 @@
       MOTION.step(a, simDt, phase === "Active" && !calm, motionEvent);
     }
 
-    separateBodies();
+    if (mode !== "Lobby" || LOBBY.training()) separateBodies(); // 마을에서는 샌드백 앞을 지나다닐 수 있다
     faceDuelOpponent();
 
     // Power-Up Drop Collection
@@ -1888,7 +1900,8 @@
       if (winFocus) { focusX = winFocus.x; targetZoom = canvas.height < 480 ? 1.0 : 1.22; }
       if (slowMo > 0) targetZoom = 1.18;
       if (superFlash > 0) targetZoom = 1.12;
-      camX += (focusX - camX) * 0.12;
+      if (mode === "Lobby") camX += (LOBBY.focus(p1) - camX) * 0.06;
+      else camX += (focusX - camX) * 0.12;
       camZoom += (targetZoom - camZoom) * 0.12;
 
       const ultPct = Math.round(p1.ult);
@@ -1907,6 +1920,7 @@
       document.getElementById("p1-hp").classList.toggle("low", p1.hp > 0 && p1.hp / p1.maxHp <= 0.25);
 
       drawFace("p1-face", p1);
+      if (mode === "Lobby") drawFace("me-face", p1);
 
       const opp = fighters.find(f => f.team === "B" && !f.isDummy && f.hp > 0) || fighters.find(f => f.team === "B" && !f.isDummy);
       if (opp) {
@@ -2243,9 +2257,11 @@
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
     // Guarantee floor sits cleanly ABOVE the bottom control deck on every screen size!
-    const floorY = Math.min(Math.round(H * 0.78), H - deckH - 36);
+    LOBBY.sync();
+    const village = LOBBY.active() ? LOBBY.view(W, H, deckH) : null;
+    const floorY = village ? village.floorY : Math.min(Math.round(H * 0.78), H - deckH - 36);
     const respScale = W < 760 ? Math.max(0.68, W / 820) : Math.max(1, Math.min(W / 1280, H / 720));
-    const totalZoom = camZoom * respScale;
+    const totalZoom = village ? village.zoom : camZoom * respScale;
     const sx = shakeTime > 0 && save.screenShake !== false ? (Math.random() * 2 - 1) * shakeMag : 0;
     const sy = shakeTime > 0 && save.screenShake !== false ? (Math.random() * 2 - 1) * shakeMag : 0;
 
@@ -2254,7 +2270,7 @@
     ctx.scale(totalZoom, totalZoom);
 
     const half = W * 0.5 / totalZoom + 40;
-    if (!drawStageArt(st, W / totalZoom, floorY / totalZoom)) {
+    if (!(village ? LOBBY.draw(ctx, camX) : drawStageArt(st, W / totalZoom, floorY / totalZoom))) {
     // 2) Twinkling Pixel Stars, Drifting Clouds & Glowing Sun / Moon
     const nowSec = performance.now() / 1000;
     for (let i = 0; i < 28; i++) {
@@ -2372,8 +2388,7 @@
     }
 
     // 5) Floor
-    drawFloor(st, half);
-    GIMMICK.drawBack(ctx, camX, half);
+    if (!village) { drawFloor(st, half); GIMMICK.drawBack(ctx, camX, half); }
 
     // Super Flash Dramatic Arena Dimming!
     if (superFlash > 0) {
@@ -2401,7 +2416,7 @@
       ctx.strokeStyle = "#EEB25C"; ctx.lineWidth = 2;
       ctx.strokeRect(tgX - tg.w * 0.5, -10, tg.w, 22);
       if (tg.overhead) continue; // label is drawn above the fighters instead
-      ctx.fillStyle = "#EEB25C"; ctx.font = "900 18px Galmuri11, monospace"; ctx.textAlign = "center";
+      ctx.fillStyle = "#EEB25C"; ctx.font = I18N.cf(18); ctx.textAlign = "center";
       ctx.fillText(tx(tg.label), tgX, -26);
     }
 
@@ -2414,7 +2429,7 @@
       ctx.fillRect(dx - 14, dy - 14, 28, 28);
       ctx.strokeStyle = "#E4F0DC"; ctx.lineWidth = 2;
       ctx.strokeRect(dx - 14, dy - 14, 28, 28);
-      ctx.fillStyle = "#ECF4E4"; ctx.font = "900 12px Galmuri11, monospace"; ctx.textAlign = "center";
+      ctx.fillStyle = "#ECF4E4"; ctx.font = I18N.cf(12); ctx.textAlign = "center";
       ctx.fillText(tx(d.label), dx, dy - 24);
     }
 
@@ -2435,7 +2450,7 @@
 
     // 9) Fighters, Monsters & Bosses (with Dynamic Shadows + Aura + 360° Somersault + Fallback!)
     const nowSecFull = performance.now() / 1000;
-    for (const a of fighters) {
+    for (const a of village ? [...fighters].reverse() : fighters) { // 마을에서는 주인공이 샌드백 앞에 선다
       const enter = phase === "Active" && a.showEntry && a.hp > 0 ? MOTION.entryOffset(a) : { x: 0, y: 0 };
       const ax = a.x - camX + enter.x;
       const ay = -a.y - enter.y;
@@ -2527,23 +2542,23 @@
       if (fallen) continue; // no markers, bars or badges over a body on the floor
 
       // 1P / BOSS Overhead Marker
-      if (a.isPlayer) {
+      if (a.isPlayer && !village) {
         const bob = Math.sin(nowSecFull * 6) * 3;
-        ctx.fillStyle = "#000"; ctx.font = "900 13px Galmuri11, monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = "#000"; ctx.font = I18N.cf(13); ctx.textAlign = "center";
         ctx.fillText("▼ 1P", ax + 1, ay - sz - 7 + bob);
         ctx.fillStyle = "#EEB25C";
         ctx.fillText("▼ 1P", ax, ay - sz - 8 + bob);
       } else if (a.isBoss) {
-        ctx.fillStyle = "#FF5844"; ctx.font = "900 14px Galmuri11, monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = "#FF5844"; ctx.font = I18N.cf(14); ctx.textAlign = "center";
         ctx.fillText("★ BOSS", ax, ay - sz - 22);
       }
 
       if (a.isP2Local) {
-        ctx.fillStyle = "#8CC696"; ctx.font = "900 13px Galmuri11, monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = "#8CC696"; ctx.font = I18N.cf(13); ctx.textAlign = "center";
         ctx.fillText("▼ 2P", ax, ay - sz - 8);
       } else if (a.aiTele > 0 && !a.isBoss && a.team === "B" && a.hp > 0) {
         // Wind-up cue: this is the moment to guard or parry
-        ctx.fillStyle = a.aiPat === "Ult" ? "#FF5844" : "#EEB25C"; ctx.font = "900 26px Galmuri11, monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = a.aiPat === "Ult" ? "#FF5844" : "#EEB25C"; ctx.font = I18N.cf(26); ctx.textAlign = "center";
         ctx.fillText("!", ax, ay - sz - 18);
       }
 
@@ -2562,14 +2577,14 @@
       }
 
       // Inline HP bar for Monsters/Bosses/Dummy
-      if (!a.isPlayer && !a.isP2Local && !a.npc) {
+      if (!a.isPlayer && !a.isP2Local && !a.npc && (!village || LOBBY.training() || a.hp < a.maxHp)) {
         const bw = 84 * a.scale;
-        ctx.fillStyle = "#120D18"; ctx.fillRect(ax - bw * 0.5, ay - sz - 12, bw, 9);
-        ctx.fillStyle = a.team === "A" ? "#70A87A" : "#C44E6C";
+        ctx.fillStyle = "#1a0d12"; ctx.fillRect(ax - bw * 0.5, ay - sz - 12, bw, 9);
+        ctx.fillStyle = a.team === "A" ? "#6fb28a" : "#d8433f";
         ctx.fillRect(ax - bw * 0.5, ay - sz - 12, bw * Math.max(0, a.hp / a.maxHp), 9);
-        ctx.strokeStyle = "#E4F0DC"; ctx.lineWidth = 1.5; ctx.strokeRect(ax - bw * 0.5, ay - sz - 12, bw, 9);
+        ctx.strokeStyle = "#d9a54c"; ctx.lineWidth = 1.5; ctx.strokeRect(ax - bw * 0.5, ay - sz - 12, bw, 9);
         if ((net && net.team) || REPLAY.view === "2v2") {
-          ctx.font = "900 12px Galmuri11, monospace"; ctx.textAlign = "center";
+          ctx.font = I18N.cf(12); ctx.textAlign = "center";
           ctx.fillStyle = "#000"; ctx.fillText(tx(a.name), ax + 1, ay - sz - 18);
           ctx.fillStyle = a.team === "A" ? "#8CC696" : "#FF8A98"; ctx.fillText(tx(a.name), ax, ay - sz - 19);
         }
@@ -2581,13 +2596,13 @@
         ctx.fillRect(ax - 46, 12, 92, 18);
         ctx.strokeStyle = "#EEB25C"; ctx.lineWidth = 1.5;
         ctx.strokeRect(ax - 46, 12, 92, 18);
-        ctx.fillStyle = "#EEB25C"; ctx.font = "900 11px Galmuri11, monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = "#EEB25C"; ctx.font = I18N.cf(11); ctx.textAlign = "center";
         ctx.fillText(tx(a.title), ax, 25);
       }
     }
 
     viewZoom = totalZoom;
-    GIMMICK.drawFront(ctx, camX, half, -(floorY * 0.62) / totalZoom);
+    if (village) LOBBY.drawFront(ctx, camX); else GIMMICK.drawFront(ctx, camX, half, -(floorY * 0.62) / totalZoom);
 
     STORY.draw(ctx, camX);
 
@@ -2595,7 +2610,7 @@
     for (const tg of telegraphs) {
       if (!tg.overhead) continue;
       const lx = tg.w > 600 ? 0 : tg.x - camX;
-      ctx.font = "900 24px Galmuri11, monospace"; ctx.textAlign = "center";
+      ctx.font = I18N.cf(24); ctx.textAlign = "center";
       ctx.lineWidth = 6; ctx.strokeStyle = "#120D18"; ctx.strokeText(tx(tg.label), lx, -186);
       ctx.fillStyle = "#FFD978"; ctx.fillText(tx(tg.label), lx, -186);
     }
@@ -2674,7 +2689,7 @@
       ctx.globalAlpha = Math.max(0, pp.life / pp.max);
       ctx.translate(pp.x - camX, -pp.y);
       ctx.scale(popScale, popScale);
-      ctx.font = pp.big ? "900 24px Galmuri11, monospace" : "900 17px Galmuri11, monospace";
+      ctx.font = pp.big ? I18N.cf(24) : I18N.cf(17);
       ctx.textAlign = "center";
       ctx.fillStyle = "#000"; ctx.fillText(pp.text, 2, 2);
       ctx.fillStyle = pp.color; ctx.fillText(pp.text, 0, 0);
@@ -2683,7 +2698,7 @@
 
     // 11) Weather Particles (Rain / Embers / Cherry Petals / Dust)
     ctx.fillStyle = st.weather === "rain" ? "rgba(160,220,255,0.48)" : (st.weather === "ember" ? "rgba(255,140,60,0.72)" : (st.id === "MidnightStreet" ? "rgba(255,192,208,0.48)" : "rgba(244,239,230,0.24)"));
-    for (const w of weather) {
+    if (!village) for (const w of weather) {
       w.y += (st.weather === "ember" ? -w.vy * 0.25 : w.vy * 0.45) * 0.016;
       w.x += (st.weather === "rain" ? -30 : w.vx) * 0.016;
       if (w.y > 100) { w.y = -480; w.x = Math.random() * 1400 - 700; }
@@ -2747,6 +2762,14 @@
     document.getElementById("shop-overlay").classList.add("open");
     renderShopTabs(); renderShopList(); selectShopSkin(save.equippedSkin);
   }
+  // 받침대 위의 파이터: 편히 서서 숨쉬다가 가끔 기술 자세를 보인다
+  function drawPreview() {
+    const cv = document.getElementById("previewCanvas"), beat = prevTick % 3.6;
+    if (beat < 3) LOBBY.paint(cv, selectedSkin, { scale: 1.06, foot: 0.97, breath: beat % 1.5 > 0.8 });
+    else {
+      drawPortrait(cv, selectedSkin, false, true);
+    }
+  }
   function closeShop() { document.getElementById("shop-overlay").classList.remove("open"); }
 
   function renderShopTabs() {
@@ -2761,6 +2784,7 @@
     }
   }
 
+  const RARITY = ["일반", "희귀", "영웅", "전설"];
   function renderShopList() {
     const list = document.getElementById("shop-list"); list.innerHTML = "";
     list.className = shopTab === "Titles" ? "single-col" : "";
@@ -2772,7 +2796,7 @@
         const row = document.createElement("div");
         row.className = "skin-card" + (eq ? " selected" : "");
         row.style.flexDirection = "row"; row.style.justifyContent = "space-between";
-        row.innerHTML = `<div><div class="sk-name" style="color:${owned ? t.color : "#888"}">${tx(t.name)}</div><div style="font-size:11px;color:var(--muted)">${tx(t.cond)} (${cur}/${t.target})</div></div>`;
+        row.innerHTML = `<div><div class="sk-name">${tx(t.name)}</div><div class="sk-cond">${tx(t.cond)} (${cur}/${t.target})</div></div>`;
         const b = document.createElement("button");
         b.className = "px-btn" + (eq ? " active" : "");
         b.textContent = eq ? I18N.t("unlock") : (owned ? I18N.t("equip") : I18N.t("locked"));
@@ -2794,9 +2818,9 @@
     for (const f of pool) {
       const owned = !!save.ownedSkins[f.id], eq = save.equippedSkin === f.id;
       const card = document.createElement("div");
-      card.className = `skin-card rar-${["일반", "희귀", "영웅", "전설"].indexOf(f.rarity)}` + (owned ? "" : " locked") + (selectedSkin === f.id ? " selected" : "");
-      card.innerHTML = `<div class="sk-top"><span>${tx(f.rarity)}</span><span style="color:${eq ? "var(--amber)" : "var(--muted)"}">${eq ? t("equipped") : (owned ? t("owned") : f.price + " C")}</span></div><canvas width="72" height="72"></canvas><div class="sk-name">${tx(f.name)}</div>`;
-      drawPortrait(card.querySelector("canvas"), f.id, false, false);
+      card.className = `skin-card rar-${RARITY.indexOf(f.rarity)}` + (owned ? "" : " locked") + (selectedSkin === f.id ? " selected" : "");
+      card.innerHTML = `<div class="sk-top"><span>${tx(f.rarity)}</span><span class="sk-state${eq ? " eq" : ""}">${eq ? t("equipped") : (owned ? t("owned") : f.price + " C")}</span></div><canvas width="160" height="160"></canvas><div class="sk-name">${tx(f.name)}</div>`;
+      LOBBY.paint(card.querySelector("canvas"), f.id, { foot: 1.1, scale: 1.5 });
       card.onclick = () => { AUDIO.sfx("Click"); selectShopSkin(f.id); renderShopList(); };
       list.appendChild(card);
     }
@@ -2815,15 +2839,18 @@
   function selectShopSkin(id) {
     selectedSkin = id;
     const f = getFighterDef(id);
-    document.getElementById("prev-rarity").textContent = `${tx(f.rarity)}`;
+    document.getElementById("prev-rarity").textContent = tx(f.rarity);
+    document.getElementById("prev-rarity").className = `rar-${RARITY.indexOf(f.rarity)}`;
     document.getElementById("prev-name").textContent = tx(f.name);
     document.getElementById("prev-desc").textContent = tx(f.desc);
     renderSkillInfo(id);
-    drawPortrait(document.getElementById("previewCanvas"), id, false, false);
+    drawPreview();
 
     const btn = document.getElementById("prev-action");
     const owned = !!save.ownedSkins[id], eq = save.equippedSkin === id;
-    btn.textContent = eq ? t("equipped") : (owned ? t("equip") : `${t("buy")} (${f.price} C)`);
+    const lack = owned ? 0 : f.price - save.coins;
+    btn.disabled = eq || lack > 0;
+    btn.textContent = eq ? t("equipped") : owned ? t("equip") : lack > 0 ? t("needMore").replace("{0}", lack) : `${t("buy")} (${f.price} C)`;
     btn.onclick = () => {
       AUDIO.sfx("Click");
       if (eq) return;
@@ -2849,19 +2876,21 @@
     for (const s of STAGES) {
       const b = document.createElement("button");
       b.className = "px-btn stage-btn" + (save.selectedStage === s.id ? " active" : "");
-      b.innerHTML = `<span class="stage-thumb" style="background:url(${stageArtUrl(s.id)}) center 75%/cover, linear-gradient(${s.sky.join(",")});border-bottom-color:${s.floor}"></span><span>${tx(s.name)}</span>`;
+      b.innerHTML = `<span class="stage-thumb" style="background:url(${stageArtUrl(s.id)}) center 62%/cover, linear-gradient(${s.sky.join(",")})"></span><span>${tx(s.name)}</span>`;
       b.onclick = () => { AUDIO.sfx("Click"); save.selectedStage = s.id; store.save(); renderStages(); };
       sg.appendChild(b);
     }
   }
 
   // Wire Buttons
-  document.getElementById("m-play").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); syncDifficulty(); document.getElementById("play-panel").classList.toggle("open"); };
+  function openPlay() { syncDifficulty(); LOBBY.paintCards(); document.getElementById("play-panel").classList.add("open"); }
+  document.getElementById("m-play").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); openPlay(); };
   document.getElementById("m-story").onclick = () => startMode("Story");
   document.getElementById("close-play").onclick = () => { AUDIO.sfx("Click"); document.getElementById("play-panel").classList.remove("open"); };
   document.getElementById("m-shop").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); openShop("Shop"); };
   document.getElementById("m-inv").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); openShop("Inventory"); };
-  document.getElementById("m-dummy").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); document.getElementById("play-panel").classList.remove("open"); showBanner("TRAINING", "{light}/{heavy}/{ult}/{guard} 로 목인 샌드백을 타격하세요!", 1.5); };
+  document.getElementById("m-dummy").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); startTraining(); };
+  function startTraining() { document.getElementById("play-panel").classList.remove("open"); startLobby(); LOBBY.train(); fighters.find(f => f.isPlayer).x = 40; snapCamera(); showBanner("TRAINING", "{light}/{heavy}/{ult}/{guard} 로 목인 샌드백을 타격하세요!", 1.5); }
   document.getElementById("close-shop").onclick = () => { AUDIO.sfx("Click"); closeShop(); };
   document.getElementById("btn-lobby").onclick = () => { AUDIO.sfx("Click"); startLobby(); };
 
@@ -3385,6 +3414,18 @@
     achieve: () => store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); })
   });
 
+  LOBBY.init({
+    canvas, mode: () => mode, image: url => images[url], fighter: getFighterDef, mySkin: () => save.equippedSkin,
+    player: () => fighters.find(f => f.isPlayer), dummy: () => fighters.find(f => f.isDummy),
+    go(id) {
+      const run = {
+        shop: () => openShop("Shop"), inv: () => openShop("Inventory"), board: () => DAILY.open(), versus: openPlay, friend: openFriendMenu,
+        story: () => startMode("Story"), sandbag: startTraining, combo: () => COMBO.openMenu(), replay: () => REPLAY.openMenu(), rank: () => document.querySelector("#rank-badge").click()
+      }[id];
+      if (run) run(); else startMode(id);
+    }
+  });
+
   const lists = { get popups() { return popups; }, get slashFX() { return slashFX; }, get ringFX() { return ringFX; }, get starbursts() { return starbursts; }, get beams() { return beams; }, get afterimages() { return afterimages; }, get particles() { return particles; } };
   const flash = {
     get superFlash() { return superFlash; }, set superFlash(v) { superFlash = v; }, get chromaFlash() { return chromaFlash; }, set chromaFlash(v) { chromaFlash = v; },
@@ -3415,7 +3456,11 @@
   function resize() {
     canvas.width = Math.max(320, window.innerWidth || document.documentElement.clientWidth || 1280);
     canvas.height = Math.max(240, window.innerHeight || document.documentElement.clientHeight || 760);
-    deckH = document.getElementById("control-deck").offsetHeight || 80;
+    // 1280x720보다 큰 화면에서는 단추와 글자를 같은 비율로 키운다 (theme.css의 --ui)
+    const ui = Math.max(1, Math.min(canvas.width / 1280, canvas.height / 720, 2.5));
+    document.documentElement.style.setProperty("--ui", ui.toFixed(3));
+    LOBBY.ui = ui;
+    deckH = document.getElementById("control-deck").getBoundingClientRect().height || 80;
   }
   window.addEventListener("resize", resize); resize();
 
@@ -3527,7 +3572,7 @@
   const heard = { ult: 0, combo: 0, time: 99, beat: 0, step: 0 };
   function syncSounds(dt) {
     const opening = (SPLASH && SPLASH.isActive()) || (OPENING && OPENING.isActive());
-    AUDIO.setAmbience(opening ? null : getStage().id);
+    AUDIO.setAmbience(opening ? null : mode === "Lobby" ? "MidnightStreet" : getStage().id);
     const p1 = fighters.find(f => f.isPlayer);
     if (opening || !p1 || isFrozen() || REPLAY.on) return; // 리플레이는 기록된 소리를 낸다
 
@@ -3563,7 +3608,7 @@
 
       if (document.getElementById("shop-overlay").classList.contains("open") && shopTab === "Skins") {
         prevTick += dt;
-        drawPortrait(document.getElementById("previewCanvas"), selectedSkin, false, Math.floor(prevTick * 1.4) % 2 === 1);
+        drawPreview();
       }
     } catch (err) {
       console.error("[GameLoop]", err);
