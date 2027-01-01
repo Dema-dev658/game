@@ -4,7 +4,7 @@
 
 ## 한국어
 
-시행일: 2026년 12월 31일
+시행일: 2027년 1월 1일
 
 C2D Mad Studio(아래 "저희")가 만든 게임 **2D Arcade Fight**가 어떤 정보를 다루는지 설명합니다. Windows, macOS, Android, iOS, 웹 판에 모두 적용됩니다.
 
@@ -54,7 +54,7 @@ C2D Mad Studio(아래 "저희")가 만든 게임 **2D Arcade Fight**가 어떤 �
 
 ### 8. 문의와 변경
 
-문의: [c2dmadstudio@gmail.com](mailto:c2dmadstudio@gmail.com)
+문의: [officialc2dmadstudio@gmail.com](mailto:officialc2dmadstudio@gmail.com)
 
 방침이 바뀌면 이 페이지의 내용과 시행일을 고칩니다.
 
@@ -62,7 +62,7 @@ C2D Mad Studio(아래 "저희")가 만든 게임 **2D Arcade Fight**가 어떤 �
 
 ## English
 
-Effective date: December 31, 2026
+Effective date: January 1, 2027
 
 This policy explains what information **2D Arcade Fight**, a game by C2D Mad Studio ("we"), handles. It applies to the Windows, macOS, Android, iOS and web versions.
 
@@ -112,6 +112,6 @@ Connections to our servers are encrypted, and your cloud save can only be read a
 
 ### 8. Contact and changes
 
-Contact: [c2dmadstudio@gmail.com](mailto:c2dmadstudio@gmail.com)
+Contact: [officialc2dmadstudio@gmail.com](mailto:officialc2dmadstudio@gmail.com)
 
 If this policy changes, we will update this page and its effective date.
