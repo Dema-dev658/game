@@ -3186,7 +3186,7 @@
       for (const a of fighters) {
         if (!a.isPlayer && !a.isRemote) NET.send({ k: "in", s: a.seat, n: 0, mx: round(a.vx / MOVE_SPD), g: a.guarding, f: a.facing });
         const cue = a.aiTele > 0 ? (a.aiPat === "Ult" ? 2 : 1) : 0;
-        seats[a.seat] = [round(a.x), round(a.y), round(a.vy), round(a.hp), round(a.ult), a.rem ? a.rem.tick : 0, a.rem ? a.rem.act : 0, cue];
+        seats[a.seat] = [round(a.x), round(a.y), round(a.vy), round(a.hp), round(a.ult), a.rem ? a.rem.tick : 0, a.rem ? a.rem.act : 0, cue, a.holdVic ? a.holdVic.seat : -1];
       }
       NET.send({ k: "state", time: roundTimer, seats, gk: GIMMICK.clockOut() });
     }
@@ -3243,9 +3243,10 @@
     for (const a of fighters) {
       const s = m.seats[a.seat];
       if (!s) continue;
-      const [wx, y, vy, hp, ult, tick, act, cue] = s;
+      const [wx, y, vy, hp, ult, tick, act, cue, held] = s;
       const x = wx * net.flip;
       a.hp = hp;
+      if (a.holdVic && a.holdVic.seat !== held) releaseHold(a); // 호스트에서 이미 풀린 잡기가 화면에 남지 않게 한다
       if (!a.isPlayer) {
         a.x += fix(x - a.x);
         if (Math.abs(y - a.y) > 40) { a.y += fix(y - a.y); a.vy = vy; }
