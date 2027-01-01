@@ -2,7 +2,7 @@
 <!--
   Microsoft Store(MSIX) 매니페스트 템플릿. build_msix.ps1 이 이 파일을 복사해 패키지에 넣는다.
 
-  ★ Partner Center 에서 앱 이름을 예약한 뒤 [제품 관리 > 제품 ID] 화면의 값으로 아래 세 곳을 바꾼다.
+  아래 세 곳은 Partner Center 의 [제품 관리 > 제품 ID] 화면에서 받은 값이다(2027-01-01). 고치면 스토어에 올릴 수 없다.
      (1) Identity Name             = Package/Identity/Name
      (2) Identity Publisher        = Package/Identity/Publisher  ("CN=" 까지 그대로)
      (3) PublisherDisplayName      = Package/Properties/PublisherDisplayName
@@ -17,17 +17,17 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap rescap">
 
-  <!-- ★ (1) Name, (2) Publisher 를 바꾼다 -->
+  <!-- (1) Name, (2) Publisher -->
   <Identity
-    Name="00000Placeholder.2DArcadeFight"
-    Publisher="CN=00000000-0000-0000-0000-000000000000"
+    Name="c2dmadstudio.2DARCADEFIGHT"
+    Publisher="CN=E1CBF588-D766-41DC-A4DD-1AD1096C48B9"
     Version="1.0.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>2D Arcade Fight</DisplayName>
-    <!-- ★ (3) 바꾼다 -->
-    <PublisherDisplayName>MAD STUDIO</PublisherDisplayName>
+    <DisplayName>2D ARCADE FIGHT</DisplayName>
+    <!-- (3) -->
+    <PublisherDisplayName>c2dmadstudio</PublisherDisplayName>
     <Description>16-Bit Retro 2D Arcade Fighting Game</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -46,7 +46,7 @@
   <Applications>
     <Application Id="ArcadeFight2D" Executable="app\2D Arcade Fight.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="2D Arcade Fight"
+        DisplayName="2D ARCADE FIGHT"
         Description="16-Bit Retro 2D Arcade Fighting Game"
         BackgroundColor="#1A1D26"
         Square150x150Logo="Assets\Square150x150Logo.png"
