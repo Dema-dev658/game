@@ -51,6 +51,7 @@ jobs:
           npx cap add android
           npx cap sync android
           node packaging/android/set-version.js
+          node packaging/android/set-icon.js
       # 버전마다 서명이 같아야 덮어 설치된다. 디버그 빌드는 이 위치의 키로 서명한다.
       - name: Install Signing Key
         env:
@@ -160,6 +161,8 @@ jobs:
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7
           npx cap add ios
           npx cap sync ios
+          ICON=ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+          test -f "$ICON" && cp build/icon.png "$ICON"
       - name: Build Unsigned iOS IPA
         run: |
           cd ios/App
