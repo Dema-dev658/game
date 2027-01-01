@@ -1,7 +1,7 @@
 {
   "name": "arcade-fight-2d",
   "productName": "2D Arcade Fight",
-  "version": "3.1.5",
+  "version": "3.1.6",
   "description": "16-Bit Retro 2D Arcade Fighting Game (9 Fighters, 6 Stages, Wave Boss, 2v2, Parry, Somersault)",
   "main": "electron-main.js",
   "scripts": {
@@ -16,6 +16,7 @@
     "directories": {
       "output": "dist"
     },
+    "afterPack": "packaging/win-icon.js",
     "files": [
       "electron-main.js",
       "user-data.js",
@@ -34,6 +35,7 @@
     },
     "mac": {
       "identity": null,
+      "icon": "build/icon.png",
       "category": "public.app-category.arcade-games",
       "target": [
         {
