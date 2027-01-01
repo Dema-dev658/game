@@ -7,7 +7,7 @@ const { chromium } = require("playwright");
 const { PeerServer } = require("peer");
 
 const WWW = path.join(__dirname, "..", "www");
-const PORTS = { fast: 9321, lag: 9331, rooms: 9341, skills: 9351, team: 9361, party: 9371 };
+const PORTS = { fast: 9321, lag: 9331, rooms: 9341, skills: 9351, team: 9361, party: 9371, throws: 9381 };
 const SHOTS = process.env.SHOTS;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -190,6 +190,39 @@ async function skills(browser, port) {
   await a.context().close(); await b.context().close();
 }
 
+// 잡기와 풀기는 호스트가 정하고 양쪽 화면의 체력과 위치가 같아야 한다
+async function throws(browser, port) {
+  console.log("\n== 잡기 (편도 지연 60ms) ==");
+  const a = await openClient(browser, { skin: "Default", delay: 60, port }), b = await openClient(browser, { skin: "FrostKnight", delay: 60, port });
+  await openMM(a); await sleep(300); await openMM(b);
+  await active(a); await active(b);
+  const aHost = await a.evaluate(() => __T.net.host), host = aHost ? a : b, guest = aHost ? b : a;
+  const press = async (p, keys) => { for (const k of keys) await p.keyboard.down(k); await sleep(40); for (const k of keys) await p.keyboard.up(k); };
+  const hps = async () => { const [x, y] = [await state(host), await state(guest)]; return [x.f[0].hp, x.f[1].hp, y.f[1].hp, y.f[0].hp]; }; // 호스트, 게스트 순서로 두 화면
+  const same = h => h[0] === h[2] && h[1] === h[3];
+  const close = async () => { for (const p of [host, guest]) await p.evaluate(() => { __T.f.forEach(f => { f.ult = 0; }); }); await approach(host); await sleep(700); };
+
+  for (const [name, by, to] of [["호스트", host, guest], ["게스트", guest, host]]) {
+    await host.evaluate(() => __T.f.forEach(f => { f.hp = 100; })); await close();
+    await press(by, ["f", "j"]);
+    await settled(hps, h => same(h) && Math.min(...h) < 100);
+    let h = await hps();
+    check(`${name}가 던지면 두 화면의 체력이 같다`, same(h) && Math.min(...h) < 100, h.join("/"));
+    const d = await settledDrift(host, guest); check(`${name}가 던진 뒤 위치가 같다`, d < 25, `차이 ${d.toFixed(1)}px`);
+
+    await host.evaluate(() => __T.f.forEach(f => { f.hp = 100; })); await close();
+    const seen = to.waitForFunction(() => !!__T.f[0].heldBy, null, { timeout: 2500, polling: "raf" }).then(() => press(to, ["f", "j"]), () => null);
+    await press(by, ["f", "j"]); await seen; await sleep(900);
+    h = await hps();
+    check(`${name}에게 잡혀도 같은 키로 풀 수 있다`, h.every(v => v === 100), h.join("/"));
+    const free = await Promise.all([host, guest].map(p => p.evaluate(() => __T.f.every(f => !f.heldBy && !f.holdVic))));
+    check("풀린 뒤 묶인 캐릭터가 없다", free.every(Boolean));
+  }
+  const errs = [...a.errors, ...b.errors];
+  check("실행 오류 없음", errs.length === 0, errs.join(" | "));
+  await a.context().close(); await b.context().close();
+}
+
 async function rooms(browser, port) {
   console.log("\n== 친구 방, 중도 이탈, 동시 매칭 ==");
   const a = await openClient(browser, { skin: "Default", port });
@@ -348,12 +381,12 @@ async function party(browser, port) {
   for (const p of [a, b, c]) await p.context().close();
 }
 
-// 인자로 fast, lag, rooms, skills, team, party 중 하나를 주면 그 시나리오만 실행한다. 기본은 전체를 세 개씩 동시에 실행.
+// 인자로 fast, lag, rooms, skills, team, party, throws 중 하나를 주면 그 시나리오만 실행한다. 기본은 전체를 세 개씩 동시에 실행.
 (async () => {
   const picked = process.argv[2] ? [process.argv[2]] : Object.keys(PORTS);
   for (const k of picked) PeerServer({ port: PORTS[k], host: "127.0.0.1", path: "/" });
   const browser = await chromium.launch({ args: ["--disable-features=WebRtcHideLocalIpsWithMdns", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
-  const run = { fast: p => fight(browser, 0, p), lag: p => fight(browser, 70, p), rooms: p => rooms(browser, p), skills: p => skills(browser, p), team: p => team(browser, p), party: p => party(browser, p) };
+  const run = { fast: p => fight(browser, 0, p), lag: p => fight(browser, 70, p), rooms: p => rooms(browser, p), skills: p => skills(browser, p), team: p => team(browser, p), party: p => party(browser, p), throws: p => throws(browser, p) };
   const waiting = [...picked];
   const worker = async () => {
     for (let k; (k = waiting.shift());) {

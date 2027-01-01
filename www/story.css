@@ -50,3 +50,5 @@
   #m-story, #m-play { padding: 2px 8px 6px !important; } #m-story .ms-title, #m-play { font-size: 14px !important; } #m-story .ms-sub { display: none; }
   .st-list { gap: 6px; padding: 10px; } .st-list .px-btn { min-height: 0; font-size: 12px; }
 }
+#m-story.ja .ms-title { font-size: 14px !important; } /* "ストーリーモード"는 글자가 많아 버튼 테두리에 걸린다 */
+@media (max-width: 860px) { #m-story .ms-title { white-space: normal; word-break: keep-all; line-height: 1.2; } }

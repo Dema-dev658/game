@@ -18,7 +18,7 @@ window.STORY = (() => {
   window.GAME_DATA.MONSTERS.VillageKid = { id: "VillageKid", name: "마을 아이", sheet: "assets/story/sheet_kid.png", col: 0, vfx: "#6FC8E8" };
 
   const UI = {
-    mode: T("스토리 모드", "Story Mode", "ストーリーモード", "剧情模式"),
+    mode: T("스토리 모드", "Story Mode", "ストーリー\u200bモード", "剧情模式"),
     first: T("장로가 기다리고 있어요", "The Elder is waiting", "長老が待っています", "长老正在等你"),
     cleared: T("완료 · 동료들의 결말", "Cleared · Friends' endings", "クリア · 仲間の結末", "已通关 · 同伴的结局"),
     chapter: T("제{0}장 · {1}", "Chapter {0} · {1}", "第{0}章 · {1}", "第{0}章 · {1}"),
@@ -636,6 +636,7 @@ window.STORY = (() => {
     title.textContent = pick(UI.mode);
     sub.textContent = prog().q === 0 ? pick(UI.first) : progressText();
     document.getElementById("m-story").classList.toggle("call", prog().q === 0);
+    document.getElementById("m-story").classList.toggle("ja", lang() === "ja");
   }
   function relabel() { renderLobby(); if (state !== "off") renderPanel(); }
   if (I18N) for (const k of ["setLang", "nextLang"]) {

@@ -35,6 +35,7 @@ window.MOTION = (() => {
   function attack(a, kind) {
     a.swings = 0; a.idleT = 0; a.recT = 0; a.skidT = 0; a.landT = 0; a.entryT = ENTRY;
     if (kind === "ult") a.move = "ult";
+    else if (kind === "throw" || kind === "toss") a.move = kind;
     else if (a.y > 14) { a.move = "air"; a.somersault = 0; }
     else if (a.dashTimer > 0 || a.lunge > 0) a.move = "dash";
     else a.move = kind === "heavy" ? "heavy" : ["jab", "cross", "finish"][clamp(a.comboStep, 1, 3) - 1];
@@ -54,6 +55,8 @@ window.MOTION = (() => {
     if (isSwing(a)) {
       const t = a.stateTime, strike = [2, 1], ready = [1, 1];
       if (a.state === "Ultimate" && a.swings === 0) return { base: ready, ext: EXT.taunt };
+      if (a.move === "throw") return { base: t < 0.24 ? strike : ready, ext: null };
+      if (a.move === "toss") return { base: t < 0.24 ? strike : ready, ext: t < 0.26 ? EXT.upper : null };
       if (a.move === "finish" && s.form === "fist") return { base: t < 0.18 ? strike : ready, ext: t < 0.20 ? EXT.kick : null };
       if (a.move === "heavy" && s.form !== "heavy") return { base: t < 0.22 ? strike : ready, ext: t < 0.24 ? EXT.upper : null };
       if (a.move === "air") return { base: t < 0.20 ? strike : [0, 1], ext: t < 0.24 ? EXT.air : null };
@@ -82,6 +85,8 @@ window.MOTION = (() => {
       const k = punch(t, 0.19), odd = a.swings % 2 === 1;
       if (a.state === "Ultimate" && a.swings === 0) { p.lean = -0.12; p.sy = 0.90; p.sx = 1.05; p.ox = -10; }
       else if (big) { p.ox = 20 * k; p.lean = 0.16 * k; p.sy = 1 - 0.10 * k; p.sx = 1 + 0.08 * k; }
+      else if (a.move === "throw") { p.ox = 20 * k; p.lean = 0.20 * k; p.sy = 1 - 0.06 * k; }
+      else if (a.move === "toss") { p.ox = 16 * k; p.rot = 0.34 * k; p.oy = 6 * k; p.sx = 1 + 0.06 * k; }
       else if (a.move === "jab") { p.ox = 9 * k; p.lean = 0.07 * k; }
       else if (a.move === "cross") { p.ox = 19 * k; p.lean = 0.17 * k; p.sy = 1 - 0.05 * k; }
       else if (a.move === "finish") {

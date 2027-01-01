@@ -212,7 +212,7 @@ window.REPLAY = (() => {
     if (fresh) openChunk();
     const now = performance.now() / 1000;
     let sig = "";
-    for (const a of api.fighters) sig += `${a.state}${flagsOf(a, now)},${Math.ceil(a.hp)};`;
+    for (const a of api.fighters) sig += `${a.state}${flagsOf(a, now)},${Math.ceil(a.hp)},${Math.round(a.ult)};`;
 
     if (!fresh) {
       const set = readSets();
@@ -358,7 +358,7 @@ window.REPLAY = (() => {
   };
   function run(e) {
     const a = e.args;
-    if (e.name === "set") SETS[a[0]](a[1]);
+    if (e.name === "set") { view.set[a[0]] = a[1]; SETS[a[0]](a[1]); }
     else if (e.name === "flash") { api.flash[a[0]] = a[1]; if (a[0] === "shakeTime") api.flash.shakeMag = a[2]; }
     else if (e.name === "add") {
       const o = {};
@@ -420,7 +420,12 @@ window.REPLAY = (() => {
     view.t += 1;
     const next = view.m.chunks[view.i + 1];
     runEvents(run);
-    if (next && next.t <= view.t) { view.i += 1; view.fi = 0; view.ei = 0; runEvents(run); }
+    if (next && next.t <= view.t) {
+      view.i += 1; view.fi = 0; view.ei = 0;
+      // 묶음이 바뀌는 바로 그 틱에 변한 값은 이벤트가 아니라 새 묶음의 첫머리에만 적혀 있다
+      for (const k in next.set) if (next.set[k] !== view.set[k]) { view.set[k] = next.set[k]; SETS[k](next.set[k], next.gimmickT); }
+      runEvents(run);
+    }
     const still = api.flash.hitstop > 0, dt = still ? 0 : (api.flash.slowMo > 0 ? DT * 0.25 : DT);
     applyFrame(DT);
     for (const d of api.drops) d.bob += dt * 4;
@@ -445,10 +450,12 @@ window.REPLAY = (() => {
     api.clearFX();
     Object.assign(view, { i, t, fi: 0, ei: 0, roster: null, snap: true });
     const c = decode(i).c;
+    view.set = Object.assign({}, c.set);
     let gk = [c.set.gimmick, c.t - c.gimmickT * 60];
     for (const k in c.set) if (k !== "gimmick") SETS[k](c.set[k]);
     runEvents(e => {
       if (e.name !== "set") return;
+      view.set[e.args[0]] = e.args[1];
       if (e.args[0] === "gimmick") gk = [e.args[1], e.t]; else SETS[e.args[0]](e.args[1]);
     });
     SETS.gimmick(gk[0], (t - gk[1]) * DT);
