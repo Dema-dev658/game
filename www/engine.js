@@ -2079,9 +2079,9 @@
         for (const vic of fighters) {
           const dx = (vic.x - a.x) * a.facing;
           if (vic.team === a.team || vic.hp <= 0 || vic.invuln > 0 || vic.y > 46 || dx < -26 || dx > CHAIN_REACH) continue;
-          resolveHit(a, vic, { dmg: 12, kbX: Math.round((78 - dx) * 9.6), kbY: 120, breaksGuard: false, hitSt: 0.06, sh: 10, kind: "heavy", vfxCol: "#4FE0D0" });
+          resolveHit(a, vic, { dmg: 15, kbX: Math.round((78 - dx) * 9.6), kbY: 120, breaksGuard: false, hitSt: 0.06, sh: 10, kind: "heavy", vfxCol: "#4FE0D0" });
         }
-        a.aiCd = Math.min(a.aiCd, 0.7);
+        a.aiCd = Math.min(a.aiCd, 0.35);
       }
       return;
     }
@@ -2094,7 +2094,7 @@
     if (a.aiCd > 0 || dist > reach) return;
     a.patIdx += 1;
     const dur = (next === "Chain" ? 0.72 : 0.62) / (diff === "hard" ? 1.12 : 1);
-    a.vx = 0; a.aiPat = next; a.aiTele = dur; a.aiCd = 1.45 / pace;
+    a.vx = 0; a.aiPat = next; a.aiTele = dur; a.aiCd = 1.05 / pace;
     const [tx, w] = { Slam: [a.x + dir * 50, 150], Chain: [a.x + dir * CHAIN_REACH / 2, CHAIN_REACH], Charge: [a.x + dir * 120, 250], Wave: [a.x, 130] }[next];
     telegraphs.push({ x: tx, w, label: LINES.ui("tg" + next), overhead: true, t: 0, dur });
     AUDIO.sfx("BossWarn");

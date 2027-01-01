@@ -296,7 +296,7 @@ window.STORY = (() => {
         ["me", T("길을 잃은 게 아니야. 불빛을 기다리고 있었을 뿐이야!", "They weren't lost. They were only waiting for a light!", "迷ったんじゃない。灯を待っていただけだ!", "他们不是迷路，只是在等一道光！")],
         ["AbyssCaptain", T("그렇다면 너부터… 깊은 곳으로 데려가 주마.", "Then you shall be first... to sink into the deep.", "ならばお前から… 深みへ連れて行こう。", "那么就从你开始……随我沉入深渊吧。")]
       ],
-      waves: [[{ monsterKey: "AbyssCaptain", maxHp: 380, isBoss: true }]],
+      waves: [[{ monsterKey: "AbyssCaptain", maxHp: 470, isBoss: true }]],
       outro: [
         ["TideWrestler", T("봐, 배에서 사람들이 내리고 있어! 선장도 모자를 벗고 등대를 보더라.", "Look, they're coming off the ship! Even the captain took off that hat to watch the light.", "見ろ、船からみんな降りてくる! 船長も帽子を脱いで灯台を見てたぞ。", "看，大家都从船上下来了！连船长也摘下帽子，望着灯塔。")],
         ["elder", T("그도 오래전에 떨어져, 아무 불빛도 보지 못한 사람이었을 것이오.", "I think the captain fell here long ago, and never saw a single light.", "あの者も遠い昔に落ちて、どの灯も見つけられなかったのじゃろう。", "那位船长想必也是很久以前坠落于此，却没能看见任何光亮。")],
