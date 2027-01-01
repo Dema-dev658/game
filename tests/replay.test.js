@@ -92,7 +92,8 @@ const compare = page => page.evaluate(async () => {
   const played = { far: Math.round(far * 10) / 10, wrong, n, late, combo, fx, fxSeen };
   // 아무 곳으로나 건너뛰어도 같은 상태가 나와야 한다
   far = wrong = late = n = 0;
-  for (let i = 0; i < 40; i++) { R.debug.seek(m.from + Math.random() * (m.ticks - m.from)); look(); }
+  const spots = Object.keys(log).map(Number).filter(t => t >= m.from && t < m.ticks); // 경기 중 기록이 있는 곳만 고른다
+  for (let i = 0; i < 40; i++) { R.debug.seek(spots[Math.floor(Math.random() * spots.length)]); look(); }
   return { played, jumped: { far: Math.round(far * 10) / 10, wrong, late, n } };
 });
 
