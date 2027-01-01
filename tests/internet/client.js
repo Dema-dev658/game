@@ -7,14 +7,7 @@ const { pathToFileURL } = require("url");
 const { chromium } = require("playwright");
 
 const WWW = path.join(__dirname, "..", "..", "www");
-const { ROLE, MODE = "room", POLICY = "all", SEED = "local", NAME = "local", TURN = "" } = process.env;
-// TURN=openrelay: 가입 없이 쓰는 공용 중계 서버(metered.ca Open Relay). 공개된 비밀값으로 임시 암호를 만든다.
-const CONFIG = TURN !== "openrelay" ? "" : (() => {
-  const username = String(Math.floor(Date.now() / 1000) + 6 * 3600);
-  const credential = require("crypto").createHmac("sha1", "openrelayprojectsecret").update(username).digest("base64");
-  const h = "staticauth.openrelay.metered.ca";
-  return JSON.stringify({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: [`turn:${h}:80`, `turn:${h}:80?transport=tcp`, `turn:${h}:443`, `turns:${h}:443?transport=tcp`], username, credential }] });
-})();
+const { ROLE, MODE = "room", POLICY = "all", SEED = "local", NAME = "local" } = process.env;
 const TAG = `${SEED}-${NAME}`.toLowerCase().replace(/[^a-z0-9-]/g, "");
 const PER = MODE === "team" ? 2 : 1;
 const WAIT = 5 * 60000;
@@ -29,7 +22,7 @@ async function open(browser, skin) {
   const page = await (await browser.newContext({ viewport: { width: 1100, height: 680 } })).newPage();
   page.errors = [];
   page.on("pageerror", e => page.errors.push(String(e)));
-  await page.addInitScript(({ skin, digits, POLICY, CONFIG }) => {
+  await page.addInitScript(({ skin, digits, POLICY }) => {
     sessionStorage.setItem("skipSplash", "1");
     localStorage.setItem("ArcadeFight2D_Standalone_v1", JSON.stringify({ lang: "ko", tutorialDone: true, introSeen: true, equippedSkin: skin, ownedSkins: { [skin]: true }, bgmMuted: true, sfxMuted: true }));
     // 방 코드(5자리)만 양쪽이 미리 아는 값으로 정한다. 사람끼리는 말로 알려 주는 부분이다.
@@ -39,14 +32,14 @@ async function open(browser, skin) {
     const PC = window.RTCPeerConnection;
     window.RTCPeerConnection = class extends PC {
       constructor(c, ...r) {
-        super(Object.assign({}, c, CONFIG ? JSON.parse(CONFIG) : {}, { iceTransportPolicy: POLICY }), ...r);
+        super(Object.assign({}, c, { iceTransportPolicy: POLICY }), ...r);
         this.log = []; window.__pcs.push(this);
         this.addEventListener("iceconnectionstatechange", () => this.log.push(this.iceConnectionState));
         this.addEventListener("icecandidate", e => e.candidate && this.log.push(`cand:${e.candidate.type}/${e.candidate.protocol}`));
         this.addEventListener("icecandidateerror", e => this.log.push(`err:${e.errorCode} ${e.url} ${e.errorText}`));
       }
     };
-  }, { skin, digits, POLICY, CONFIG });
+  }, { skin, digits, POLICY });
   await page.route("**/cloud-config.js", r => r.fulfill({ contentType: "text/javascript", body: "" }));
   await page.route("https://api.github.com/**", r => r.abort());
   const swap = (file, edit) => page.route(`**/${file}`, r => r.fulfill({ contentType: "text/javascript", body: edit(fs.readFileSync(path.join(WWW, file), "utf8")) }));

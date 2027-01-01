@@ -7,14 +7,6 @@ on:
 permissions:
   contents: read
 jobs:
-  relay-servers:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Look up the relay servers
-        run: |
-          for h in 0.peerjs.com eu-0.turn.peerjs.com us-0.turn.peerjs.com staticauth.openrelay.metered.ca openrelay.metered.ca; do
-            for d in 8.8.8.8 1.1.1.1; do echo "$h @$d: $(dig +noall +comments $h @$d | grep -o 'status: [A-Z]*') $(dig +short $h @$d | tr '\n' ' ')"; done
-          done
   play:
     strategy:
       fail-fast: false
@@ -22,11 +14,11 @@ jobs:
         role: [ host, guest ]
         test:
           - { name: room-plain, mode: room, host: windows-latest, guest: ubuntu-latest }
-          - { name: team-win-ubuntu, mode: team, host: windows-latest, guest: ubuntu-latest }
-          - { name: team-win-win, mode: team, host: windows-latest, guest: windows-latest }
-          - { name: home-home, mode: room, hostnat: home, guestnat: home, host: ubuntu-latest, guest: ubuntu-latest }
+          - { name: team-plain, mode: team, host: windows-latest, guest: ubuntu-latest }
+          - { name: relay-only, mode: room, policy: relay, host: ubuntu-latest, guest: ubuntu-latest }
           - { name: home-phone, mode: room, hostnat: home, guestnat: phone, host: ubuntu-latest, guest: ubuntu-latest }
-          - { name: phone-home, mode: room, hostnat: phone, guestnat: home, host: ubuntu-latest, guest: ubuntu-latest }
+          - { name: phone-phone, mode: room, hostnat: phone, guestnat: phone, host: ubuntu-latest, guest: ubuntu-latest }
+          - { name: udp-blocked, mode: room, hostnat: noudp, guestnat: home, host: ubuntu-latest, guest: ubuntu-latest }
     name: ${{ matrix.test.name }}-${{ matrix.role }}
     runs-on: ${{ matrix.test[matrix.role] }}
     timeout-minutes: 25
@@ -35,7 +27,6 @@ jobs:
       MODE: ${{ matrix.test.mode }}
       POLICY: ${{ matrix.test.policy || 'all' }}
       NAME: ${{ matrix.test.name }}
-      TURN: ${{ matrix.test.turn }}
       NAT: ${{ matrix.role == 'host' && matrix.test.hostnat || matrix.role == 'guest' && matrix.test.guestnat || '' }}
       SEED: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -66,7 +57,7 @@ jobs:
           sudo iptables -I FORWARD -o v0 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
           sudo iptables -t nat -A POSTROUTING -s 10.77.0.0/24 -j MASQUERADE $([ "$NAT" = phone ] && echo --random-fully)
           if [ "$NAT" = noudp ]; then sudo iptables -I FORWARD -i v0 -p udp ! --dport 53 -j DROP; fi
-          sudo ip netns exec phone sudo -u "$USER" env "PATH=$PATH" NODE_PATH="$NODE_PATH" HOME="$HOME" ROLE="$ROLE" MODE="$MODE" POLICY="$POLICY" NAME="$NAME" SEED="$SEED" TURN="$TURN" "$(which node)" tests/internet/client.js
+          sudo ip netns exec phone sudo -u "$USER" env "PATH=$PATH" NODE_PATH="$NODE_PATH" HOME="$HOME" ROLE="$ROLE" MODE="$MODE" POLICY="$POLICY" NAME="$NAME" SEED="$SEED" "$(which node)" tests/internet/client.js
       - uses: actions/upload-artifact@v4
         if: always()
         with:
