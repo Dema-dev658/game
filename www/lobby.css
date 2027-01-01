@@ -100,12 +100,12 @@
 #shop-title { margin-right: auto; }
 .tab-row { display: flex; gap: 10px; } .tab-btn:only-child { display: none; } .tab-btn { padding: 8px 20px 10px; font: 700 16px var(--title); cursor: pointer; }
 .shop-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 356px 1fr; gap: 28px; padding-top: 18px; }
-#shop-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-content: start; overflow-y: auto; padding: 2px 6px 2px 2px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+#shop-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 10px; align-content: start; overflow-y: auto; padding: 2px 6px 2px 2px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 #shop-list.single-col { grid-template-columns: 1fr; grid-auto-rows: max-content; }
-.skin-card { --r: #d8c8b8; position: relative; height: 158px; overflow: hidden; cursor: pointer; background: linear-gradient(#34191f, #1f0f15); box-shadow: inset 0 0 0 1px var(--line); }
+.skin-card { --r: #d8c8b8; position: relative; height: 140px; overflow: hidden; cursor: pointer; background: linear-gradient(#34191f, #1f0f15); box-shadow: inset 0 0 0 1px var(--line); }
 .skin-card.rar-1 { --r: #7cc4f0; } .skin-card.rar-2 { --r: #d09aff; } .skin-card.rar-3 { --r: #ffd06a; }
 .skin-card:hover { background: linear-gradient(#4a2530, #2a141b); }
-.skin-card canvas { position: absolute; left: 50%; top: 4px; width: 148px; height: 148px; margin-left: -74px; image-rendering: pixelated; }
+.skin-card canvas { position: absolute; left: 50%; top: 4px; width: 132px; height: 132px; margin-left: -66px; image-rendering: pixelated; }
 .skin-card.locked canvas { filter: brightness(0.66) saturate(0.75); }
 .sk-top { position: absolute; inset: auto 0 0; z-index: 1; padding: 0 4px 7px; font-size: 14px; text-align: center; } .sk-top span:first-child { display: none; } .sk-state.eq { color: var(--amber); font-weight: 700; }
 .skin-card > .sk-name { position: absolute; inset: auto 0 0; padding: 26px 5px 27px; font: 700 14px/1.2 var(--body); text-align: center; color: var(--r); background: linear-gradient(#1a0d1200, #1a0d12 48%); }

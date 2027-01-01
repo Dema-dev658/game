@@ -33,13 +33,16 @@
     "assets/fighters/sheet_shadowbrawler.png",
     "assets/fighters/sheet_frostknight.png",
     "assets/fighters/sheet_thundermonk.png",
+    "assets/fighters/sheet_tidewrestler.png",
     "assets/fighters/sheet_mechaboxer.png",
     "assets/fighters/sheet_golem.png",
     "assets/fighters/sheet_goblin.png",
     "assets/fighters/sheet_oni.png",
+    "assets/fighters/sheet_abyss_captain.png",
     "assets/fighters/sheet_monsters_boss.png",
     "assets/fighters/sheet_hidden_boss.png",
     "assets/story/sheet_kid.png",
+    "assets/story/sheet_elder.png",
     "assets/ui/menu_icon_sheet_alpha.png",
     "assets/ui/arcade_icon_sheet_alpha.png",
     ...FIGHTERS.filter(f => f.ext).map(f => f.ext)
@@ -186,9 +189,9 @@
   const DOWN_FIT = {
     Default: [1.82, 0.46, 0.44, 0.35, 0.2], InkRonin: [1.29, 0.46, 0.34, 0.27, 0.17], CyberNinja: [1.08, 0.46, 0.36, 0.32, 0.26],
     ShadowBrawler: [1.33, 0.46, 0.38, 0.31, 0.22], FrostKnight: [1.82, 0.46, 0.44, 0.4, 0.23], CrimsonStriker: [1.15, 0.46, 0.39, 0.33, 0.28],
-    ThunderMonk: [1.26, 0.46, 0.38, 0.33, 0.23], MechaBoxer: [1.29, 0.46, 0.39, 0.32, 0.25], GoldenChamp: [1.12, 0.46, 0.38, 0.34, 0.26],
+    ThunderMonk: [1.26, 0.46, 0.38, 0.33, 0.23], TideWrestler: [1.26, 0.46, 0.38, 0.33, 0.23], MechaBoxer: [1.29, 0.46, 0.39, 0.32, 0.25], GoldenChamp: [1.12, 0.46, 0.38, 0.34, 0.26],
     EnemyMelee: [1.26, 0.46, 0.39, 0.33, 0.3], EnemyRusher: [1.26, 0.46, 0.38, 0.31, 0.2], EnemyBoss: [1.29, 0.46, 0.37, 0.31, 0.25],
-    HiddenBoss: [1.82, 0.46, 0.38, 0.34, 0.25]
+    AbyssCaptain: [1.29, 0.46, 0.37, 0.31, 0.25], HiddenBoss: [1.82, 0.46, 0.38, 0.34, 0.25]
   };
   const downFit = a => DOWN_FIT[a.monsterKey || a.skinId] || DOWN_FIT.Default;
   // Lying bodies are drawn a little flatter so they rest on the floor
@@ -544,6 +547,10 @@
     else if (h.fx === "bolt") {
       beams.push({ x: seekFoe ? seekFoe.x : x + f * 160, y: 0, dir: f, color, life: 0.24, max: 0.24, kind: "bolt", seed: Math.random() * 100 });
       lightningFlash = Math.max(lightningFlash, 0.12);
+    } else if (h.fx === "wave") beams.push({ x: x + f * (h.range + 30), y: 0, dir: -f, len: h.range, color, life: 0.42, max: 0.42, kind: "wave" });
+    else if (h.fx === "splash") {
+      beams.push({ x: x + f * 70, y: 0, dir: f, color, life: 0.5, max: 0.5, kind: "splash" });
+      spawnParticles(x + f * 70, 20, color, 26, 480); spawnParticles(x + f * 70, 20, "#FFFFFF", 12, 380);
     } else if (h.fx === "ice") beams.push({ x: x + f * 40, y: 0, dir: f, len: h.range, color, life: 0.70, max: 0.70, kind: "ice" });
     else if (h.fx === "slash" || h.fx === "cross") {
       slashFX.push({ x: x + f * 95, y: y + (Math.random() - 0.5) * 40, dir: f, r: h.fx === "cross" ? 108 : 78, color, life: 0.22, max: 0.22, cross: h.fx === "cross", ...MOTION.styleOf(atk) });
@@ -2057,6 +2064,57 @@
     AUDIO.sfx("BossWarn");
   }
 
+  // 심연의 선장: 닻 내려치기, 멀리서 끌어당기는 닻 사슬(점프로 피함), 돌진. 체력이 절반 아래면 파도를 부른다.
+  function updateCaptain(a, foe, dist, dt) {
+    const diff = save.aiDifficulty || "normal";
+    const pace = (diff === "easy" ? 0.8 : (diff === "hard" ? 1.2 : 1)) * (a.enraged ? 1.12 : 1);
+    const dir = foe.x >= a.x ? 1 : -1;
+    if (!a.enraged && a.hp <= a.maxHp * 0.5) {
+      a.enraged = true; a.aiTele = 0; a.aiPat = null; a.aiCd = 0.9; a.patIdx = 0; a.invuln = 0.8; a.vx = 0;
+      telegraphs = [];
+      if (save.screenShake !== false) { shakeTime = 0.35; shakeMag = 12; }
+      AUDIO.sfx("BossRoar");
+      ringFX.push({ x: a.x, y: 90, r: 20, maxR: 300, color: "#4FE0D0", life: 0.5, max: 0.5 });
+      spawnParticles(a.x, 100, "#4FE0D0", 30, 440);
+      showBanner("PHASE 2", LINES.ui("acRage"), 1.9);
+      return;
+    }
+    if (a.aiTele > 0) {
+      a.vx = 0; a.aiTele -= dt;
+      if (a.aiTele > 0) return;
+      const pat = a.aiPat; a.aiPat = null;
+      if (pat === "Slam") performAttack(a, "heavy");
+      else if (pat === "Charge") { a.vx = a.facing * 620; a.lunge = 0.2; a.lungeAtk = "heavy"; AUDIO.sfx("Dash"); }
+      else if (pat === "Wave") { a.state = "Ultimate"; a.stateTime = 0; if (!GIMMICK.state()) GIMMICK.start(); }
+      else if (pat === "Chain") {
+        a.state = "Attack"; a.stateTime = 0; a.move = "heavy"; MOTION.swing(a);
+        AUDIO.sfx("Clash");
+        beams.push({ x: a.x + a.facing * 50, y: 40, dir: a.facing, len: CHAIN_REACH - 50, color: "#4FE0D0", life: 0.34, max: 0.34, kind: "chain" });
+        for (const vic of fighters) {
+          const dx = (vic.x - a.x) * a.facing;
+          if (vic.team === a.team || vic.hp <= 0 || vic.invuln > 0 || vic.y > 46 || dx < -26 || dx > CHAIN_REACH) continue;
+          resolveHit(a, vic, { dmg: 15, kbX: Math.round((78 - dx) * 9.6), kbY: 120, breaksGuard: false, hitSt: 0.06, sh: 10, kind: "heavy", vfxCol: "#4FE0D0" });
+        }
+        a.aiCd = Math.min(a.aiCd, 0.35);
+      }
+      return;
+    }
+    a.facing = dir;
+    a.aiCd -= dt;
+    const cycle = a.enraged ? ["Wave", "Chain", "Slam", "Charge"] : ["Slam", "Chain", "Charge"];
+    const next = cycle[a.patIdx % cycle.length];
+    const reach = { Slam: 112, Chain: CHAIN_REACH - 30, Charge: 260, Wave: 9999 }[next];
+    a.vx = dist > 96 ? dir * 165 * pace : 0;
+    if (a.aiCd > 0 || dist > reach) return;
+    a.patIdx += 1;
+    const dur = (next === "Chain" ? 0.72 : 0.62) / (diff === "hard" ? 1.12 : 1);
+    a.vx = 0; a.aiPat = next; a.aiTele = dur; a.aiCd = 1.05 / pace;
+    const [tx, w] = { Slam: [a.x + dir * 50, 150], Chain: [a.x + dir * CHAIN_REACH / 2, CHAIN_REACH], Charge: [a.x + dir * 120, 250], Wave: [a.x, 130] }[next];
+    telegraphs.push({ x: tx, w, label: LINES.ui("tg" + next), overhead: true, t: 0, dur });
+    AUDIO.sfx("BossWarn");
+  }
+  const CHAIN_REACH = 420;
+
   function updateAI(a, dt) {
     let best = null, bestD = 1e9;
     for (const f of fighters) {
@@ -2066,6 +2124,7 @@
     }
     if (!best) { a.vx = 0; a.guarding = false; return; }
     if (a.hidden) { updateHiddenBoss(a, best, bestD, dt); return; }
+    if (a.monsterKey === "AbyssCaptain") { updateCaptain(a, best, bestD, dt); return; }
     const lv = aiLevel();
     const isFighter = !a.monsterKey;
 
@@ -2171,9 +2230,10 @@
   const stageArt = {};
   const stageArtUrl = id => `assets/stages/${id}.png`;
   for (const s of STAGES) { stageArt[s.id] = new Image(); stageArt[s.id].src = stageArtUrl(s.id); }
+  stageArt.MoonlitHarborDark = new Image(); stageArt.MoonlitHarborDark.src = stageArtUrl("MoonlitHarborDark"); // 등대가 꺼진 항구 (스토리 7장)
 
   function drawStageArt(st, viewW, viewH) {
-    const img = stageArt[st.id];
+    const img = stageArt[st.id === "MoonlitHarbor" && mode === "Story" && STORY.darkHarbor() ? "MoonlitHarborDark" : st.id];
     if (!img || !img.complete || img.naturalWidth === 0) return false;
     const PARALLAX = 0.25;
     const k = Math.max((viewW + STAGE_MAX_X * 2 * PARALLAX + 40) / img.naturalWidth, (viewH + 40) / img.naturalHeight);
@@ -2231,6 +2291,27 @@
           const ww = w * alpha * (1 - y / (h * k) * 0.6);
           ctx.fillRect(-ww * 0.5 + Math.sin(y * 0.09 + bm.life * 40) * 9, -y - 14, ww, 15);
         }
+      }
+    } else if (bm.kind === "chain") { // 선장의 닻과 사슬
+      const k = Math.sin(Math.min(1, (1 - alpha) * 1.1) * Math.PI), end = bm.len * Math.max(0.15, k);
+      for (let x = 0; x < end; x += 18) { ctx.fillStyle = (x / 18) % 2 ? "#5E6B78" : "#A9B8C4"; ctx.fillRect(x, -5, 14, 9); }
+      ctx.fillStyle = "#3C4752"; ctx.fillRect(end - 6, -9, 46, 17); ctx.fillRect(end + 26, -38, 14, 74);
+      ctx.fillStyle = bm.color; ctx.fillRect(end + 10, -46, 24, 12); ctx.fillRect(end + 10, 32, 24, 12);
+    } else if (bm.kind === "wave") { // 바닥을 따라 밀려오는 물마루
+      const k = 1 - alpha, head = bm.len * Math.min(1, k * 1.25);
+      for (let i = 0; i < 9; i++) {
+        const bx = head - i * 26, h = (92 - i * 8) * Math.min(1, alpha * 3);
+        if (bx < -20) continue;
+        ctx.fillStyle = bm.color; ctx.globalAlpha *= 0.85; ctx.fillRect(Math.round(bx), -h, 28, h); ctx.globalAlpha /= 0.85;
+        ctx.fillStyle = "#BFF6EE"; ctx.fillRect(Math.round(bx), -h, 28, 8);
+      }
+      ctx.fillStyle = "#FFFFFF"; ctx.fillRect(Math.round(head) + 4, -104, 26, 12); ctx.fillRect(Math.round(head) + 24, -92, 12, 16);
+    } else if (bm.kind === "splash") { // 메친 자리에서 솟는 물기둥
+      const up = Math.sin(Math.min(1, (1 - alpha) * 1.15) * Math.PI);
+      for (let i = -4; i <= 4; i++) {
+        const h = up * (210 - Math.abs(i) * 38 + (i * 29 % 17));
+        ctx.fillStyle = i % 2 ? bm.color : "#1FA39A"; ctx.fillRect(i * 20 - 10, -h, 20, h);
+        ctx.fillStyle = "#FFFFFF"; ctx.fillRect(i * 20 - 10, -h - 6, 20, 8);
       }
     } else if (bm.kind === "ice") {
       const n = 7, grow = Math.min(1, (1 - alpha) * 8);

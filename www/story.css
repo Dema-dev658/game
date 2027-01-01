@@ -13,7 +13,7 @@
 .st-list .px-btn { font-size: 14px; text-align: left; white-space: normal; word-break: keep-all; line-height: 1.4; min-height: 44px; }
 .st-sub { font-size: 14px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
 .st-chap { font-size: 14px; font-weight: 900; color: var(--amber); margin-top: 6px; }
-.st-row { display: flex; justify-content: space-between; gap: 12px; }
+.st-row { flex: none; display: flex; justify-content: space-between; gap: 12px; }
 .st-row em { font-style: normal; font-size: 14px; opacity: 0.8; white-space: nowrap; }
 .st-off { font-size: 14px; padding: 10px 14px; color: var(--muted); background: #1f0f15; }
 .st-off.now { color: var(--cream); }

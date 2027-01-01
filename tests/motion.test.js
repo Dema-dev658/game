@@ -83,7 +83,7 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
     T.clear();
     return res;
   });
-  check("파이터 9명의 동작마다 맞는 새 그림이 나옴", out.bad.length === 0, out.bad.join(", "));
+  check("파이터 10명의 동작마다 맞는 새 그림이 나옴", out.bad.length === 0, out.bad.join(", "));
   check("약공격 쿨다운과 데미지 그대로", Math.abs(out.light[0] - 0.23) < 1e-6 && out.light[1] === 12, out.light.join());
   check("강공격 쿨다운과 데미지 그대로", Math.abs(out.heavy[0] - 0.5) < 1e-6 && out.heavy[1] === 20, out.heavy.join());
   check("등장 연출은 실제 위치를 바꾸지 않음", out.entry[0] === -40 && out.entry[1] === 0 && out.entry[2] > 100, out.entry.join());

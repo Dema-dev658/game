@@ -50,11 +50,11 @@ const stored = page => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 
       for (const o of [E.UI, E.NAMES]) for (const [k, v] of Object.entries(o)) full(v, k);
       return out;
     });
-    check("파이터 9명의 엔딩과 4개 국어 대사가 모두 있다", bad.length === 0, bad.join());
+    check("파이터 10명의 엔딩과 4개 국어 대사가 모두 있다", bad.length === 0, bad.join());
     await ctx.close();
   }
   { // 실제 스토리 마지막 장을 깨서 엔딩까지
-    const { page, ctx } = await open("Default", "ko", undefined, { story: { q: 12, ends: {}, back: true } });
+    const { page, ctx } = await open("Default", "ko", undefined, { story: { q: 15, ends: {}, back: true } });
     await page.evaluate(() => { __T.startMode("Story"); const n = __T.f.find(a => a.npc === "FrostKnight"); __T.f.find(a => a.isPlayer).x = n.x + 20; });
     await page.waitForTimeout(150); await page.keyboard.press("KeyJ"); await page.click("#cs-skip");
     await page.waitForTimeout(350); await page.keyboard.press("Enter"); await page.click("#cs-skip"); await page.waitForTimeout(200);
@@ -77,7 +77,7 @@ const stored = page => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 
     const s = await stored(page);
     check("본 엔딩이 저장된다", JSON.stringify(s.endings) === '{"FrostKnight":true}' && s.stats.storyClears === 1, JSON.stringify(s.endings));
     await page.click("#btn-settings"); await page.click("#set-endings");
-    check("엔딩 모음에는 본 엔딩만 열려 있다", await page.locator(".eg-item").count() === 9 && await page.locator(".eg-item:not([disabled])").count() === 1);
+    check("엔딩 모음에는 본 엔딩만 열려 있다", await page.locator(".eg-item").count() === 10 && await page.locator(".eg-item:not([disabled])").count() === 1);
     await page.click(".eg-item:not([disabled])");
     check("모음에서 다시 볼 수 있다", await isOpen(page, "ending") && !await isOpen(page, "ending-gallery"));
     await page.keyboard.press("Escape"); await page.waitForTimeout(700); await page.keyboard.press("Escape"); await page.waitForTimeout(100);
@@ -102,7 +102,7 @@ const stored = page => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 
         await page.waitForTimeout(650); await page.keyboard.press("Space"); await page.waitForTimeout(30);
         if (await isOpen(page, "ending")) over.push(`${id} not closed`);
       }
-      check(`${n}: 엔딩 9개가 화면 안에서 끝까지 나온다`, over.length === 0, [...new Set(over)].join());
+      check(`${n}: 엔딩 10개가 화면 안에서 끝까지 나온다`, over.length === 0, [...new Set(over)].join());
       check(`${n}: 오류 없음`, page.errors.length === 0, page.errors[0] || "");
       await ctx.close();
     }

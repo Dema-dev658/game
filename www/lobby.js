@@ -62,7 +62,7 @@ window.LOBBY = (() => {
 
   const IMG = {};
   if (typeof Image !== "undefined") {
-    for (const n of ["backdrop", "elder", "shop", "board", "flags", "podium", "chest", "lantern"]) { IMG[n] = new Image(); IMG[n].src = `assets/lobby/${n}.png`; }
+    for (const n of ["backdrop", "shop", "board", "flags", "podium", "chest", "lantern"]) { IMG[n] = new Image(); IMG[n].src = `assets/lobby/${n}.png`; }
     IMG.kids = new Image(); IMG.kids.src = "assets/story/kids.png";
   }
   const ready = i => i && i.complete && i.naturalWidth > 0;
@@ -80,9 +80,7 @@ window.LOBBY = (() => {
   // ---- 그림 ------------------------------------------------------------------
   // 편히 선 자세: 추가 그림 시트(ext)의 마지막 칸. 숨쉬기는 허리 위를 한 도트 올려 표현한다
   function standing(skin) {
-    const old = window.GAME_DATA.MONSTERS.VillageElder; // 장로 시트가 따로 있으면 컷신과 같은 모습으로
-    if (skin === "elder" && old) return { img: api.image(old.sheet), sx: 0, sy: 0, cell: 256 };
-    if (skin === "elder") return ready(IMG.elder) ? { img: IMG.elder, sx: 0, sy: 0, cell: 320 } : null;
+    if (skin === "elder") return { img: api.image(window.GAME_DATA.MONSTERS.VillageElder.sheet), sx: 0, sy: 0, cell: 256 }; // 컷신과 같은 장로
     const def = api.fighter(skin), img = def.ext && api.image(def.ext);
     if (ready(img)) return { img, sx: 960, sy: 320, cell: 320 };
     const base = api.image(def.sheet);

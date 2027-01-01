@@ -1,4 +1,4 @@
-// 콤보 도전 테스트: 45개 과제를 모두 키 입력으로 깨고, 시범과 실패 판정, 저장, 화면을 확인한다.
+// 콤보 도전 테스트: 50개 과제를 모두 키 입력으로 깨고, 시범과 실패 판정, 저장, 화면을 확인한다.
 // 실행: npm i --no-save playwright && npx playwright install chromium && node tests/combo.test.js
 // 옵션: SHOTS=폴더 (화면 저장), ONLY=파이터id,파이터id (none이면 과제 풀이를 건너뜀. 나누어 동시에 돌릴 때 사용), REACT=사람의 반응 시간(ms, 기본 150)
 const fs = require("fs");

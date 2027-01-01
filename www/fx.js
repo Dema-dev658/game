@@ -15,6 +15,7 @@ window.FX = (() => {
     ice:    { cols: ["#DFF8FF", "#78E4FF", "#FFFFFF"], kind: "shard", g: 800 },
     fire:   { cols: ["#FF5844", "#FF9A3C", "#FFE08A"], kind: "flame", g: -260 },
     bolt:   { cols: ["#FFE05C", "#FFFFFF", "#FFF3B0"], kind: "zap", g: 0 },
+    water:  { cols: ["#35D6C4", "#BFF6EE", "#FFFFFF"], kind: "blot", g: 760 },
     steam:  { cols: ["#FF9240", "#FFD9A0", "#C9CDD6"], kind: "streak", g: 420 },
     gold:   { cols: ["#F5C463", "#FFF0B8", "#FFFFFF"], kind: "star", g: 380 },
     rock:   { cols: ["#8A8478", "#5E594F", "#C9C2B2"], kind: "shard", g: 950 }

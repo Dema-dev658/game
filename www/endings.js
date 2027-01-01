@@ -1,4 +1,4 @@
-// 2D ARCADE FIGHT — Fighter endings (파이터별 엔딩 9종)
+// 2D ARCADE FIGHT — Fighter endings (파이터별 엔딩 10종)
 // 오프닝에서 게임 세상으로 떨어진 주인공이, 어떤 파이터로 싸웠는지에 따라 돌아가거나 남는다.
 // 거리 그림은 opening.js 의 도구(OPENING.paint)를 함께 쓴다. 본 엔딩은 save.endings 에 남는다.
 window.ENDINGS = (() => {
@@ -107,6 +107,16 @@ window.ENDINGS = (() => {
         { scene: "temple", who: "me", text: T("들리시오? 그대는 이미 집에 있소.", "Do you hear it? You are already home.", "聞こえますかな? そなたはもう、家におられる。", "听见了吗？你早已在家中。") }
       ]
     },
+    TideWrestler: {
+      end: "stay", title: T("꺼지지 않는 등대", "The Light That Never Sleeps", "眠らない灯台", "不眠的灯塔"),
+      beats: [
+        { scene: "choose", who: "me", text: T("집은 그립지. 그래도 누군가는 이 바다에 불을 켜 둬야 하잖아?", "I do miss home. But someone has to keep a light on this sea, right?", "家は恋しいさ。でも、誰かがこの海に灯をともしておかないとな?", "家当然想念。可总得有人为这片海点着灯吧？") },
+        { scene: "close", dur: 1.9 },
+        { scene: "harbor", text: T("밤마다 항구의 등대가 켜진다. 길 잃은 배가 하나둘 불빛을 따라 들어온다.", "Every night the harbor light comes on, and one by one, lost ships follow it in.", "夜ごと港の灯台がともり、迷った船が一つ、また一つと灯を頼りに入ってくる。", "每到夜晚，港口的灯塔便会亮起，迷航的船一艘接一艘循光而来。") },
+        { scene: "harbor", text: T("새로 온 사람은 누구나 모래판에서 한판을 하고, 따뜻한 국 한 그릇을 받는다.", "Every newcomer gets one bout in the sand, and one bowl of hot soup.", "新しく来た者は皆、砂の土俵で一番取り、温かい汁を一杯もらう。", "每个新来的人都会在沙场上比试一场，再喝上一碗热汤。") },
+        { scene: "harbor", who: "me", text: T("어서 와! 넘어져도 괜찮아. 일어나는 법은 내가 알려 줄게!", "Welcome! It's fine to fall. I'll teach you how to get back up!", "よく来た! 転んでもいい。起き上がり方は俺が教えてやる!", "欢迎！摔倒也没关系，怎么站起来，我来教你！") }
+      ]
+    },
     MechaBoxer: {
       end: "home", title: T("코인을 넣어 주세요", "Insert Coin", "コインを入れてください", "请投入硬币"),
       beats: [
@@ -160,8 +170,8 @@ window.ENDINGS = (() => {
   const image = src => { if (!IMG[src]) { IMG[src] = new Image(); IMG[src].src = src; } return IMG[src]; };
   const ready = i => i && i.complete && i.naturalWidth > 0;
   const sheet = id => image(FIGHTERS.find(f => f.id === id).sheet);
-  const ONI = "assets/fighters/sheet_oni.png", ELDER = "assets/fighters/sheet_inkronin.png", DAILY = "assets/story/hero_daily.png", KIDS = "assets/story/kids.png";
-  const STAGE_OF = { InkRonin: "MidnightStreet", CyberNinja: "NeonSubway", ShadowBrawler: "RooftopRain", ThunderMonk: "SkyTemple" };
+  const ONI = "assets/fighters/sheet_oni.png", ELDER = "assets/story/sheet_elder.png", DAILY = "assets/story/hero_daily.png", KIDS = "assets/story/kids.png";
+  const STAGE_OF = { InkRonin: "MidnightStreet", CyberNinja: "NeonSubway", ShadowBrawler: "RooftopRain", ThunderMonk: "SkyTemple", TideWrestler: "MoonlitHarbor" };
   const stageSrc = id => `assets/stages/${id}.png`;
   function load(id) {
     OPENING.load();
@@ -306,14 +316,14 @@ window.ENDINGS = (() => {
     // 기본 파이터
     home(t) {
       city(40 + t * 34, false);
-      const x = Math.round(W * 0.42), f = Math.floor(t * 3.4) % 2;
-      shadow(x, 24); daily(f, x, FY - f * 2);
+      const x = Math.round(W * 0.42);
+      shadow(x, 11); PUPPET.draw(g, "me", "walk", t * 34, x, FY);
       fadeIn(t, 0.9, "255,250,235");
     },
     spark(t) {
       city(streetCam, false);
-      const x = Math.round(W * 0.42); shadow(x, 24); daily(0, x, FY);
-      const s = Math.max(0, Math.sin(t * 2.4)), px = x + 28, py = FY - 62;
+      const x = Math.round(W * 0.42); shadow(x, 11); PUPPET.draw(g, "me", "hands", t, x, FY);
+      const s = Math.max(0, Math.sin(t * 2.4)), px = x + 15, py = FY - 36;
       R(px - 1, py - 1, 4, 4, "#FFF7D8");
       if (s > 0) { const l = Math.round(s * 11); R(px, py - l, 2, l * 2 + 2, "#46CDEB"); R(px - l, py, l * 2 + 2, 2, "#46CDEB"); R(px - 1, py - 1, 4, 4, "#FFFFFF"); }
       for (let i = 0; i < 7; i++) { const k = (t * 0.5 + i / 7) % 1; R(px + Math.sin(i * 9) * 16 * k, py - k * 46, 2, 2, ["#46CDEB", "#FF56B4", "#FFC23D"][i % 3]); }
@@ -398,6 +408,17 @@ window.ENDINGS = (() => {
       drift(t, 14, ["#FFB7D0", "#FFE0EC"], false);
       fadeIn(t);
     },
+    // 해일 장사
+    harbor(t) {
+      stage("MoonlitHarbor");
+      const p = 0.5 + 0.5 * Math.sin(t * 1.4), x = W / 2 - spread() * 0.5;
+      R(0, 0, W, H, `rgba(255,236,170,${0.05 + 0.07 * p})`); // 등대 불빛이 훑고 지나간다
+      for (let i = 0; i < 16; i++) { const k = (t * 0.12 + rnd(i)) % 1; R(rnd(i * 5) * W + Math.sin(t + i) * 8, GY - 4 - rnd(i * 3) * 26, 8 * (1 - k) + 2, 1, `rgba(190,246,238,${0.7 * (1 - k)})`); }
+      const d = W / 2 + spread() * 0.7;
+      shadow(d, 24); daily(0, d, FY, { flip: true });
+      shadow(x, 28); hero(idle(t, 1.1), 0, x, FY);
+      fadeIn(t);
+    },
     // 번개 승려
     temple(t) {
       stage("SkyTemple");
@@ -413,7 +434,7 @@ window.ENDINGS = (() => {
     },
     echo(t) {
       city(420, false);
-      const x = Math.round(W * 0.42); shadow(x, 24); daily(0, x, FY);
+      const x = Math.round(W * 0.42); shadow(x, 11); PUPPET.draw(g, "me", "up", t, x, FY);
       g.lineWidth = 2;
       for (let i = 0; i < 4; i++) { const u = (t * 0.3 + i / 4) % 1; g.strokeStyle = `rgba(255,244,200,${0.6 * (1 - u)})`; g.beginPath(); g.arc(W * 0.68, 20, 10 + u * 190, 0, 7); g.stroke(); }
       fadeIn(t);
