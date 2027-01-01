@@ -10,6 +10,9 @@
     "서리 기사": ["Frost Knight", "霜の騎士", "冰霜骑士"],
     "크림슨 스트라이커": ["Crimson Striker", "クリムゾンストライカー", "绯红打击者"],
     "번개 승려": ["Thunder Monk", "雷の僧", "雷霆武僧"],
+    "해일 장사": ["Tide Wrestler", "津波の力士", "海啸力士"],
+    "심연의 선장": ["Abyss Captain", "深淵の船長", "深渊船长"],
+    "달빛 항구": ["Moonlit Harbor", "月光の港", "月光港口"],
     "메카 복서": ["Mecha Boxer", "メカボクサー", "机甲拳手"],
     "골든 챔피언": ["Golden Champ", "ゴールデンチャンプ", "黄金冠军"],
     "일반": ["Common", "ノーマル", "普通"],
@@ -25,6 +28,7 @@
     "빙결 대검으로 전방을 가르는 기사": ["A knight who cleaves with a frozen greatsword", "氷結の大剣で前方を薙ぐ騎士", "以冰冻巨剑劈开前方的骑士"],
     "화염 승룡 어퍼컷을 구사하는 열혈 격투가": ["A hot-blooded brawler with a flaming uppercut", "炎のアッパーを放つ熱血格闘家", "使出烈焰上勾拳的热血格斗家"],
     "뇌격 장풍으로 적을 제압하는 무승": ["A warrior monk who strikes with thunder palms", "雷撃の掌で敵を制する武僧", "以雷击掌风制敌的武僧"],
+    "파도를 타고 상대를 들어 메치는 바다의 씨름꾼": ["A sea wrestler who rides the waves and slams foes", "波に乗り相手を投げ飛ばす海の力士", "乘浪而来、将对手举起摔下的大海力士"],
     "로켓 부스터 파워 펀치를 날리는 강철 복서": ["A steel boxer with rocket-boosted punches", "ロケットパンチを放つ鋼鉄ボクサー", "打出火箭助推重拳的钢铁拳手"],
     "황금 글러브 파워 훅의 무패 챔피언": ["The undefeated champ with a golden hook", "黄金グローブの無敗王者", "黄金拳套重勾拳的不败冠军"],
     // Monsters & opponents

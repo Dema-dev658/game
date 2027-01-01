@@ -108,6 +108,22 @@ window.FIGHTER_SKILLS = (() => {
         ]
       }
     },
+    TideWrestler: {
+      power: 1.23,
+      heavy: {
+        name: L("들배지기", "Hip Lift", "トゥルベジギ", "举腰摔"),
+        desc: L("가드와 패링을 뚫고 상대를 들어 넘깁니다.", "Lifts and throws the foe, even through guard and parry.", "ガードもパリィも破り、相手を持ち上げて投げる。", "无视防御与弹反，将对手举起摔出。"),
+        hits: [{ at: 0, dmg: 21, range: 112, kbX: 200, kbY: 600, fx: "slash", unblock: true }]
+      },
+      ult: {
+        name: L("해일 메치기", "Tidal Slam", "津波投げ", "海啸摔"),
+        desc: L("파도로 상대를 끌어당긴 뒤 바닥에 메칩니다.", "A wave drags the foe in, then slams them down.", "波で相手を引き寄せ、地面に叩きつける。", "用海浪将对手拉近，再狠狠摔下。"),
+        hits: [
+          { at: 0.05, dmg: 8, range: 360, pull: true, kbX: 0, kbY: 120, fx: "wave" },
+          { at: 0.36, dmg: 34, range: 170, back: 60, kbX: 520, kbY: 460, fx: "splash" }
+        ]
+      }
+    },
     MechaBoxer: {
       power: 1.26,
       heavy: {

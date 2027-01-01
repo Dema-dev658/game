@@ -20,6 +20,7 @@ window.GAME_DATA = {
     { id: "FrostKnight", name: "서리 기사", rarity: "영웅", price: 800, ultStyle: "파동 충격파", vfx: "#78E4FF", desc: "빙결 대검으로 전방을 가르는 기사", sheet: "assets/fighters/sheet_frostknight.png", type: "8frame", ext: "assets/fighters/ext_frostknight.png" },
     { id: "CrimsonStriker", name: "크림슨 스트라이커", rarity: "영웅", price: 900, ultStyle: "파동 충격파", vfx: "#FF5844", desc: "화염 승룡 어퍼컷을 구사하는 열혈 격투가", sheet: "assets/fighters/sheet_crimsonstriker.png", type: "8frame", ext: "assets/fighters/ext_crimsonstriker.png" },
     { id: "ThunderMonk", name: "번개 승려", rarity: "영웅", price: 1100, ultStyle: "돌진 참격", vfx: "#FFE05C", desc: "뇌격 장풍으로 적을 제압하는 무승", sheet: "assets/fighters/sheet_thundermonk.png", type: "8frame", ext: "assets/fighters/ext_thundermonk.png" },
+    { id: "TideWrestler", name: "해일 장사", rarity: "영웅", price: 1250, ultStyle: "돌진 참격", vfx: "#35D6C4", desc: "파도를 타고 상대를 들어 메치는 바다의 씨름꾼", sheet: "assets/fighters/sheet_tidewrestler.png", type: "8frame", ext: "assets/fighters/ext_tidewrestler.png" },
     { id: "MechaBoxer", name: "메카 복서", rarity: "전설", price: 1400, ultStyle: "파동 충격파", vfx: "#FF9240", desc: "로켓 부스터 파워 펀치를 날리는 강철 복서", sheet: "assets/fighters/sheet_mechaboxer.png", type: "8frame", ext: "assets/fighters/ext_mechaboxer.png" },
     { id: "GoldenChamp", name: "골든 챔피언", rarity: "전설", price: 1500, ultStyle: "파동 충격파", vfx: "#F5C463", desc: "황금 글러브 파워 훅의 무패 챔피언", sheet: "assets/fighters/sheet_goldenchamp.png", type: "8frame", ext: "assets/fighters/ext_goldenchamp.png" }
   ],
@@ -27,6 +28,7 @@ window.GAME_DATA = {
     EnemyMelee:   { id: "EnemyMelee",   name: "강철 골렘",    sheet: "assets/fighters/sheet_golem.png", type: "8frame", col: 0, vfx: "#E8A856" },
     EnemyRusher:  { id: "EnemyRusher",  name: "고블린 돌진병", sheet: "assets/fighters/sheet_goblin.png", type: "8frame", col: 0, vfx: "#70A87A" },
     EnemyBoss:    { id: "EnemyBoss",    name: "화염 오니 보스", sheet: "assets/fighters/sheet_oni.png", type: "8frame", col: 0, vfx: "#FF4E42" },
+    AbyssCaptain: { id: "AbyssCaptain", name: "심연의 선장", sheet: "assets/fighters/sheet_abyss_captain.png", type: "8frame", col: 0, vfx: "#4FE0D0" },
     TrainingDummy:{ id: "TrainingDummy",name: "목인 샌드백",   sheet: "assets/fighters/sheet_monsters_boss.png", col: 3, vfx: "#E4F0DC", row2Hurt: true },
     HiddenBoss:   { id: "HiddenBoss",   name: "일식 마왕",     sheet: "assets/fighters/sheet_hidden_boss.png", type: "8frame", col: 0, vfx: "#B67CFF" }
   },
@@ -36,7 +38,8 @@ window.GAME_DATA = {
     { id: "EclipseDojo",    name: "일식 도장", sky: ["#140A12", "#3A121C", "#7C2026", "#C84232"], sun: "#180C12", sunRim: "#FF6644", far: "#240E16", mid: "#38161E", floor: "#5E3828", plank: "#3E2218", accent: "#FF6644", weather: "ember" },
     { id: "NeonSubway",     name: "네온 지하철", sky: ["#100E1E", "#1E1838", "#322452", "#52386E"], sun: "#EEB25C", far: "#161228", mid: "#241D3C", floor: "#3C3648", plank: "#282234", accent: "#EEB25C", weather: "dust" },
     { id: "VolcanoForge",   name: "용암 대장간", sky: ["#180A08", "#44140C", "#8E2812", "#D8561C"], sun: "#FFAE42", far: "#280E0A", mid: "#3E1810", floor: "#482820", plank: "#2E1612", accent: "#FF8A38", weather: "ember" },
-    { id: "SkyTemple",      name: "구름 신전", sky: ["#1C1834", "#3C2E5E", "#7C5682", "#D69896"], sun: "#FFF0C8", far: "#2D2448", mid: "#463864", floor: "#8A7E74", plank: "#665A52", accent: "#F5D892", weather: "dust" }
+    { id: "SkyTemple",      name: "구름 신전", sky: ["#1C1834", "#3C2E5E", "#7C5682", "#D69896"], sun: "#FFF0C8", far: "#2D2448", mid: "#463864", floor: "#8A7E74", plank: "#665A52", accent: "#F5D892", weather: "dust" },
+    { id: "MoonlitHarbor",  name: "달빛 항구", sky: ["#070C1E", "#10204A", "#1E4670", "#3E8096"], sun: "#EAF4FF", far: "#0C1630", mid: "#14243E", floor: "#4A4450", plank: "#2E2A38", accent: "#35D6C4", weather: "dust" }
   ],
   TITLES: [
     { id: "FirstWin",    name: "첫 승리",       cond: "대전 1회 승리",          stat: "wins",        target: 1,  color: "#E4F0DC" },

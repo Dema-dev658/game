@@ -1,4 +1,4 @@
-// 스토리 모드 테스트: 마을에서 말을 걸어 임무 12개를 끝까지 깨고, 엔딩과 동료들의 결말, 저장, 로비 구성을 확인한다.
+// 스토리 모드 테스트: 마을에서 말을 걸어 임무 15개를 끝까지 깨고, 엔딩과 동료들의 결말, 저장, 로비 구성을 확인한다.
 // 실행: npm i --no-save playwright && npx playwright install chromium && node tests/story.test.js
 const fs = require("fs");
 const http = require("http");
@@ -58,7 +58,7 @@ const stored = page => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 
       S.QUESTS.forEach((q, i) => { full(q.title, `q${i}`); for (const k of ["intro", "field", "outro", "last"]) (q[k] || []).forEach((l, j) => full(l[1], `q${i}.${k}.${j}`)); });
       S.AFTER.forEach((l, i) => full(l[1], `after${i}`));
       for (const [k, v] of Object.entries(S.CHAT)) v.forEach((o, i) => full(o, `chat.${k}.${i}`));
-      if (S.QUESTS.length !== S.CHAPTERS.length * 2) out.push("quest count");
+      if (S.QUESTS.length !== S.CHAPTERS.length * 2 + 1) out.push("quest count");
       return out;
     });
     check("모든 대사와 문구가 4개 국어로 있다", bad.length === 0, bad.join());
@@ -124,26 +124,28 @@ const stored = page => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 
       await page.waitForFunction(() => __T.phase === "Over", null, { timeout: 8000 }).catch(() => log.push(`q${q} not won`));
       const s = await stored(page); paid += info.coins;
       if (s.story.q !== q + 1) log.push(`q${q} saved ${s.story.q}`);
-      if (q < N - 1) {
+      if (q === 11) { // 화염 오니: 엔딩을 보고 마을로 돌아온다
+        await page.waitForFunction(() => __T.cs, null, { timeout: 8000 }); await skipTalk(page); await sleep(100);
+        check("화염 오니를 이기면 기본 파이터의 엔딩이 나온다", await isOpen(page, "ending"));
+        await page.keyboard.press("Escape"); await sleep(700); await page.keyboard.press("Escape"); await sleep(200);
+        const s = await stored(page);
+        check("엔딩과 칭호, 보상이 저장된다", s.endings.Default === true && s.stats.storyClears === 1 && s.ownedTitles.StoryHero === true && s.coins >= coins + paid, `${coins} -> ${s.coins}, 임무 보상 ${paid}`);
+        check("장착한 파이터와 고른 스테이지는 그대로다", s.equippedSkin === "GoldenChamp" && s.selectedStage === "SkyTemple");
+        check("엔딩 뒤에는 마을로 돌아와 인사를 나눈다", await page.evaluate(() => STORY.inHub() && __T.cs)); await skipTalk(page);
+      } else {
         await page.waitForSelector("#win-quote.open", { timeout: 6000 }); await sleep(500); await page.keyboard.press("Enter"); await sleep(120);
         if (!await page.evaluate(() => STORY.inHub() && __T.cs)) log.push(`q${q} no outro`);
         await skipTalk(page);
       }
     }
-    check("임무 12개를 차례로 깰 수 있다", log.length === 0, log.join("; "));
-    check("스테이지 6곳을 모두 지난다", stages.size === 6, [...stages].join());
-    await page.waitForFunction(() => __T.cs, null, { timeout: 8000 }); await skipTalk(page); await sleep(100);
-    check("화염 오니를 이기면 기본 파이터의 엔딩이 나온다", await isOpen(page, "ending"));
-    await page.keyboard.press("Escape"); await sleep(700); await page.keyboard.press("Escape"); await sleep(200);
-    let s = await stored(page);
-    check("엔딩과 칭호, 보상이 저장된다", s.endings.Default === true && s.stats.storyClears === 1 && s.ownedTitles.StoryHero === true && s.coins >= coins + paid, `${coins} -> ${s.coins}, 임무 보상 ${paid}`);
-    check("장착한 파이터와 고른 스테이지는 그대로다", s.equippedSkin === "GoldenChamp" && s.selectedStage === "SkyTemple");
-    check("엔딩 뒤에는 마을로 돌아와 인사를 나눈다", await page.evaluate(() => STORY.inHub() && __T.cs)); await skipTalk(page);
-    check("동료가 모두 마을에 모여 있다", await page.evaluate(() => __T.f.filter(a => a.npc).length) === 9);
+    check("임무 15개를 차례로 깰 수 있다", log.length === 0, log.join("; "));
+    check("스테이지 7곳을 모두 지난다", stages.size === 7, [...stages].join());
+    let s;
+    check("동료가 모두 마을에 모여 있다", await page.evaluate(() => __T.f.filter(a => a.npc).length) === 10);
 
     // 다른 파이터의 결말
     const seen = [];
-    for (const npc of ["elder", "CyberNinja", "ShadowBrawler", "MechaBoxer", "ThunderMonk", "FrostKnight", "CrimsonStriker", "GoldenChamp"]) {
+    for (const npc of ["elder", "CyberNinja", "ShadowBrawler", "MechaBoxer", "ThunderMonk", "FrostKnight", "CrimsonStriker", "GoldenChamp", "TideWrestler"]) {
       await talkTo(page, npc); await skipTalk(page); await page.waitForSelector("#story-choice.open"); await sleep(300);
       await page.keyboard.press("Enter"); await sleep(100); await skipTalk(page); await waitActive(page);
       const skin = await page.evaluate(() => __T.f.find(a => a.isPlayer).skinId);
@@ -151,17 +153,17 @@ const stored = page => page.evaluate(k => JSON.parse(localStorage.getItem(k) || 
       await page.keyboard.press("Escape"); await sleep(700); await page.keyboard.press("Escape"); await sleep(150);
       if ((await stored(page)).endings[skin] && await page.evaluate(() => STORY.inHub() && __T.phase === "Active")) seen.push(skin);
     }
-    check("마을 사람 8명으로 결말을 모두 볼 수 있다", new Set(seen).size === 8, seen.join());
-    check("결말 9개가 다 모인다", /9 \/ 9/.test(await page.textContent("#story-panel .st-goal")), await page.textContent("#story-panel .st-goal"));
+    check("마을 사람 9명으로 결말을 모두 볼 수 있다", new Set(seen).size === 9, seen.join());
+    check("결말 10개가 다 모인다", /10 \/ 10/.test(await page.textContent("#story-panel .st-goal")), await page.textContent("#story-panel .st-goal"));
 
     // 모험 일지
     coins = (await stored(page)).coins;
     await page.click("#story-panel .px-btn"); await sleep(300);
-    check("모험 일지에서 끝낸 임무 12개를 다시 할 수 있다", await page.locator("#story-choice .st-row.done").count() === 12);
+    check("모험 일지에서 끝낸 임무 15개를 다시 할 수 있다", await page.locator("#story-choice .st-row.done").count() === 15);
     await page.locator("#story-choice .st-row.done").nth(2).click(); await sleep(100); await skipTalk(page); await waitActive(page);
     await killAll(page); await page.waitForSelector("#win-quote.open", { timeout: 6000 }); await sleep(500); await page.keyboard.press("Enter"); await sleep(150);
     s = await stored(page);
-    check("다시 한 임무는 보상도 진행도 바꾸지 않는다", s.coins === coins && s.story.q === 12 && await page.evaluate(() => STORY.inHub() && !__T.cs), `${coins} -> ${s.coins}`);
+    check("다시 한 임무는 보상도 진행도 바꾸지 않는다", s.coins === coins && s.story.q === 15 && await page.evaluate(() => STORY.inHub() && !__T.cs), `${coins} -> ${s.coins}`);
     await page.click("#story-panel .px-btn"); await sleep(300); await page.locator("#story-choice .st-row").first().click(); await sleep(200);
     check("일지에서 오프닝을 다시 볼 수 있다", await isOpen(page, "opening"));
     await page.keyboard.press("Escape"); await sleep(100);

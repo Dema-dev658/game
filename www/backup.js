@@ -138,7 +138,7 @@ window.BACKUP = (() => {
   const when = at => new Date(at).toLocaleString(LOCALE[lang()], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   function facts(json) {
     const p = JSON.parse(json), st = p.stats || {}, count = o => Object.values(o || {}).filter(Boolean).length;
-    return [["coins", `${p.coins || 0} C`], ["skins", count(p.ownedSkins)], ["titles", count(p.ownedTitles)], ["wins", st.wins || 0], ["wave", st.bestWave || 0], ["story", save.story ? `${(p.story && p.story.q) || 0}/12` : st.storyClears || 0]]; // save.story.q: 끝낸 스토리 임무 수
+    return [["coins", `${p.coins || 0} C`], ["skins", count(p.ownedSkins)], ["titles", count(p.ownedTitles)], ["wins", st.wins || 0], ["wave", st.bestWave || 0], ["story", save.story ? `${(p.story && p.story.q) || 0}/15` : st.storyClears || 0]]; // save.story.q: 끝낸 스토리 임무 수
   }
   const summary = json => facts(json).filter(([k]) => k !== "titles").map(([k, v]) => (k === "coins" ? v : `${L(k)} ${v}`)).join(" · ");
 

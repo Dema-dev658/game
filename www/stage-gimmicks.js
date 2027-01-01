@@ -90,6 +90,19 @@ window.STAGE_GIMMICKS = (() => {
       },
       danger(p, t, x) { return near(p, x, () => t > this.warn + 0.7 && t < this.BOOM + 0.14, this.R + 25); }
     },
+    MoonlitHarbor: {
+      id: "wave", warn: 1.6, dur: 3.5, color: "#35D6C4", sound: "GkWind",
+      text: L("큰 파도! 점프로 넘으세요", "Big wave! Jump over it", "大波！ジャンプで越えろ", "大浪来袭！跳起躲避"),
+      plan: () => ({ d: Math.random() < 0.5 ? 1 : -1, s: [] }),
+      SPD: 900, LEN: 90, FROM: -760, TOP: 58,
+      nose(t) { return this.FROM + (t - this.warn) * this.SPD; },
+      hits(p, t, a) {
+        if (a.isBoss || t < this.warn) return null;
+        const back = this.nose(t) - a.x * p.d;
+        return back > -10 && back < this.LEN && a.y < this.TOP ? { key: "f", dmg: 10, vx: p.d * 420, vy: 340, stun: 0.4 } : null;
+      },
+      jump(p, t, x) { const eta = (x * p.d - this.nose(t)) / this.SPD; return t > this.warn && eta > 0 && eta < 0.2; }
+    },
     SkyTemple: {
       id: "wind", warn: 1.4, dur: 4.6, color: "#E8F6FF", sound: "GkWind",
       text: L("돌풍! 가드로 버티세요", "Gale! Guard to hold your ground", "突風！ガードで踏ん張れ", "狂风！防御可以站稳"),
@@ -169,6 +182,10 @@ window.STAGE_GIMMICKS = (() => {
         once("s", def.warn - 0.15, () => api.sfx(def.sound));
         const n = def.nose(g.t);
         if (n > -700 && n < 700) { api.shake(0.08, 5); if (Math.random() < 0.7) bit((n - rand(0, 80)) * p.d, 6, -p.d * rand(100, 320), rand(80, 260), 0.35, "#FFE9A0", 5); }
+      } else if (def.id === "wave") {
+        once("s", def.warn - 0.1, () => api.sfx(def.sound));
+        const n = def.nose(g.t);
+        if (g.t > def.warn && n < 760) { api.shake(0.06, 3); bit(n * p.d, rand(50, 96), p.d * rand(60, 260), rand(60, 220), 0.45, Math.random() < 0.5 ? "#FFFFFF" : "#BFF6EE", rand(4, 8)); }
       } else if (def.id === "void") {
         once("s", def.warn, () => api.sfx(def.sound));
         once("b", def.BOOM, () => { api.sfx("GkBoom"); api.shake(0.24, 14); burst(p.s[0], 80, "#B67CFF", 24, 520); burst(p.s[0], 80, "#FF6644", 14, 420); });
@@ -336,6 +353,14 @@ window.STAGE_GIMMICKS = (() => {
         c.restore();
         const nose = def.nose(t);
         if (t > def.warn - 0.2 && nose < 1000 + def.LEN) drawTrain(c, nose * p.d - camX, p.d, def.LEN);
+      } else if (def.id === "wave") {
+        c.save(); // 물이 밀려올 방향을 바닥에 표시한다
+        c.globalAlpha = t < def.warn ? 0.35 + 0.3 * blink() : Math.max(0, 0.6 - (t - def.warn) * 0.4);
+        c.fillStyle = "#1C6E7E"; c.fillRect(-half, 0, half * 2, 16);
+        c.fillStyle = "#BFF6EE";
+        const off = (clock * 200) % 90;
+        for (let x = -half - 90; x < half + 90; x += 90) { const ax = x + off * p.d; c.beginPath(); c.moveTo(ax - 10 * p.d, 2); c.lineTo(ax + 10 * p.d, 8); c.lineTo(ax - 10 * p.d, 14); c.fill(); }
+        c.restore();
       } else if (def.id === "void") {
         const x = p.s[0] - camX, on = t - def.warn;
         if (t < def.BOOM) {
@@ -352,6 +377,19 @@ window.STAGE_GIMMICKS = (() => {
           mark(c, x, def.R, Math.max(0, on) / (def.BOOM - def.warn), def.color);
         }
       }
+    }
+
+    // 앞이 말려 올라간 파도. x는 앞머리, d는 진행 방향
+    function drawWave(c, x, d, t) {
+      c.save(); c.translate(Math.round(x), 10); c.scale(d, 1);
+      for (let i = 0; i < 12; i++) {
+        const h = Math.round((i < 2 ? 62 + i * 14 : 92 - (i - 2) * 9) + Math.sin(t * 18 + i) * 3);
+        c.globalAlpha = 0.9; c.fillStyle = i % 2 ? "#1FA39A" : "#26B5AA"; c.fillRect(-12 - i * 13, -h, 13, h);
+        c.fillStyle = "#157A80"; c.fillRect(-12 - i * 13, -h * 0.45, 13, h * 0.45);
+        c.globalAlpha = 1; c.fillStyle = "#EFFFFC"; c.fillRect(-12 - i * 13, -h - 4, 13, 8);
+      }
+      c.fillStyle = "#EFFFFC"; c.fillRect(-4, -84, 20, 9); c.fillRect(10, -76, 9, 14); c.fillRect(-2, -10, 14, 8);
+      c.restore();
     }
 
     // 낮고 긴 무인 열차. x는 앞머리, d는 진행 방향
@@ -412,6 +450,10 @@ window.STAGE_GIMMICKS = (() => {
         }
         c.globalAlpha = 1;
       });
+      else if (def.id === "wave") {
+        if (t < def.warn) bang(c, -p.d * (half - 80), -60);
+        else if (def.nose(t) < 800) drawWave(c, def.nose(t) * p.d - camX, p.d, t);
+      }
       else if (def.id === "lava") p.s.forEach((sx, i) => { if (t < def.at(i)) bang(c, sx - camX, -26); });
       else if (def.id === "train" && t < def.warn) { bang(c, -p.d * (half - 80), -60); }
 

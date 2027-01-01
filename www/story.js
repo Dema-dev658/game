@@ -44,6 +44,8 @@ window.STORY = (() => {
     collect: T("등불 조각 모으기 {0} / {1}", "Collect lantern shards {0} / {1}", "灯籠のかけら {0} / {1}", "收集灯笼碎片 {0} / {1}"),
     survive: T("막차가 올 때까지 버티기 {0}초", "Hold out until the train: {0}s", "終電まで持ちこたえる {0}秒", "坚持到末班车到来 {0}秒"),
     parry: T("공격이 닿기 직전 가드로 패링 {0} / {1}, 또는 쓰러뜨리기", "Parry (guard just before a hit) {0} / {1}, or win the fight", "直前ガードでパリィ {0} / {1}、または倒す", "命中前一刻防御弹反 {0} / {1}，或将其击败"),
+    harbor: T("등대에 불이 켜질 때까지 버티기 {0}초", "Hold the harbor until the light returns: {0}s", "灯台がともるまで持ちこたえる {0}秒", "坚守到灯塔重新点亮 {0}秒"),
+    captain: T("심연의 선장 쓰러뜨리기", "Defeat the Abyss Captain", "深淵の船長を倒す", "击败深渊船长"),
     boss: T("화염 오니 쓰러뜨리기", "Defeat the Flame Oni", "炎鬼を倒す", "击败烈焰鬼王"),
     wave: T("다음 무리가 온다!", "Here comes the next group!", "次の群れが来る!", "下一批敌人来了！"),
     endHint: T("동료에게 말을 걸어 결말을 보세요 {0} / {1}", "Talk to friends to see their endings {0} / {1}", "仲間に話しかけて結末を見よう {0} / {1}", "与同伴对话，观看各自的结局 {0} / {1}"),
@@ -66,7 +68,8 @@ window.STORY = (() => {
     ["NeonSubway", T("노선도에 없는 막차", "The Last Train", "路線図にない終電", "线路图上没有的末班车")],
     ["SkyTemple", T("천둥 뒤의 고요", "The Calm After Thunder", "雷のあとの静けさ", "雷鸣后的宁静")],
     ["VolcanoForge", T("마지막 동료들", "The Last Allies", "最後の仲間たち", "最后的同伴")],
-    ["EclipseDojo", T("일식이 차오르는 밤", "Night of the Eclipse", "日食の満ちる夜", "日食将满之夜")]
+    ["EclipseDojo", T("일식이 차오르는 밤", "Night of the Eclipse", "日食の満ちる夜", "日食将满之夜")],
+    ["MoonlitHarbor", T("불 꺼진 등대", "The Dark Lighthouse", "灯の消えた灯台", "熄灭的灯塔")]
   ];
   const mon = (monsterKey, maxHp) => ({ monsterKey, maxHp }), foe = (skinId, maxHp) => ({ skinId, maxHp });
 
@@ -249,9 +252,60 @@ window.STORY = (() => {
         ["EnemyBoss", T("크윽… 이 주먹은… 하나의 무게가 아니구나….", "Ugh... that fist... it carries the weight of more than one...", "ぐっ… この拳… 一人の重さではないな…。", "呃……这拳头……不是一个人的重量……")],
         ["me", T("응. 다 같이 온 거니까.", "Right. We all came here together.", "うん。みんなで来たんだ。", "嗯。因为我们是一起来的。")]
       ]
+    },
+    // ---- 제7장: 오니를 쓰러뜨린 뒤의 이야기 (임무 3개) ----
+    {
+      giver: "elder", title: T("바다에서 온 장사", "The Wrestler from the Sea", "海から来た力士", "来自大海的力士"), coins: 80, joins: "TideWrestler",
+      intro: [
+        ["elder", T("큰일이오. 항구의 등대가 꺼졌소. 떨어진 이들을 이 마을로 이끌던 불빛이오.", "Trouble. The harbor lighthouse has gone dark. Its light guides the fallen to our village.", "一大事じゃ。港の灯台が消えた。落ちてきた者をこの村へ導く灯じゃ。", "出大事了。港口的灯塔熄灭了，那是指引坠落之人来到村子的光。")],
+        ["me", T("불이 없으면 그 사람들은 어떻게 되나요?", "What happens to them without the light?", "灯がないと、その人たちはどうなるんですか?", "没有那道光，那些人会怎样？")],
+        ["elder", T("어두운 바다에서 길을 잃소. 항구에 힘센 장사가 하나 있다 하니, 먼저 만나 보시오.", "They are lost on the dark sea. They say a mighty wrestler is at the harbor. Start there.", "暗い海で迷ってしまう。港に怪力の力士がおるという。まず会ってみよ。", "会在漆黑的海上迷路。听说港口有位大力士，先去见见吧。")]
+      ],
+      field: [
+        ["TideWrestler", T("멈춰! 너도 그 배에서 내린 놈이냐?", "Hold it! Did you come off that ship too?", "止まれ! お前もあの船から降りてきたのか?", "站住！你也是从那艘船上下来的？")],
+        ["me", T("배라니요? 저는 등대를 보러 왔어요!", "What ship? I came about the lighthouse!", "船って? ぼくは灯台を見に来たんです!", "什么船？我是来看灯塔的！")],
+        ["TideWrestler", T("말로는 모르지. 샅바 한번 잡아 보면 알아! 막기만 하면 그대로 넘어간다!", "Words prove nothing. One grip will tell me! Just block, and over you go!", "口では分からん。組めば分かる! 守ってばかりだと投げ飛ばすぞ!", "光说没用，交手一次就知道！只会防守的话，我照样把你摔出去！")]
+      ],
+      waves: [[foe("TideWrestler", 130)]],
+      outro: [
+        ["TideWrestler", T("하하! 좋은 중심이다. 거짓말하는 사람은 그렇게 못 버텨!", "Haha! Good balance. Liars can't stand like that!", "ははは! いい腰だ。嘘つきにはその踏ん張りはできん!", "哈哈！下盘真稳。说谎的人可站不了这么稳！")],
+        ["TideWrestler", T("등대를 끈 건 유령선의 선장이야. 길 잃은 사람을 태워 가서는 돌려보내지 않아.", "A ghost ship's captain put out the light. The lost board that ship, and none come back.", "灯台を消したのは幽霊船の船長だ。迷った人を乗せて、二度と帰さない。", "熄灭灯塔的是幽灵船的船长。迷路的人被载走后，再也没有回来。")],
+        ["me", T("그럼 불부터 다시 켜요. 같이요!", "Then let's light it again. Together!", "じゃあ、まず灯をともしましょう。一緒に!", "那就先把灯重新点亮吧。一起！")]
+      ]
+    },
+    {
+      giver: "TideWrestler", title: T("등대를 지켜라", "Hold the Lighthouse", "灯台を守れ", "守住灯塔"), coins: 90, goal: "survive", need: 40, text: "harbor", allies: ["TideWrestler"],
+      intro: [
+        ["TideWrestler", T("꼬마가 등대 꼭대기에서 불씨를 살리고 있어. 시간이 좀 걸린대.", "The kid is up in the lighthouse, coaxing the flame. It will take a while.", "あの子が灯台の上で火種をおこしてる。少し時間がかかるそうだ。", "那孩子正在灯塔顶上生火，还需要一点时间。")],
+        ["TideWrestler", T("우리는 부두를 막는다. 파도가 오면 뛰어! 바다는 막는 게 아니라 넘는 거야.", "We hold the pier. When a wave comes, jump! You don't block the sea, you go over it.", "俺たちは桟橋を守る。波が来たら跳べ! 海は防ぐもんじゃない、越えるもんだ。", "我们守住码头。浪来了就跳！大海不是用来挡的，是用来跃过的。")]
+      ],
+      waves: [[mon("EnemyRusher", 55), mon("EnemyMelee", 70)]],
+      outro: [
+        ["kid", T("켜졌어요! 등대가 다시 켜졌어요! 저 멀리 배가 보여요… 아주 까만 배예요.", "It's lit! The lighthouse is lit! I can see a ship out there... a pitch-black one.", "ついた! 灯台がついたよ! 遠くに船が見える… 真っ黒な船だよ。", "亮了！灯塔又亮了！我看见远处有艘船……一艘漆黑的船。")],
+        ["TideWrestler", T("왔구나. 불빛을 보고 선장이 직접 나온 거야. 준비되면 나한테 말해!", "Here it comes. The light has drawn the captain out. Tell me when you're ready!", "来たな。灯を見て船長が自ら出てきた。支度ができたら言え!", "来了。船长看见光，亲自出来了。准备好就告诉我！")]
+      ]
+    },
+    {
+      giver: "TideWrestler", title: T("심연의 선장", "The Abyss Captain", "深淵の船長", "深渊船长"), coins: 350, goal: "captain",
+      intro: [
+        ["TideWrestler", T("선장의 닻 사슬은 멀리서도 사람을 끌어당겨. 바닥에 경고가 뜨면 뛰어넘어!", "The captain's anchor chain drags people in from afar. When the floor warns you, jump!", "船長の錨の鎖は遠くからでも人を引き寄せる。床に警告が出たら跳び越えろ!", "船长的锚链能从远处把人拖过去。地面出现警告就跳！")],
+        ["me", T("배에 탄 사람들을 모두 데려올게요.", "I'll bring everyone on that ship home.", "船の人たちを、みんな連れて帰ります。", "我会把船上的人全都带回来。")]
+      ],
+      field: [
+        ["AbyssCaptain", T("누가 감히 불을 켰느냐…. 길 잃은 자는 모두 내 선원이 된다.", "Who dared light that flame...? All who are lost become my crew.", "誰が灯をともした…。迷いし者は皆、我が船員となる。", "是谁胆敢点灯……迷途之人，皆为我的船员。")],
+        ["me", T("길을 잃은 게 아니야. 불빛을 기다리고 있었을 뿐이야!", "They weren't lost. They were only waiting for a light!", "迷ったんじゃない。灯を待っていただけだ!", "他们不是迷路，只是在等一道光！")],
+        ["AbyssCaptain", T("그렇다면 너부터… 깊은 곳으로 데려가 주마.", "Then you shall be first... to sink into the deep.", "ならばお前から… 深みへ連れて行こう。", "那么就从你开始……随我沉入深渊吧。")]
+      ],
+      waves: [[{ monsterKey: "AbyssCaptain", maxHp: 380, isBoss: true }]],
+      outro: [
+        ["TideWrestler", T("봐, 배에서 사람들이 내리고 있어! 선장도 모자를 벗고 등대를 보더라.", "Look, they're coming off the ship! Even the captain took off that hat to watch the light.", "見ろ、船からみんな降りてくる! 船長も帽子を脱いで灯台を見てたぞ。", "看，大家都从船上下来了！连船长也摘下帽子，望着灯塔。")],
+        ["elder", T("그도 오래전에 떨어져, 아무 불빛도 보지 못한 사람이었을 것이오.", "I think the captain fell here long ago, and never saw a single light.", "あの者も遠い昔に落ちて、どの灯も見つけられなかったのじゃろう。", "那位船长想必也是很久以前坠落于此，却没能看见任何光亮。")],
+        ["me", T("그럼 이제 꺼지지 않게 해요. 누가 떨어져도 찾아올 수 있게요.", "Then let's never let it go out. So anyone who falls can find the way here.", "じゃあ、もう消さないようにしましょう。誰が落ちてきても、たどり着けるように。", "那就别再让它熄灭了。这样无论谁掉下来，都能找到这里。")]
+      ]
     }
   ];
-  const LAST = QUESTS.length;
+  const ONI = 11;             // 화염 오니 임무. 결말과 '만약에'는 이 임무를 쓴다
+  const LAST = QUESTS.length; // 7장까지 모두 끝낸 수
 
   const AFTER = [
     ["elder", T("돌아왔구려! 이번에는 떨어진 것이 아니라 제 발로 왔소.", "You're back! And this time you walked in instead of falling.", "戻ったか! 今度は落ちてきたのではなく、自分の足で来たのう。", "你回来了！这次不是掉下来，而是自己走来的。")],
@@ -277,13 +331,15 @@ window.STORY = (() => {
       T("그 문을 내 손으로 얼렸다면…. 지켜보겠나.", "Had I frozen that gate with my own hands... Will you watch?", "あの門をこの手で凍らせていたら…。見届けるか。", "倘若是我亲手冰封那扇门……你愿意见证吗。")],
     CrimsonStriker: [T("몸이 근질근질해! 누구든 덤비라고 해!", "I'm itching for a fight! Anyone, come at me!", "体がうずうずする! 誰でもかかってこい!", "浑身都痒痒！谁来都行！"),
       T("내가 오니를 때려눕혔으면 끝내줬을 텐데! 볼래?", "If I'd been the one to flatten that Oni, it would've been awesome! Wanna see?", "俺が鬼をぶっ倒してたら最高だったのにな! 見るか?", "要是我去打趴鬼王，肯定帅爆了！想看吗？")],
+    TideWrestler: [T("바다 냄새가 나지? 등대 불은 내가 매일 닦고 있어!", "Smell the sea? I polish that lighthouse lamp every day!", "潮の匂いがするだろ? 灯台の灯は俺が毎日磨いてるんだ!", "闻到海的味道了吗？灯塔的灯我每天都擦！"),
+      T("내가 오니랑 붙었으면? 당연히 한판승이지! 들어 볼래?", "Me against the Oni? One throw and done! Want to hear it?", "俺が鬼と組んでたら? もちろん一本勝ちだ! 聞くか?", "我要是和鬼王交手？当然一招制胜！想听听吗？")],
     GoldenChamp: [T("관중이 늘었군! 사인은 한 사람에 하나씩이야!", "The crowd's growing! One autograph each!", "観客が増えたな! サインは一人一枚だぞ!", "观众变多了！签名每人限一张！"),
       T("챔피언 버전의 결승전, 궁금하지 않아?", "Curious about the champ's version of the final?", "チャンピオン版の決勝戦、気にならないか?", "不想看看冠军版的决赛吗？")]
   };
   const ONI_AGAIN = [["EnemyBoss", T("또 불나방 하나가 날아들었구나! 재가 될 때까지 태워 주마!", "Another moth to the flame! I'll burn you to cinders!", "また一匹、火に飛び込んできたか! 灰になるまで燃やしてやる!", "又有一只飞蛾扑火！我要把你烧成灰！")]];
 
   // 마을에서 서 있는 자리. 동료는 그 임무를 끝낸 뒤부터 나타난다
-  const SPOTS = { elder: 110, kid: 205, CyberNinja: -190, ShadowBrawler: -305, MechaBoxer: 300, ThunderMonk: 402, FrostKnight: -415, CrimsonStriker: 515, GoldenChamp: -510 };
+  const SPOTS = { elder: 110, kid: 205, CyberNinja: -190, ShadowBrawler: -305, MechaBoxer: 300, ThunderMonk: 402, FrostKnight: -415, CrimsonStriker: 515, GoldenChamp: -510, TideWrestler: -90 };
   const HP_PER_FRIEND = 12; // 동료가 늘 때마다 주인공의 최대 체력이 오른다
   const friends = () => QUESTS.filter((x, i) => x.joins && prog().q > i).length;
   const heroHp = () => Math.round((100 + friends() * HP_PER_FRIEND) * (save.aiDifficulty === "easy" ? 1.3 : 1)); // 쉬움에서는 더 오래 버틴다
@@ -297,18 +353,20 @@ window.STORY = (() => {
   let wave = 0, got = 0, left = 0, parry0 = 0, shards = [], spawnT = 0, near = null, clock = 0;
 
   const cleared = () => prog().q >= LAST;
+  const afterOni = () => prog().q > ONI; // 오니를 쓰러뜨려 동료들의 결말이 열린 상태
   const stageName = id => { const s = window.GAME_DATA.STAGES.find(x => x.id === id); return I18N ? I18N.tx(s.name) : s.name; };
-  const chapterOf = i => Math.floor(Math.min(i, LAST - 1) / 2);
+  const chapterOf = i => Math.min(CHAPTERS.length - 1, Math.floor(i / 2)); // 7장만 임무가 3개
   const chapterText = i => pick(UI.chapter, chapterOf(i) + 1, pick(CHAPTERS[chapterOf(i)][1]));
   const progressText = () => (cleared() ? pick(UI.cleared) : chapterText(prog().q));
   const me = () => api.fighters().find(f => f.isPlayer);
   const foes = () => api.fighters().filter(f => f.team === "B" && f.hp > 0);
 
+  const isMon = id => id.startsWith("Enemy") || id === "AbyssCaptain";
   function lines(list) {
     return list.map(([who, text]) => ({
       speaker: nameOf(who), text: pick(text), side: who === "me" ? "left" : "right",
-      skin: who === "me" ? HERO : (who === "kid" || who.startsWith("Enemy") ? undefined : skinOf(who)),
-      monster: who === "kid" ? "VillageKid" : (who.startsWith("Enemy") ? who : undefined)
+      skin: who === "me" ? HERO : (who === "kid" || isMon(who) ? undefined : skinOf(who)),
+      monster: who === "kid" ? "VillageKid" : (isMon(who) ? who : undefined)
     }));
   }
   function talk(title, list, then) {
@@ -318,7 +376,7 @@ window.STORY = (() => {
 
   // ---- 마을 ----------------------------------------------------------------
   // 스토리 모드에 들어오면 늘 마을에서 시작한다
-  function enter() { hub(); if (cleared() && !prog().back) welcomeBack(); }
+  function enter() { hub(); if (afterOni() && !prog().back) welcomeBack(); }
   function welcomeBack() { prog().back = true; store.save(); talk(pick(UI.village), AFTER, live); }
   function live() { api.phase("Active"); }
   function hub(at) {
@@ -345,10 +403,10 @@ window.STORY = (() => {
     AUDIO.sfx("Click");
     const q = prog().q;
     if (!cleared() && QUESTS[q].giver === id) { talk(chapterText(q), QUESTS[q].intro, () => startQuest(q)); return; }
-    const line = [[id, CHAT[id][cleared() ? 1 : 0]]];
+    const line = [[id, CHAT[id][afterOni() ? 1 : 0]]];
     talk(pick(UI.village), line, () => {
       live();
-      if (!cleared() || !isEnding(id)) return;
+      if (!afterOni() || !isEnding(id)) return;
       const skin = skinOf(id), name = LINES.name(skin);
       choose(pick(UI.endAsk, name), [[pick(UI.endPlay, name), () => startSolo(skin)], [pick(UI.close), live]]);
     });
@@ -373,7 +431,7 @@ window.STORY = (() => {
   }
   function begin(title, field) {
     talk(title, field, () => {
-      live(); AUDIO.sfx("Fight"); AUDIO.say(quest.goal === "boss" ? "Boss" : "Fight");
+      live(); AUDIO.sfx("Fight"); AUDIO.say(isBossGoal() ? "Boss" : "Fight");
       api.banner(title, goalText(), 1.8);
     });
   }
@@ -383,17 +441,18 @@ window.STORY = (() => {
     begin(pick(quest.title), quest.field);
   }
   function startSolo(skin) {
-    quest = QUESTS[LAST - 1]; idx = LAST - 1; solo = skin;
+    quest = QUESTS[ONI]; idx = ONI; solo = skin;
     arena("EclipseDojo", skin);
     begin(pick(UI.whatIf, LINES.name(skin)), ONI_AGAIN);
   }
+  const isBossGoal = () => !!quest && (quest.goal === "boss" || quest.goal === "captain");
   const again = () => (solo ? startSolo(solo) : startQuest(idx));
 
   function goalText() {
     if (quest.goal === "collect") return pick(UI.collect, got, quest.need);
-    if (quest.goal === "survive") return pick(UI.survive, Math.ceil(left));
+    if (quest.goal === "survive") return pick(UI[quest.text || "survive"], Math.ceil(left));
     if (quest.goal === "parry") return pick(UI.parry, Math.min(quest.need, save.stats.parries - parry0), quest.need);
-    return pick(quest.goal === "boss" ? UI.boss : UI.beat);
+    return pick(UI[quest.goal] || UI.beat);
   }
 
   // 매 틱 (engine.js의 step에서 부른다)
@@ -468,7 +527,7 @@ window.STORY = (() => {
   function win() {
     api.phase("Over"); AUDIO.sfx("Victory"); if (!foes().length) AUDIO.say("KO"); AUDIO.say("YouWin"); api.won();
     for (const f of foes()) if (quest.goal !== "parry") { f.hp = 0; f.vy = 260; }
-    const first = !solo && idx === prog().q, final = idx === LAST - 1;
+    const first = !solo && idx === prog().q, final = idx === ONI;
     let coins = first ? quest.coins : 0;
     if (solo && !prog().ends[solo]) { prog().ends[solo] = true; coins = 100; }
     if (first) prog().q = idx + 1;
@@ -477,7 +536,7 @@ window.STORY = (() => {
     if (coins) api.coins(coins);
     api.banner(pick(UI.clear), [coins ? `+${coins} C` : pick(UI.noReward), first && quest.joins ? pick(UI.friend, HP_PER_FRIEND) : ""].filter(Boolean).join(" · "), 2.6);
     if (final) api.achieve();
-    if (first && idx % 2 === 1 && window.BACKUP) window.BACKUP.auto(true); // 한 장을 끝낸 시점의 자동 백업
+    if (first && (idx === LAST - 1 || chapterOf(idx + 1) > chapterOf(idx)) && window.BACKUP) window.BACKUP.auto(true); // 한 장을 끝낸 시점의 자동 백업
 
     if (final) {
       const skin = solo || HERO;
@@ -538,7 +597,7 @@ window.STORY = (() => {
         if (!f.npc) continue;
         const x = f.x - camX, top = -178 * f.scale;
         label(nameOf(f.npc), x, top, 14, f.npc === giver ? "#FFC23D" : "#ECF4E4");
-        const todo = f.npc === giver || (cleared() && isEnding(f.npc) && !(save.endings && save.endings[skinOf(f.npc)]));
+        const todo = f.npc === giver || (afterOni() && isEnding(f.npc) && !(save.endings && save.endings[skinOf(f.npc)]));
         if (near === f.npc) {
           const s = `${talkKey()} · ${pick(UI.talk)}`;
           ctx.font = "900 14px Galmuri11, monospace";
@@ -621,7 +680,7 @@ window.STORY = (() => {
     row(pick(UI.prologue), pick(UI.watch), () => window.OPENING.play(() => hub()));
     const q = prog().q;
     QUESTS.forEach((x, i) => {
-      if (i % 2 === 0) make("div", "st-chap", popList, i <= q ? chapterText(i) + ` · ${stageName(CHAPTERS[i / 2][0])}` : pick(UI.locked));
+      if (i === 0 || chapterOf(i) > chapterOf(i - 1)) make("div", "st-chap", popList, i <= q ? chapterText(i) + ` · ${stageName(CHAPTERS[chapterOf(i)][0])}` : pick(UI.locked));
       if (i < q) row(pick(x.title), pick(UI.done), () => startQuest(i), "done");
       else make("div", `st-row st-off${i === q ? " now" : ""}`, popList, i === q ? `${pick(x.title)} · ${pick(UI.now)}` : pick(UI.locked));
     });
@@ -648,7 +707,7 @@ window.STORY = (() => {
   const inHub = () => state === "hub";
   function track() {
     if (inHub()) return "lobby";
-    return quest && quest.goal === "boss" ? "boss" : "fight";
+    return isBossGoal() ? "boss" : "fight";
   }
   return {
     init(a) { api = a; }, enter, leave, tick, judge, press, draw, track, inHub, progressText,
