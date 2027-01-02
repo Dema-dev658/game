@@ -2101,13 +2101,15 @@
   };
   const aiLevel = () => AI_LEVELS[save.aiDifficulty] || AI_LEVELS.normal;
 
-  // 스토리는 뒤로 갈수록 상대의 체력과 데미지가 오른다 (주인공도 동료가 늘면 체력이 오른다). 일식 마왕은 정해진 값 그대로 쓴다.
-  const STORY_RAMP = { easy: [1.0, 0.02, 0], normal: [1.05, 0.03, 0.012], hard: [1.1, 0.04, 0.018] };
+  // 스토리는 뒤로 갈수록 상대의 체력과 데미지가 오른다 (주인공도 동료가 늘면 체력이 오른다).
+  // [임무마다 오르는 체력, 데미지, 보스 체력 배율, 일식 마왕 체력 배율]
+  const STORY_RAMP = { easy: [0.015, 0, 1.05, 1], normal: [0.02, 0.008, 1.2, 1.12], hard: [0.022, 0.01, 1.3, 1.2] };
   function storyFoe(o) {
-    if (o.team !== "B" || o.hidden) return o;
-    const [base, hp, pow] = STORY_RAMP[save.aiDifficulty] || STORY_RAMP.normal;
-    const mob = o.monsterKey && !o.isBoss ? 0.25 : 1, n = mob * Math.min(14, (save.story && save.story.q) || 0); // 여럿이 몰려오는 몬스터는 조금만 오른다
-    return { ...o, maxHp: Math.round((o.maxHp || 100) * ((mob < 1 ? 1 : base) + hp * n)), pow: 1 + pow * n };
+    if (o.team !== "B") return o;
+    const [hp, pow, boss, last] = STORY_RAMP[save.aiDifficulty] || STORY_RAMP.normal, max = o.maxHp || 100;
+    if (o.hidden) return { ...o, maxHp: Math.round(max * last) };
+    const n = Math.min(14, (save.story && save.story.q) || 0);
+    return { ...o, maxHp: Math.round(max * (1 + hp * n) * (o.isBoss ? boss : 1)), pow: 1 + pow * n };
   }
 
   // Hidden Boss AI: every attack is telegraphed and locks its direction when the warning appears.

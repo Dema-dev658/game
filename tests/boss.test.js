@@ -93,8 +93,8 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
     return [0, 11].map(q => { __T.save.story = { q }; return __T.storyFoe({ team: "B", skinId: "Default", maxHp: 100 }).maxHp; });
   }));
   check("스토리 상대는 뒤로 갈수록, 난이도가 높을수록 튼튼하다", ramp.every(r => r[1] > r[0]) && ramp[0][1] < ramp[1][1] && ramp[1][1] < ramp[2][1], JSON.stringify(ramp));
-  const same = await page.evaluate(() => [{ team: "A", maxHp: 100 }, { team: "B", hidden: true, maxHp: 700 }].map(o => __T.storyFoe(o).maxHp));
-  check("동료와 일식 마왕의 체력은 그대로다", same.join() === "100,700", same.join());
+  const other = await page.evaluate(() => { __T.save.aiDifficulty = "easy"; return [{ team: "A", maxHp: 100 }, { team: "B", hidden: true, maxHp: 740 }].map(o => __T.storyFoe(o).maxHp); });
+  check("동료의 체력은 그대로이고 쉬움의 일식 마왕도 그대로다", other.join() === "100,740", other.join());
 
   if (SHOTS) await page.addStyleTag({ content: "#vs-screen, [id^=vs-] { display: none !important }" });
   if (SHOTS) for (const [key, pat, rage] of [["EnemyBoss", "Flame", true], ["EnemyBoss", "Leap", false], ["AbyssCaptain", "Cannon", true]]) {
