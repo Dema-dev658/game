@@ -415,7 +415,7 @@ window.OPENING = (() => {
     if (active) return;
     load();
     active = true; done = onDone; shake = 0; padPrev = [];
-    skipBtn.textContent = pick(UI.skip); next.textContent = pick(UI.next);
+    skipBtn.textContent = pick(UI.skip) + (matchMedia("(pointer: coarse)").matches ? "" : " (Esc)"); next.textContent = pick(UI.next);
     root.classList.add("open");
     resize(); startBeat(0);
     window.addEventListener("keydown", onKey, true);

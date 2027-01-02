@@ -13,6 +13,7 @@ function createWindow() {
     height: 760,
     minWidth: 960,
     minHeight: 580,
+    show: false,
     backgroundColor: "#120D18",
     title: "2D ARCADE FIGHT — 16-Bit Retro Fighter",
     autoHideMenuBar: true,
@@ -23,6 +24,14 @@ function createWindow() {
       backgroundThrottling: false
     }
   });
+
+  // 그릴 준비가 된 뒤 맨 앞에 띄운다. Windows는 늦게 뜬 창을 다른 창 뒤에 두기도 해서 잠깐 맨 위로 올렸다가 푼다
+  const reveal = () => {
+    if (win.isDestroyed() || win.isVisible()) return;
+    win.setAlwaysOnTop(true); win.show(); win.focus(); win.setAlwaysOnTop(false);
+  };
+  win.once("ready-to-show", reveal);
+  setTimeout(reveal, 6000); // 준비 신호가 오지 않아도 창은 뜬다
 
   win.loadFile(path.join(__dirname, "www", "index.html"), {
     // Microsoft Store(MSIX) 판은 스토어가 업데이트를 맡으므로 화면 쪽에 알려 준다

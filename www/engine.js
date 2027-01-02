@@ -4007,12 +4007,19 @@
     booted = true;
     if (SPLASH && SPLASH.isActive()) SPLASH.after(() => startGame(true)); else startGame(false);
   }
+  // 이번 실행에서 오프닝을 아직 안 보여 줬는지. 부를 때 보여 준 것으로 적는다
+  function openingDue() {
+    if (SPLASH && SPLASH.skipAll) return false;
+    try { if (sessionStorage.getItem("openingSeen")) return false; sessionStorage.setItem("openingSeen", "1"); } catch (_) {}
+    return true;
+  }
   function startGame(behindSplash) {
     resize();
     document.getElementById("load-status").textContent = t("loadDone");
     renderStages();
     // 첫 실행 순서: 언어 선택 → 오프닝 컷신 → 튜토리얼 → 로그인(startLobby 안의 LOGIN_GATE)
     const enter = fromOpening => { if (!save.tutorialDone) startOpeningStoryTutorial(fromOpening); else startLobby(); };
+    const due = openingDue();
     if (OPENING && !save.introSeen) {
       OPENING.askLanguage(code => {
         if (I18N) save.lang = I18N.setLang(code);
@@ -4020,6 +4027,8 @@
         OPENING.play(() => { save.introSeen = true; store.save(); enter(true); });
       });
     }
+    // 켤 때마다 오프닝을 보여 준다. 게임을 켜 둔 채 새로 고친 화면과 자동 시험에서는 생략한다
+    else if (OPENING && due) OPENING.play(() => enter(false));
     else enter(false);
     const loading = document.getElementById("loading-screen");
     // 시작 로고가 걷힐 때 이미 끝난 로딩 창이 비치지 않게 바로 없앤다
@@ -4032,7 +4041,7 @@
     document.getElementById("load-fill").style.width = `${pct}%`;
     if (loaded >= SHEET_URLS.length) finishBoot();
   }
-  if (OPENING && !save.introSeen) OPENING.load();
+  if (OPENING) OPENING.load();
   for (const url of SHEET_URLS) {
     const img = new Image();
     images[url] = img;
