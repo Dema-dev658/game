@@ -26,6 +26,7 @@
 html, body { background: #0c0609; font: 500 16px/1.45 var(--body); word-break: keep-all; }
 :root:lang(ja) body, :root:lang(zh) body { word-break: normal; line-break: strict; }
 button, select, input { font-family: inherit; }
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 /* 큰 모니터에서는 글자와 단추도 함께 커진다 (--ui는 engine.js의 resize가 정한다) */
 #game-wrap > :not(canvas):not(#splash):not(#opening):not(#ending):not(#outro):not(#outro-veil):not(#crt-overlay) { zoom: var(--ui); }
 #crt-overlay { background:

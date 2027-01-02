@@ -3,7 +3,7 @@
 // 시간표(초): 0 바닥과 보상 알림 → 1 MVP 가까이 → 5.4 낮은 구도로 빠르게 빠지며 포즈 → 10 칭호, 기록 카드, 단추 → 13 어두워짐 → 14 끝
 // 카메라는 깊이(z)가 있는 2.5D다. 인물과 배경은 도트 그림 한 장씩이고, 거리와 화각(f)을 바꿔 원근을 낸다.
 window.OUTRO = (() => {
-  const T = { pan: 0.7, close: 1.9, rewardsOut: 3.4, pull: 5.3, wide: 6.15, result: 10, fade: 13, end: 14 };
+  const T = { pan: 0.7, close: 1.9, rewardsOut: 3.4, pull: 5.3, wide: 6.15, result: 10, fade: 20, end: 21 };
   const TEXT = {
     ko: {
       skip: "건너뛰기", again: "재대결", next: "다시 플레이", exit: "나가기", leave: "{0}초 뒤 로비로", held: "보는 동안 멈춤",

@@ -391,7 +391,8 @@ window.LOBBY = (() => {
       let cv = slot.querySelector("canvas");
       if (!cv) { cv = document.createElement("canvas"); cv.width = 800; cv.height = 460; slot.append(cv); }
       cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
-      list.forEach(([id, x, flip]) => paint(cv, id || api.mySkin(), { x, flip, keep: true, scale: list.length > 2 ? 1.42 : 1.72, foot: list.length > 2 ? 1.34 : 1.5 }));
+      const mine = api.mySkin(), spare = ["Default", "TideWrestler"].find(s => s !== mine && !list.some(c => c[0] === s)); // 내 파이터가 카드에 두 번 서지 않게 한다
+      list.forEach(([id, x, flip]) => paint(cv, !id ? mine : id === mine && list.some(c => !c[0]) ? spare : id, { x, flip, keep: true, scale: list.length > 2 ? 1.42 : 1.72, foot: list.length > 2 ? 1.34 : 1.5 }));
     }
   }
 

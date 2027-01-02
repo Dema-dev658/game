@@ -391,12 +391,14 @@ window.STORY = (() => {
     if (!p || api.getPhase() !== "Active") { near = null; return; }
     if (state === "hub") {
       near = null;
+      const giver = QUESTS[prog().q] && QUESTS[prog().q].giver;
       let best = 82;
       for (const f of api.fighters()) {
         if (!f.npc) continue;
         const d = Math.abs(f.x - p.x);
         f.facing = p.x >= f.x ? 1 : -1;
-        if (d < best) { best = d; near = f.npc; }
+        const rank = f.npc === giver ? d - 30 : d; // 두 사람 사이에 서면 임무를 줄 사람이 먼저다
+        if (d < 82 && rank < best) { best = rank; near = f.npc; }
       }
     } else if (quest.goal === "collect") {
       for (let i = shards.length - 1; i >= 0; i--) {
