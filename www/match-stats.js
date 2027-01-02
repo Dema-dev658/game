@@ -13,6 +13,11 @@ window.MATCH_STATS = (() => {
     if (!r) rows.set(a, r = blank());
     return r;
   }
+  // 온라인 게스트가 호스트의 기록을 받는다. 콤보 시각(at)은 컴퓨터마다 다르므로 빼고, 숫자만 받는다
+  function sync(a, row) {
+    const r = of(a);
+    for (const k of ["dealt", "taken", "ko", "combo", "parry", "crit"]) if (row && Number.isFinite(row[k])) r[k] = row[k];
+  }
   function begin() { rows = new Map(); clock = 0; lastKo = null; titles = []; coins = 0; if (window.DAILY) window.DAILY.takeDone(); }
   function tick(dt) { clock += dt; }
   function earn(n) { coins += n; }
@@ -106,5 +111,5 @@ window.MATCH_STATS = (() => {
   };
   const demo = name => (DEMOS[name] || DEMOS.win)();
 
-  return { begin, tick, earn, hit, guard, parry, hurt, result, demo, DEMOS: Object.keys(DEMOS), of };
+  return { sync, begin, tick, earn, hit, guard, parry, hurt, result, demo, DEMOS: Object.keys(DEMOS), of };
 })();

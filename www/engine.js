@@ -1723,7 +1723,7 @@
   function resolveRoundEnd(aWon, timeOver = false) {
     phase = "Over";
     AUDIO.say(timeOver ? "TimeOver" : "KO");
-    if (net && net.host) NET.send({ k: "end", win: aWon === null ? null : (aWon ? "A" : "B"), timeOver });
+    if (net && net.host) NET.send({ k: "end", win: aWon === null ? null : (aWon ? "A" : "B"), timeOver, st: fighters.map(f => [f.seat, STATS.of(f)]) });
     const bestOf3 = mode === "AI" || mode === "1v1" || (mode === "Online" && !net.team);
     if ((bestOf3 || aWon === null) && p1Wins < 2 && p2Wins < 2) {
       if (aWon === true) p1Wins += 1; else if (aWon === false) p2Wins += 1;
@@ -3787,7 +3787,11 @@
       if (a.isPlayer || v.isPlayer) net.hist.clear();
     }
     else if (m.k === "go") { clearMatchTimers(); startNextRound(); }
-    else if (m.k === "end") resolveRoundEnd(m.win === null ? null : m.win === net.roster[net.seat].team, !!m.timeOver);
+    else if (m.k === "end") {
+      // 결과 화면의 기록은 판정한 호스트의 것을 그대로 쓴다
+      for (const [seat, row] of Array.isArray(m.st) ? m.st : []) { const f = fighters.find(f => f.seat === seat); if (f) STATS.sync(f, row); }
+      resolveRoundEnd(m.win === null ? null : m.win === net.roster[net.seat].team, !!m.timeOver);
+    }
     else if (m.k === "left") {
       const a = fighters.find(f => f.seat === m.s);
       net.gone = true;

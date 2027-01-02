@@ -139,6 +139,7 @@ async function fight(browser, delay, port) {
   check("동일 체력 시간 초과는 무승부", h.phase === "Over" && g.phase === "Over" && h.wins.join() === "0,1" && g.wins.join() === "1,0");
   check("무승부 뒤 재경기 시작", (await active(host)) && (await active(guest)));
   await sleep(300);
+  await guest.evaluate(() => { const r = MATCH_STATS.of(__T.f[0]); r.ko = 9; r.combo = 99; }); // 게스트의 기록이 어긋나도 결과 화면은 호스트의 기록을 따른다
   await setHp(host, 1, 100); await sleep(200 + delay * 2);
   await approach(guest); await guest.keyboard.press("j"); await sleep(500 + delay * 3);
   const text = p => p.evaluate(() => document.getElementById("cb-title").textContent);
