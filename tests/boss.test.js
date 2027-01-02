@@ -47,7 +47,7 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
     window.tick = () => { window.__vt += 1000 / 60; __T.step(1 / 60); };
     // 원하는 기술의 경고가 뜰 때까지 돌린다
     window.until = (pat, max = 1800) => { const b = __T.f[1]; for (let i = 0; i < max; i++) { tick(); if (b.aiTele > 0 && b.aiPat === pat) return true; } return false; };
-    window.during = fn => { const b = __T.f[1]; for (let i = 0; i < 160; i++) { fn && fn(i, b); tick(); if (b.aiTele <= 0 && b.leapT <= 0 && b.lunge <= 0) break; } };
+    window.during = fn => { const b = __T.f[1]; for (let i = 0; i < 160; i++) { fn && fn(i, b); tick(); if (b.aiTele <= 0 && b.leapT <= 0 && b.lunge <= 0 && !b.swing) break; } };
   });
 
   for (const [key, first, rage] of [["EnemyBoss", ["Slam", "Charge", "Leap"], ["Slam", "Charge", "Leap", "Flame", "Ult"]], ["AbyssCaptain", ["Slam", "Chain", "Charge"], ["Slam", "Chain", "Charge", "Wave", "Cannon"]]]) {

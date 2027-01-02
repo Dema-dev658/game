@@ -6,6 +6,7 @@ const { pathToFileURL } = require("url");
 const { chromium } = require("playwright");
 
 const WWW = path.join(__dirname, "..", "www");
+const COMBAT14 = 13.5 / 60, COMBAT30 = 29.5 / 60; // 약 14프레임, 강 30프레임
 let failed = 0;
 const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${info === "" ? "" : `  (${info})`}`); };
 
@@ -43,6 +44,8 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
       for (const a of T.f) a.entryT = 1;
       return T.f;
     };
+    // 선딜이 끝나 판정이 나올 때까지 돌린다
+    const hit = a => { for (let i = 0; i < 20 && a.swing && !a.swing.live; i++) T.adv(1); };
     const ext = a => { const r = T.rect(a); return r.sw === 320 ? r.sy / 320 * 4 + r.sx / 320 : -1; };
     const E = MOTION.EXT, want = {}, got = {};
     for (const f of GAME_DATA.FIGHTERS) {
@@ -50,9 +53,9 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
       let [a] = fresh({ skinId: f.id });
       T.guard(a); set("가드", E.guard, a);
       [a] = fresh({ skinId: f.id }); a.x = -300; T.dash(a); T.adv(3); set("대시", E.dash, a);
-      [a] = fresh({ skinId: f.id }); a.comboStep = 2; a.comboReset = 1e9; T.atk(a, "light"); if (fist) set("3타 발차기", E.kick, a);
-      [a] = fresh({ skinId: f.id }); T.atk(a, "heavy"); set("강공격", E.upper, a);
-      [a] = fresh({ skinId: f.id }); a.y = 90; T.atk(a, "light"); set("공중 공격", E.air, a);
+      [a] = fresh({ skinId: f.id }); a.comboStep = 2; a.comboReset = 1e9; T.atk(a, "light"); hit(a); if (fist) set("3타 발차기", E.kick, a);
+      [a] = fresh({ skinId: f.id }); T.atk(a, "heavy"); hit(a); set("강공격", E.upper, a);
+      [a] = fresh({ skinId: f.id }); a.y = 90; T.atk(a, "light"); hit(a); set("공중 공격", E.air, a);
       [a] = fresh({ skinId: f.id }); a.ult = 100; T.atk(a, "ult"); T.adv(70);
       [a] = fresh({ skinId: f.id }); a.idleT = 5.6; a.state = "Idle"; set("도발", E.taunt, a);
     }
@@ -65,8 +68,8 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
     }
     // 전투 규칙: 쿨다운, 데미지는 그대로
     let [a, b] = fresh({});
-    T.atk(a, "light"); res.light = [a.atkCd, 500 - b.hp];
-    [a, b] = fresh({}); T.atk(a, "heavy"); res.heavy = [a.atkCd, 500 - b.hp];
+    T.atk(a, "light"); let cd = a.atkCd; hit(a); res.light = [cd, 500 - b.hp];
+    [a, b] = fresh({}); T.atk(a, "heavy"); cd = a.atkCd; hit(a); res.heavy = [cd, 500 - b.hp];
     // 등장 연출은 실제 위치를 바꾸지 않는다
     [a, b] = fresh({}); MOTION.enter(a); T.adv(2); res.entry = [a.x, a.y, Math.round(MOTION.entryOffset(a).y)];
     // 벽에 부딪히면 표시만 하고 위치는 끝에 멈춘다
@@ -78,14 +81,14 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
     for (let i = 0; i < 400; i++) FX.burst(0, 50, "fire", 10, 300);
     res.max = FX.count(); T.adv(120); res.left = FX.count();
     // K.O. 순간
-    [a, b] = fresh({}); b.hp = 3; T.atk(a, "heavy"); res.ko = FX.koFlash() > 0; T.adv(20);
+    [a, b] = fresh({}); b.hp = 3; T.atk(a, "heavy"); hit(a); res.ko = FX.koFlash() > 0; T.adv(20);
     const t0 = performance.now(); fresh({}); for (let i = 0; i < 120; i++) { if (i % 15 === 0) { T.f[0].atkCd = 0; T.atk(T.f[0], "light"); } T.adv(1); } res.ms = (performance.now() - t0) / 120;
     T.clear();
     return res;
   });
   check("파이터 10명의 동작마다 맞는 새 그림이 나옴", out.bad.length === 0, out.bad.join(", "));
-  check("약공격 쿨다운과 데미지 그대로", Math.abs(out.light[0] - 0.23) < 1e-6 && out.light[1] === 12, out.light.join());
-  check("강공격 쿨다운과 데미지 그대로", Math.abs(out.heavy[0] - 0.5) < 1e-6 && out.heavy[1] === 20, out.heavy.join());
+  check("약공격 쿨다운과 데미지 그대로", Math.abs(out.light[0] - COMBAT14) < 1e-6 && out.light[1] === 12, out.light.join());
+  check("강공격 쿨다운과 데미지 그대로", Math.abs(out.heavy[0] - COMBAT30) < 1e-6 && out.heavy[1] === 20, out.heavy.join());
   check("등장 연출은 실제 위치를 바꾸지 않음", out.entry[0] === -40 && out.entry[1] === 0 && out.entry[2] > 100, out.entry.join());
   check("벽 충돌", out.wall[0] === 520 && out.wall[1], out.wall.join());
   check("공중에 뜬 뒤 낙법으로 착지", out.launch.every(Boolean), out.launch.join());

@@ -85,7 +85,7 @@ window.REPLAY = (() => {
   function flagsOf(a, now) {
     return (a.facing > 0 ? F.right : 0) | (a.guarding ? F.guard : 0) | (a.guarding && now - a.guardStart <= 0.18 ? F.parry : 0) | (a.down ? F.down : 0) |
       (a.winPose ? F.win : 0) | (a.stun > 0 ? F.stun : 0) | (a.frozen > 0 ? F.frozen : 0) | (a.slow > 0 ? F.slow : 0) | (a.burn > 0 ? F.burn : 0) |
-      (a.aiTele > 0 ? F.tele : 0) | (a.aiTele > 0 && a.aiPat === "Ult" ? F.teleUlt : 0) | (a.enraged ? F.enraged : 0) | (a.dashTimer > 0 ? F.dash : 0) | (a.lunge > 0 ? F.lunge : 0);
+      (a.aiTele > 0 || a.windCue ? F.tele : 0) | (a.aiTele > 0 && a.aiPat === "Ult" ? F.teleUlt : 0) | (a.enraged ? F.enraged : 0) | (a.dashTimer > 0 ? F.dash : 0) | (a.lunge > 0 ? F.lunge : 0);
   }
 
   // ---- 기록 ------------------------------------------------------------------
@@ -611,7 +611,7 @@ window.REPLAY = (() => {
   function hook() {
     const passive = ["step", "clear", "slash", "draw", "drawCut", "tint", "koFlash", "count"];
     for (const k of Object.keys(FX)) if (typeof FX[k] === "function" && !passive.includes(k)) wrap(FX, k, (f, a) => { note(`fx.${k}`, ...a); return f(...a); });
-    for (const k of ["attack", "swing", "hurt", "block", "enter"]) wrap(MOTION, k, (f, a) => { const r = f(...a); note(`mo.${k}`, a[0], a[1], a[0].move); return r; });
+    for (const k of ["attack", "release", "swing", "hurt", "block", "enter"]) wrap(MOTION, k, (f, a) => { const r = f(...a); note(`mo.${k}`, a[0], a[1], a[0].move); return r; });
     for (const k of ["sfx", "say"]) wrap(AUDIO, k, (f, a) => { if (mute && !/^(Click|Open|Close)$/.test(a[0])) return undefined; if (!QUIET.test(a[0])) note(k, ...a); return f(...a); });
   }
   function init(engineApi) { api = engineApi; hook(); build(); }

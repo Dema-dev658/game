@@ -20,9 +20,10 @@ window.MOTION = (() => {
 
   const ENTRY = 0.36, TAUNT_EVERY = 5.5, TAUNT = 0.95;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  // 타격은 버튼을 누른 순간 들어가므로, 첫 장면부터 뻗은 자세로 시작해 서서히 돌아온다
+  // 판정은 선딜(Windup)이 끝나는 순간 나오므로, 첫 장면부터 뻗은 자세로 시작해 서서히 돌아온다
   const punch = (t, back) => (t < 0.05 ? 0.75 + t * 5 : clamp(1 - (t - 0.05) / back, 0, 1));
   const isSwing = a => a.state === "Attack" || a.state === "Ultimate";
+  const busy = a => isSwing(a) || a.state === "Windup";
 
   function init(a) {
     a.m = { ox: 0, oy: 0, rot: 0, lean: 0, sx: 1, sy: 1, spin: 0, flip: 1 };
@@ -42,6 +43,8 @@ window.MOTION = (() => {
     else a.move = kind === "heavy" ? "heavy" : ["jab", "cross", "finish"][clamp(a.comboStep, 1, 3) - 1];
     snap(a);
   }
+  // 선딜이 끝나 팔을 뻗는 순간
+  function release(a) { snap(a); }
   // 여러 번 때리는 스킬은 타격마다 자세를 번갈아 바꾼다
   function swing(a) { a.swings += 1; snap(a); }
   function hurt(a, hard) { a.hurtHard = hard; a.idleT = 0; a.entryT = ENTRY; a.landT = 0; if (a.y > 16 || a.vy > 200) a.airHurt = true; snap(a); }
@@ -53,6 +56,7 @@ window.MOTION = (() => {
 
   function frame(a) {
     const s = styleOf(a);
+    if (a.state === "Windup") return { base: a.move === "air" ? [0, 1] : [1, 1], ext: null };
     if (isSwing(a)) {
       const t = a.stateTime, strike = [2, 1], ready = [1, 1];
       if (a.state === "Ultimate" && a.swings === 0) return { base: ready, ext: EXT.taunt };
@@ -82,7 +86,10 @@ window.MOTION = (() => {
   function target(a) {
     const p = { ox: 0, oy: 0, rot: 0, lean: 0, sx: 1, sy: 1, spin: 0, flip: 1 };
     const s = styleOf(a), t = a.stateTime, big = s.form === "heavy";
-    if (isSwing(a)) {
+    if (a.state === "Windup") { // 공격 반대쪽으로 몸을 당긴다. 강공격은 더 크게
+      const w = clamp(t / 0.05, 0.4, 1) * (a.move === "heavy" || a.move === "finish" ? 1.5 : 1);
+      p.ox = -7 * w; p.lean = -0.10 * w; p.sy = 1 - 0.05 * w; p.sx = 1 + 0.03 * w;
+    } else if (isSwing(a)) {
       const k = punch(t, 0.19), odd = a.swings % 2 === 1;
       if (a.state === "Ultimate" && a.swings === 0) { p.lean = -0.12; p.sy = 0.90; p.sx = 1.05; p.ox = -10; }
       else if (big) { p.ox = 20 * k; p.lean = 0.16 * k; p.sy = 1 - 0.10 * k; p.sx = 1 + 0.08 * k; }
@@ -134,7 +141,7 @@ window.MOTION = (() => {
       }
       if (a.recT > 0) p.ox = 5;
     }
-    if (a.landT > 0 && !isSwing(a) && a.state !== "Hurt") { p.sy *= a.landHard ? 0.84 : 0.92; p.sx *= a.landHard ? 1.10 : 1.05; }
+    if (a.landT > 0 && !busy(a) && a.state !== "Hurt") { p.sy *= a.landHard ? 0.84 : 0.92; p.sx *= a.landHard ? 1.10 : 1.05; }
     if (a.skidT > 0 && a.state === "Idle") p.lean -= 0.18 * a.skidT / 0.15;
     return p;
   }
@@ -148,7 +155,7 @@ window.MOTION = (() => {
 
   // 매 60Hz 단계마다 한 명씩. fire(이름, a)로 이펙트와 소리가 필요한 순간을 알린다
   function step(a, dt, active, fire) {
-    const swinging = isSwing(a), ground = a.y <= 4, w = a.was;
+    const swinging = busy(a), ground = a.y <= 4, w = a.was;
     const dec = k => { a[k] = Math.max(0, a[k] - dt); };
     dec("landT"); dec("skidT"); dec("recT"); dec("blockT"); dec("wallT");
 
@@ -202,5 +209,5 @@ window.MOTION = (() => {
     ctx.scale(f * w, 1);
   }
 
-  return { EXT, STYLE, styleOf, init, attack, swing, hurt, block, enter, frame, step, entryOffset, apply, tired };
+  return { EXT, STYLE, styleOf, init, attack, release, swing, hurt, block, enter, frame, step, entryOffset, apply, tired };
 })();

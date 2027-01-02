@@ -6,7 +6,7 @@
 // 2:2에서는 모든 게스트가 호스트에게만 연결되고, 호스트가 서로의 메시지를 전달한다.
 window.NET = (() => {
   // 메시지 형식이나 대전 규칙이 바뀌면 PROTO를 올린다. 버전이 다른 클라이언트끼리는 서로 만나지 않는다.
-  const PROTO = 5;
+  const PROTO = 6;
   const PREFIX = `arcadefight2d-p${PROTO}-`;
   const SLOTS = 4;
   const LOBBY_TIMEOUT_MS = 9000;

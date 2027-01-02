@@ -76,7 +76,6 @@
   let ringFX = [];
   let starbursts = [];
   let beams = [];
-  let skillQueue = []; // 여러 번 때리는 스킬의 남은 타격
   let weather = [];
   let clouds = [];
   let csActive = false, csLines = [], csPos = 0, csChar = 0, csCb = null;
@@ -180,6 +179,7 @@
       mx: 0, bufKind: null, bufT: 0, lunge: 0, lungeAtk: null, gpGuard: false,
       hidden: !!opts.hidden, enraged: false, chargeT: 0, blinkX: 0, patIdx: 0,
       pow: opts.pow || 1, poise: 0, leapT: 0, leapV: 0, zones: null, again: false, aiHits: 0, aiRead: false,
+      swing: null, windCue: false, blockLock: 0, guardWait: 0, // 진행 중인 공격, AI의 공격 예고, 막은 뒤 굳은 시간
       winPose: false, winT: 0, down: false, downT: 0, downRot: 0, downHits: 0,
       scale: opts.scale || (opts.isBoss ? 1.38 : 1.0),
       title: opts.title || ""
@@ -300,7 +300,8 @@
       return { img, sx: mf.base[0] * 256, sy: mf.base[1] * 256, sw: 256, sh: 256 };
     }
     let col = 0, row = 0;
-    if (actor.state === "Idle") { col = Math.floor(actor.stateTime * 3.5) % 2; row = 0; }
+    if (actor.state === "Windup") { col = 1; row = 1; }
+    else if (actor.state === "Idle") { col = Math.floor(actor.stateTime * 3.5) % 2; row = 0; }
     else if (actor.state === "Walk") { const seq = [2, 0, 3]; col = seq[Math.floor(actor.stateTime * 9) % 3]; row = 0; }
     else if (actor.state === "Jump") { col = 0; row = 1; }
     else if (actor.state === "Attack" || actor.state === "Ultimate") { col = actor.stateTime < 0.08 ? 1 : 2; row = 1; }
@@ -389,6 +390,9 @@
     if (save.screenShake !== false) { shakeTime = Math.max(shakeTime, 0.18); shakeMag = Math.max(shakeMag, 9); }
   }
 
+  // 맞거나 막아서 굳은 동안에는 공격, 점프, 대시를 할 수 없다
+  const isLocked = a => a.stun > 0 || a.blockLock > 0;
+
   // Human attack input: turns toward an enemy behind you and buffers early presses
   function tryAttack(a, kind) {
     if (!a || paused || phase !== "Active" || a.hp <= 0) return;
@@ -397,7 +401,7 @@
     if (a.heldBy) { if (kind === "light" && guardKey(a)) breakThrow(a.heldBy, a, true); return; }
     if (kind === "light" && guardKey(a) && a.stun <= 0 && a.y <= 4) { performThrow(a); return; }
     if (kind === "ult" && a.ult < 100) return;
-    if (a.stun > 0 || a.atkCd > 0) { a.bufKind = kind; a.bufT = 0.18; return; }
+    if (isLocked(a) || a.atkCd > 0) { a.bufKind = kind; a.bufT = COMBAT.sec(COMBAT.BUFFER); return; }
     a.bufKind = null; a.bufT = 0;
     if (a.mx === 0) {
       const near = fighters.filter(f => f !== a && f.hp > 0 && f.team !== a.team && Math.abs(f.x - a.x) <= 130);
@@ -407,73 +411,109 @@
   }
 
   // Combat Execution
-  function performAttack(atk, kind) {
-    if (phase !== "Active" || atk.hp <= 0 || atk.stun > 0 || atk.atkCd > 0 || atk.holdVic) return;
+  // quick: 돌진이나 순간이동 끝에 이어지는 공격. 선딜이 짧다
+  function performAttack(atk, kind, quick = false) {
+    if (phase !== "Active" || atk.hp <= 0 || isLocked(atk) || atk.atkCd > 0 || atk.holdVic) return;
     if (kind === "ult" && atk.ult < 100) return;
     netSendAct(atk, kind);
     COMBO.press(kind, atk);
 
     const now = performance.now() / 1000;
     atk.guarding = false;
-    atk.state = kind === "ult" ? "Ultimate" : "Attack";
+    atk.state = kind === "ult" ? "Ultimate" : "Windup"; // 필살기는 기를 모으는 자세가 따로 있다
     atk.stateTime = 0;
-    atk.squashX = 1.18; atk.squashY = 0.88;
-    const inDash = atk.dashTimer > 0;
-
-    const def = atk.monsterKey ? MONSTERS[atk.monsterKey] : getFighterDef(atk.skinId);
-    const vfxCol = def ? def.vfx : "#EEB25C";
+    atk.squashX = 0.94; atk.squashY = 1.05;
+    const vfxCol = vfxOf(atk);
     const skills = atk.monsterKey ? null : SKILLS.get(atk.skinId);
     const skill = kind === "ult" ? (skills || SKILLS.get("Default")).ult : (kind === "heavy" && skills ? skills.heavy : null);
 
-    let hit = null;
     if (kind === "light") {
       atk.lightAt = now;
       if (now > atk.comboReset) atk.comboStep = 0;
       atk.comboStep = (atk.comboStep % 3) + 1;
       atk.comboReset = now + 0.9;
-      atk.atkCd = 0.23;
-      hit = { dmg: 9 + atk.comboStep * 3, range: 108, kbX: 240, kbY: 90, hitSt: 0.045, sh: 5 };
-      if (atk.comboStep === 3) Object.assign(hit, { kbX: 470, kbY: 210, sh: 10, hitSt: 0.062 });
       AUDIO.sfx("Whoosh");
     } else if (kind === "heavy") {
-      atk.atkCd = 0.50;
-      if (!skill) hit = { dmg: 20, range: 118, kbX: 300, kbY: 480 };
       AUDIO.sfx("WhooshHeavy");
       if (atk.isPlayer && tutActive && tutStep === 2) nextTutorialStep();
     } else if (kind === "ult") {
       atk.ult = 0;
-      atk.atkCd = Math.max(0.68, skill.hits[skill.hits.length - 1].at + 0.3);
       chromaFlash = 0.20; superFlash = 0.26;
       AUDIO.sfx("SuperFlash");
       AUDIO.sfx("Ultimate");
       showBanner("SUPER ART!", `${tx(atk.name)} · ${SKILLS.text(skill.name)}`, 0.85);
     }
 
-    spawnParticles(atk.x + atk.facing * 58, atk.y + 72, vfxCol, kind === "ult" ? 26 : 10, kind === "ult" ? 380 : 290);
-    slashFX.push({
-      x: atk.x + atk.facing * 86, y: atk.y + 74, dir: atk.facing,
-      r: kind === "ult" ? 96 : (kind === "heavy" ? 68 : 44 + atk.comboStep * 5),
-      color: vfxCol, life: 0.17, max: 0.17
-    });
-    if (kind === "ult" || kind === "heavy" || atk.comboStep === 3) {
-      ringFX.push({ x: atk.x + atk.facing * 62, y: atk.y + 72, r: 16, maxR: kind === "ult" ? 185 : 100, color: vfxCol, life: 0.24, max: 0.24 });
-    }
-
-    const ms = MOTION.styleOf(atk);
+    const mv = COMBAT.move(kind, atk.comboStep);
+    const startup = quick ? Math.min(COMBAT.QUICK_STARTUP, mv.startup) : (skill && skill.startup) || mv.startup;
+    const hits = skill ? skill.hits : [{ at: 0, dmg: mv.dmg, kbX: mv.knockback[0], kbY: mv.knockback[1] }];
+    atk.atkCd = COMBAT.sec(COMBAT.total(mv, skill ? hits[hits.length - 1].at : 0) + startup - mv.startup);
+    // startup + 1번째 틱에 판정이 시작된다. 그 전까지는 맞으면 끊긴다
+    atk.swing = {
+      kind, mv, skill, vfxCol, startup, t: 0, live: false, from: COMBAT.sec(startup + 1), inDash: atk.dashTimer > 0 || quick,
+      hits: hits.map(h => ({ h, begun: false, until: h.at + COMBAT.sec(mv.active), hit: new Set() }))
+    };
+    atk.windCue = !atk.isPlayer && !atk.isP2Local && !atk.isRemote;
+    if (kind === "ult") atk.invuln = Math.max(atk.invuln, COMBAT.sec(startup + 1)); // 필살기는 선딜 동안 맞지 않는다
     MOTION.attack(atk, kind);
-    Object.assign(slashFX[slashFX.length - 1], { form: ms.form, el: ms.el, up: kind === "heavy" || atk.comboStep === 2 });
-    if (inDash && kind !== "ult") FX.dash(atk);
-    if (ms.form === "heavy" && kind !== "light") FX.smash(atk.x + atk.facing * 78, ms.el);
+
     if (kind === "ult") {
+      const ms = MOTION.styleOf(atk), def = atk.monsterKey ? MONSTERS[atk.monsterKey] : getFighterDef(atk.skinId);
       const def8 = def && def.type === "8frame";
       FX.ult(atk, ms.el, def ? images[def.sheet] : null, def8 ? [0, 0] : [def ? def.col || 0 : 0, 0], atk.name, vfxCol);
       AUDIO.sfx("Charge");
     } else if (kind === "heavy" && atk.move === "heavy") AUDIO.sfx("Uppercut");
-    else if (atk.move === "finish" && ms.form === "fist") AUDIO.sfx("Kick");
+    else if (atk.move === "finish" && MOTION.styleOf(atk).form === "fist") AUDIO.sfx("Kick");
     else if (atk.move === "dash") AUDIO.sfx("Slide");
+  }
 
-    if (skill) startSkill(atk, kind, skill, vfxCol);
-    else strike(atk, kind, hit, vfxCol);
+  const vfxOf = a => { const def = a.monsterKey ? MONSTERS[a.monsterKey] : getFighterDef(a.skinId); return def ? def.vfx : "#EEB25C"; };
+  const inWindup = a => !!a.swing && !a.swing.live;
+  function cancelSwing(a) { a.swing = null; a.windCue = false; }
+
+  // 선딜이 끝나고 판정이 나오는 순간: 팔을 뻗는 그림, 궤적, 기술의 이동
+  function releaseSwing(atk, sw) {
+    const { kind, vfxCol } = sw, step = atk.comboStep, ms = MOTION.styleOf(atk);
+    sw.live = true; atk.windCue = false;
+    atk.state = kind === "ult" ? "Ultimate" : "Attack"; atk.stateTime = 0;
+    atk.squashX = 1.18; atk.squashY = 0.88;
+    if (kind !== "ult") MOTION.release(atk);
+    spawnParticles(atk.x + atk.facing * 58, atk.y + 72, vfxCol, kind === "ult" ? 26 : 10, kind === "ult" ? 380 : 290);
+    slashFX.push({
+      x: atk.x + atk.facing * 86, y: atk.y + 74, dir: atk.facing,
+      r: kind === "ult" ? 96 : (kind === "heavy" ? 68 : 44 + step * 5),
+      color: vfxCol, life: 0.17, max: 0.17, form: ms.form, el: ms.el, up: kind === "heavy" || step === 2
+    });
+    if (kind === "ult" || kind === "heavy" || step === 3) {
+      ringFX.push({ x: atk.x + atk.facing * 62, y: atk.y + 72, r: 16, maxR: kind === "ult" ? 185 : 100, color: vfxCol, life: 0.24, max: 0.24 });
+    }
+    if (sw.inDash && kind !== "ult") FX.dash(atk);
+    if (ms.form === "heavy" && kind !== "light") FX.smash(atk.x + atk.facing * 78, ms.el);
+    if (sw.skill) startSkillMove(atk, kind, sw.skill, vfxCol);
+  }
+
+  // 모두의 판정을 먼저 모은 뒤 한꺼번에 적용한다. 같은 틱에 서로 때리면 둘 다 맞고, 1P라서 먼저 맞히는 일이 없다
+  function stepSwings(dt) {
+    const landed = [];
+    for (const a of fighters) {
+      const sw = a.swing;
+      if (!sw) continue;
+      if (phase !== "Active" || a.hp <= 0 || a.stun > 0 || a.heldBy) { cancelSwing(a); continue; } // 맞거나 쓰러지면 끊긴다
+      sw.t += dt;
+      if (!sw.live) { if (sw.t < sw.from) continue; releaseSwing(a, sw); }
+      const t = sw.t - sw.from;
+      let left = false;
+      for (const s of sw.hits) {
+        if (t < s.h.at) { left = true; continue; }
+        if (!s.begun) { s.begun = true; beginHit(a, sw, s); }
+        else if (t > s.until) continue;
+        left = true;
+        if (net && !net.host) continue; // 온라인 판정은 호스트만 하고, 게스트는 결과를 받아 재생한다
+        for (const vic of findVictims(a, sw, s)) { s.hit.add(vic); landed.push([a, vic, hitOptions(a, vic, sw, s.h)]); }
+      }
+      if (!left) cancelSwing(a);
+    }
+    for (const [a, vic, o] of landed) if (vic.hp > 0) resolveHit(a, vic, o);
   }
 
   // 파이터별 데미지 배율은 사람이 조작할 때만 적용한다. AI는 적과 아군 모두 난이도의 배율을 쓰고,
@@ -496,7 +536,7 @@
     return best;
   }
 
-  function startSkill(atk, kind, skill, vfxCol) {
+  function startSkillMove(atk, kind, skill, vfxCol) {
     const mv = skill.move;
     if (mv && mv.type === "lunge") {
       atk.dashTimer = mv.time; atk.vx = atk.facing * mv.spd;
@@ -521,26 +561,6 @@
         if (net && atk.isPlayer) { net.warpSeq = net.actSeq; net.hist.clear(); }
       }
     }
-    for (const h of skill.hits) {
-      if (h.at <= 0) strike(atk, kind, h, vfxCol);
-      else skillQueue.push({ t: h.at, atk, kind, h, vfxCol });
-    }
-  }
-
-  function stepSkillQueue(dt) {
-    if (skillQueue.length === 0) return;
-    const due = [];
-    skillQueue = skillQueue.filter(q => {
-      if (phase !== "Active" || q.atk.hp <= 0 || q.atk.stun > 0) return false; // 맞거나 쓰러지면 끊긴다
-      q.t -= dt;
-      if (q.t <= 0) due.push(q);
-      return q.t > 0;
-    });
-    for (const q of due) {
-      q.atk.state = q.kind === "ult" ? "Ultimate" : "Attack"; q.atk.stateTime = 0.08;
-      AUDIO.sfx("WhooshHeavy");
-      strike(q.atk, q.kind, q.h, q.vfxCol);
-    }
   }
 
   const FX_SOUND = { beam: "Beam", pillar: "Flame", bolt: "Bolt", ice: "Ice", slash: "Slash", cross: "Slash" };
@@ -562,28 +582,31 @@
     }
   }
 
-  function strike(atk, kind, h, vfxCol) {
-    const seekFoe = h.seek ? nearestFoe(atk, h.range) : null;
-    if (kind === "ult") MOTION.swing(atk);
-    if (h.fx) strikeFx(atk, h, seekFoe, vfxCol);
+  // 타격 하나가 시작되는 순간의 연출
+  function beginHit(atk, sw, s) {
+    const h = s.h;
+    if (h.at > 0) { atk.state = sw.kind === "ult" ? "Ultimate" : "Attack"; atk.stateTime = 0.08; AUDIO.sfx("WhooshHeavy"); }
+    s.foe = h.seek ? nearestFoe(atk, h.range) : null;
+    if (sw.kind === "ult") MOTION.swing(atk);
+    if (h.fx) strikeFx(atk, h, s.foe, sw.vfxCol);
+  }
 
-    if (net && !net.host) return; // 온라인 판정은 호스트만 하고, 게스트는 결과를 받아 재생한다
-    const back = h.back || 26;
-    for (const vic of fighters) {
-      if (vic === atk || vic.hp <= 0) continue;
-      if (vic.team === atk.team && !vic.isDummy) continue;
-      const dx = (vic.x - atk.x) * atk.facing;
-      if (h.seek ? vic !== seekFoe : (dx < -back || dx > h.range || Math.abs(vic.y - atk.y) > 130)) continue;
-      if (vic.invuln > 0) continue;
+  function findVictims(atk, sw, s) {
+    const box = s.h.seek ? null : COMBAT.hitbox(atk, sw.mv, s.h);
+    return fighters.filter(vic => vic !== atk && vic.hp > 0 && vic.invuln <= 0 && !s.hit.has(vic) && (vic.team !== atk.team || vic.isDummy) &&
+      (box ? COMBAT.overlap(box, COMBAT.hurtbox(vic)) : vic === s.foe));
+  }
 
-      const o = {
-        dmg: Math.round(h.dmg * damagePower(atk)), kbX: h.kbX, kbY: h.kbY, breaksGuard: kind !== "light",
-        hitSt: h.hitSt || (kind === "ult" ? (h.dmg < 20 ? 0.05 : 0.095) : 0.068), sh: h.sh || (kind === "ult" ? 18 : 12), kind, vfxCol
-      };
-      if (h.pull) o.kbX = Math.round((72 - dx) * 9.6); // 바로 앞까지 끌어온다
-      for (const k of ["freeze", "slow", "burn", "drain", "unblock"]) if (h[k]) o[k] = h[k];
-      resolveHit(atk, vic, o);
-    }
+  function hitOptions(atk, vic, sw, h) {
+    const { kind, mv } = sw;
+    const o = {
+      dmg: Math.round(h.dmg * damagePower(atk)), kbX: h.kbX, kbY: h.kbY, breaksGuard: kind !== "light",
+      hitSt: COMBAT.sec(mv.hitstopMulti && h.dmg < 20 ? mv.hitstopMulti : mv.hitstop), sh: mv.shake, kind, vfxCol: sw.vfxCol,
+      stun: COMBAT.sec(mv.hitstun), lock: COMBAT.sec(mv.blockstun)
+    };
+    if (h.pull) o.kbX = Math.round((72 - (vic.x - atk.x) * atk.facing) * 9.6); // 바로 앞까지 끌어온다
+    for (const k of ["freeze", "slow", "burn", "drain", "unblock"]) if (h[k]) o[k] = h[k];
+    return o;
   }
 
   function clearStatus(f) { f.frozen = 0; f.slow = 0; f.burn = 0; f.burnAcc = 0; }
@@ -624,9 +647,10 @@
         // PERFECT PARRY!
         vic.parryCd = now + 0.55;
         vic.ult = Math.min(100, vic.ult + 28);
-        atk.stun = 0.80; atk.state = "Hurt"; atk.stateTime = 0;
+        atk.stun = COMBAT.sec(COMBAT.PARRY.stun); atk.state = "Hurt"; atk.stateTime = 0;
+        cancelSwing(atk); atk.aiTele = 0; atk.aiPat = null; atk.aiChain = 0; atk.again = false;
         atk.vx = -atk.facing * 340;
-        hitstop = 0.085; shakeTime = 0.22; shakeMag = 13; chromaFlash = 0.14;
+        hitstop = COMBAT.sec(COMBAT.PARRY.hitstop); shakeTime = 0.22; shakeMag = COMBAT.PARRY.shake; chromaFlash = 0.14;
         AUDIO.sfx("Parry");
         spawnStarburst(hitX, hitY, "#A8F4FF", 78, 8);
         FX.parry(hitX, hitY); MOTION.hurt(atk, true);
@@ -643,13 +667,14 @@
         return;
       }
       if (o.breaksGuard) {
-        vic.guarding = false; vic.stun = 0.85;
+        vic.guarding = false; vic.stun = COMBAT.sec(COMBAT.GUARD_BREAK_STUN);
         AUDIO.sfx("GuardBreak");
         FX.shatter(hitX, hitY);
         spawnStarburst(hitX, hitY, "#EEB25C", 64, 6);
         addPopup(hitX, hitY, "GUARD BREAK!", "#EEB25C", true);
       } else {
-        const reduced = Math.max(1, Math.round(o.dmg * 0.25));
+        const reduced = Math.max(1, Math.round(o.dmg * COMBAT.CHIP));
+        vic.blockLock = o.lock || 0;
         vic.hp = Math.max(0, vic.hp - reduced);
         STATS.guard(atk, vic, reduced);
         vic.vx = atk.facing * o.kbX * 0.35;
@@ -665,23 +690,25 @@
     // Hidden boss has super armor: only a parry can stagger it
     const armor = vic.hidden ? { stun: vic.stun, state: vic.state, stateTime: vic.stateTime, vx: vic.vx, vy: vic.vy } : null;
     const isCrit = o.roll.crit;
-    const finalDmg = Math.max(1, Math.round((isCrit ? Math.round(o.dmg * 1.45) : o.dmg) * (passiveOf(vic).guard || 1)));
+    const finalDmg = Math.max(1, Math.round((isCrit ? Math.round(o.dmg * COMBAT.CRIT.mult) : o.dmg) * (passiveOf(vic).guard || 1)));
     COMBO.hit(o.kind, atk, vic);
     vic.hp = Math.max(0, vic.hp - finalDmg);
     STATS.hit(atk, vic, finalDmg, o.kind, isCrit);
     AUDIO.sfx(o.kind === "light" ? "PunchLight" : "PunchHeavy");
     vic.flash = 0.13;
     // Bosses always shrug off light hits, golems do while winding up; heavies still interrupt golems
-    const armored = o.kind === "light" && vic.hp > 0 && (vic.isBoss || (vic.monsterKey === "EnemyMelee" && vic.aiTele > 0));
+    const armored = o.kind === "light" && vic.hp > 0 && (vic.isBoss || (vic.monsterKey === "EnemyMelee" && (vic.aiTele > 0 || inWindup(vic))));
     // 보스는 기술을 준비하는 동안과 한 번 휘청인 직후에는 강공격으로 끊기지 않는다 (패링과 필살기에는 휘청인다)
-    const held = o.kind === "heavy" && !o.freeze && vic.isBoss && !vic.hidden && vic.hp > 0 && (vic.aiTele > 0 || vic.leapT > 0 || vic.poise > 0);
+    const held = o.kind === "heavy" && !o.freeze && vic.isBoss && !vic.hidden && vic.hp > 0 && (vic.aiTele > 0 || inWindup(vic) || vic.leapT > 0 || vic.poise > 0);
     if (!armored && !held) {
       if (vic.isBoss) { vic.poise = BOSS_POISE; vic.leapT = 0; }
       vic.vx = atk.facing * o.kbX * (isCrit ? 1.18 : 1);
       // Air-juggle boost if opponent is already airborne!
       if (vic.y > 16) vic.vy = Math.max(vic.vy, 340);
       if (o.kbY > 0) vic.vy = Math.max(vic.vy, vic.isBoss ? o.kbY * 0.4 : o.kbY);
-      vic.stun = o.freeze || (o.kind === "throw" ? 0.5 : (o.kind === "heavy" || o.kind === "ult" ? 0.38 : 0.22));
+      vic.stun = o.freeze || o.stun || COMBAT.sec(COMBAT.MOVES[o.kind === "heavy" ? "heavy" : "light1"].hitstun);
+      cancelSwing(vic); vic.blockLock = 0;
+      vic.atkCd = Math.min(vic.atkCd, vic.stun); // 끊긴 공격의 후딜은 남지 않는다
       if (o.kind === "throw") vic.invuln = 0.55; // 던져진 뒤에는 잠깐 추가 공격을 받지 않는다
       vic.frozen = o.freeze || 0;
       vic.state = "Hurt"; vic.stateTime = 0;
@@ -706,7 +733,7 @@
     }
 
     if (isCrit) AUDIO.sfx("Crit");
-    hitstop = isCrit ? Math.max(o.hitSt, 0.078) : o.hitSt;
+    hitstop = isCrit ? Math.max(o.hitSt, COMBAT.sec(COMBAT.CRIT.minHitstop)) : o.hitSt;
     shakeTime = save.screenShake === false ? 0 : (isCrit ? 0.24 : 0.16);
     shakeMag = save.screenShake === false ? 0 : (isCrit ? o.sh + 6 : o.sh);
     if (save.hitFlash !== false && (isCrit || o.kind === "heavy" || o.kind === "ult")) chromaFlash = 0.12;
@@ -762,12 +789,13 @@
   // ---- 잡기 ----------------------------------------------------------------
   // 가드를 누른 채 평타. 가드와 패링을 뚫지만 닿기까지 시간이 걸려 공격, 점프, 대시에는 진다.
   // 잡힌 쪽은 던져지기 전에 같은 키를 누르면 풀 수 있다. 온라인에서는 호스트가 잡기와 풀기를 정한다.
-  const GRAB = { start: 0.10, range: 92, hold: 0.32, dmg: 18, whiff: 0.55 };
+  const GRAB = { start: COMBAT.sec(COMBAT.THROW.startup), range: COMBAT.THROW.range, hold: COMBAT.sec(COMBAT.THROW.hold), dmg: COMBAT.THROW.dmg, whiff: COMBAT.sec(COMBAT.THROW.whiff), rest: COMBAT.sec(COMBAT.THROW.recovery) };
   const guardKey = a => (a.isPlayer ? held("p1", "guard") || touchActs.guard : !!a.isP2Local && held("p2", "guard")) || a.gpGuard;
 
   function performThrow(a) {
-    if (paused || phase !== "Active" || a.hp <= 0 || a.stun > 0 || a.atkCd > 0 || a.y > 4 || a.holdVic || a.grabT > 0) return;
+    if (paused || phase !== "Active" || a.hp <= 0 || isLocked(a) || a.atkCd > 0 || a.y > 4 || a.holdVic || a.grabT > 0) return;
     netSendAct(a, "throw");
+    cancelSwing(a);
     a.guarding = false; a.bufT = 0; a.lunge = 0; a.dashTimer = 0;
     a.state = "Attack"; a.stateTime = 0; a.atkCd = GRAB.whiff; a.grabT = GRAB.start;
     a.squashX = 1.12; a.squashY = 0.92;
@@ -786,7 +814,7 @@
   }
   function startHold(a, v) {
     const human = v.isPlayer || v.isP2Local || v.isRemote;
-    a.grabT = 0; a.holdVic = v; v.heldBy = a; v.grabT = 0;
+    a.grabT = 0; a.holdVic = v; v.heldBy = a; v.grabT = 0; cancelSwing(v); v.blockLock = 0;
     a.holdT = GRAB.hold + (net && (v.isRemote || (v.isPlayer && !net.host)) ? Math.min(0.2, NET.getRtt() / 1000) : 0);
     a.vx = v.vx = 0;
     v.guarding = false; v.aiGuard = 0; v.aiTele = 0; v.aiPat = null; v.lunge = 0; v.lungeAtk = null; v.dashTimer = 0; v.bufT = 0;
@@ -819,10 +847,10 @@
     releaseHold(a);
     if (mx * a.facing < 0) { a.facing *= -1; if (a.rem) a.rem.facing = a.facing; } // 반대쪽을 누르고 있으면 뒤로 던진다
     v.stun = 0; v.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x + a.facing * 44));
-    a.state = "Attack"; a.stateTime = 0; a.atkCd = 0.38;
+    a.state = "Attack"; a.stateTime = 0; a.atkCd = GRAB.rest;
     MOTION.attack(a, "toss");
     const def = a.monsterKey ? MONSTERS[a.monsterKey] : getFighterDef(a.skinId);
-    resolveHit(a, v, { dmg: Math.round(GRAB.dmg * damagePower(a)), kbX: 1000, kbY: 380, hitSt: 0.08, sh: 14, kind: "throw", vfxCol: def ? def.vfx : "#EEB25C" });
+    resolveHit(a, v, { dmg: Math.round(GRAB.dmg * damagePower(a)), kbX: COMBAT.THROW.knockback[0], kbY: COMBAT.THROW.knockback[1], hitSt: COMBAT.sec(COMBAT.THROW.hitstop), sh: COMBAT.THROW.shake, stun: COMBAT.sec(COMBAT.THROW.hitstun), kind: "throw", vfxCol: def ? def.vfx : "#EEB25C" });
   }
   function stepThrows(dt) {
     for (const a of fighters) {
@@ -854,7 +882,7 @@
   }
 
   function doJump(a) {
-    if (paused || phase !== "Active" || a.hp <= 0 || a.stun > 0 || a.holdVic || a.grabT > 0 || a.jumpsUsed >= 2) return;
+    if (paused || phase !== "Active" || a.hp <= 0 || isLocked(a) || a.holdVic || a.grabT > 0 || a.jumpsUsed >= 2) return;
     netSendAct(a, "jump");
     COMBO.jump(a);
     if (tutActive && tutStep === 0 && a.isPlayer) {
@@ -874,7 +902,7 @@
   }
 
   function doDash(a) {
-    if (paused || phase !== "Active" || a.hp <= 0 || a.stun > 0 || a.dashCd > 0 || a.holdVic || a.grabT > 0) return;
+    if (paused || phase !== "Active" || a.hp <= 0 || isLocked(a) || a.dashCd > 0 || a.holdVic || a.grabT > 0) return;
     netSendAct(a, "dash");
     COMBO.dash(a);
     if (tutActive && tutStep === 2 && a.isPlayer) nextTutorialStep();
@@ -892,6 +920,7 @@
       const now = performance.now() / 1000;
       // 두 키를 함께 눌렀는데 평타가 한발 먼저 들어온 경우도 잡기로 본다
       if ((a.isPlayer || a.isP2Local) && now - a.lightAt < 0.07 && a.y <= 4) { a.lightAt = 0; a.atkCd = 0; performThrow(a); return; }
+      if (a.swing) { a.guardWait = now; return; } // 공격이 나가는 동안 누른 가드는 판정이 끝나면 올라간다
       a.guarding = true;
       a.guardStart = now;
       if (a.isPlayer && tutActive && tutStep === 3) nextTutorialStep();
@@ -955,7 +984,7 @@
     GIMMICK.reset();
     hideWinQuote();
     fighters = []; particles = []; popups = []; telegraphs = []; drops = [];
-    afterimages = []; slashFX = []; ringFX = []; starbursts = []; beams = []; skillQueue = []; FX.clear();
+    afterimages = []; slashFX = []; ringFX = []; starbursts = []; beams = []; FX.clear();
     comboCount = 0; comboTimer = 0; slowMo = 0; hitstop = 0; shakeTime = 0; chromaFlash = 0; superFlash = 0; camZoom = 1;
     document.getElementById("combo-box").style.display = "none";
     document.getElementById("vs-overlay").classList.remove("open");
@@ -1555,9 +1584,9 @@
     document.getElementById("vs-overlay").classList.remove("open");
     roundTimer = 99; timerAcc = 0;
     document.getElementById("timer-val").textContent = "99";
-    winFocus = null; skillQueue = [];
+    winFocus = null;
     GIMMICK.reset();
-    for (const f of fighters) { clearStatus(f); MOTION.enter(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.guarding = false; f.lunge = 0; f.lungeAtk = null; f.bufT = 0; f.grabT = 0; f.holdVic = f.heldBy = null; f.aiTele = 0; f.aiGuard = 0; f.aiChain = 0; f.aiPunish = false; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.homeX; f.facing = f.team === "A" ? 1 : -1; }
+    for (const f of fighters) { clearStatus(f); cancelSwing(f); f.blockLock = 0; MOTION.enter(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.guarding = false; f.lunge = 0; f.lungeAtk = null; f.bufT = 0; f.grabT = 0; f.holdVic = f.heldBy = null; f.aiTele = 0; f.aiGuard = 0; f.aiChain = 0; f.aiPunish = false; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.homeX; f.facing = f.team === "A" ? 1 : -1; }
     if (net) net.hist.clear();
     snapCamera();
     phase = "Active"; AUDIO.sfx("Fight"); AUDIO.say("Fight"); showBanner(`ROUND ${p1Wins + p2Wins + 1}`, "FIGHT!", 1.1);
@@ -1686,6 +1715,41 @@
   window.demoOutro = demoOutro;
   window.addEventListener("keydown", e => { if (e.code === "F8" && !e.repeat && !CONTROLS.used("F8") && !LOBBY.busy()) { e.preventDefault(); demoOutro(); } });
 
+  // ---- 판정 표시 (혼자 연습과 콤보 도전에서만) ---------------------------------
+  // 파랑 피격 박스, 노랑 선딜(곧 나올 공격 박스), 빨강 지금 맞는 공격 박스. 1P 머리 위에는 마지막 공격의 프레임을 적는다
+  const canShowBoxes = () => !!save.showBoxes && !net && !REPLAY.on && (mode === "Combo" || (mode === "Lobby" && LOBBY.training()));
+  let lastSwing = null;
+  function drawBoxes() {
+    const rect = ([x0, x1, y0, y1], color, fill) => {
+      ctx.strokeStyle = color; ctx.fillStyle = fill; ctx.lineWidth = 2;
+      ctx.fillRect(x0 - camX, -y1, x1 - x0, y1 - y0); ctx.strokeRect(x0 - camX, -y1, x1 - x0, y1 - y0);
+    };
+    for (const a of fighters) {
+      if (a.hp <= 0) continue;
+      rect(COMBAT.hurtbox(a), "#5FC8FF", a.invuln > 0 ? "rgba(255,255,255,0.25)" : "rgba(95,200,255,0.16)");
+      const sw = a.swing;
+      if (!sw) continue;
+      if (a.isPlayer) lastSwing = sw;
+      const t = sw.t - sw.from, s = sw.live ? sw.hits.find(q => q.begun && t <= q.until) : sw.hits[0];
+      if (s && !s.h.seek) rect(COMBAT.hitbox(a, sw.mv, s.h), sw.live ? "#FF4A4A" : "#FFD34A", sw.live ? "rgba(255,74,74,0.34)" : "rgba(255,211,74,0.14)");
+    }
+    const me = fighters.find(f => f.isPlayer);
+    if (!me || !lastSwing) return;
+    const { mv, startup, hits, kind } = lastSwing, last = Math.round(hits[hits.length - 1].h.at * COMBAT.FPS);
+    const rest = COMBAT.total(mv, last / COMBAT.FPS) - mv.startup - last - mv.active, sign = n => (n > 0 ? `+${n}` : String(n));
+    const gain = stun => stun - mv.active - rest;
+    const text = t("boxInfo").replace("{0}", startup).replace("{1}", mv.active).replace("{2}", rest).replace("{3}", sign(gain(mv.hitstun)))
+      .replace("{4}", kind === "light" ? sign(gain(mv.blockstun)) : "GUARD BREAK");
+    ctx.font = I18N.cf(15); ctx.textAlign = "center";
+    const x = me.x - camX, y = -me.y - 250, w = ctx.measureText(text).width + 20;
+    ctx.fillStyle = "rgba(18,13,24,0.82)"; ctx.fillRect(x - w / 2, y - 18, w, 26);
+    ctx.fillStyle = "#ECF4E4"; ctx.fillText(text, x, y);
+  }
+  window.addEventListener("keydown", e => {
+    if (e.code !== "F7" || e.repeat || CONTROLS.used("F7") || !(mode === "Combo" || (mode === "Lobby" && LOBBY.training()))) return;
+    e.preventDefault(); save.showBoxes = !save.showBoxes; store.save(); AUDIO.sfx("Click");
+  });
+
   // Fixed-Timestep 60Hz Update
   function step(dt) {
     if (superFlash > 0) superFlash = Math.max(0, superFlash - dt);
@@ -1754,7 +1818,7 @@
 
     if (net) netTick();
 
-    stepSkillQueue(simDt);
+    stepSwings(simDt);
     stepThrows(simDt);
     GIMMICK.step(simDt);
     COMBO.tick(simDt);
@@ -1769,6 +1833,7 @@
       a.dashCd = Math.max(0, a.dashCd - simDt);
       a.invuln = Math.max(0, a.invuln - simDt);
       a.stun = Math.max(0, a.stun - simDt);
+      a.blockLock = Math.max(0, a.blockLock - simDt);
       a.poise = Math.max(0, a.poise - simDt);
       a.flash = Math.max(0, a.flash - simDt);
       stepStatus(a, simDt);
@@ -1791,9 +1856,13 @@
         const gpX = pollGamepad(a, a.isPlayer ? 0 : 1); if (gpX !== 0) mx = gpX;
         if (a.isPlayer) mx = LOBBY.steer(COMBO.steer(mx));
         a.mx = mx;
+        if (a.guardWait && !a.swing) {
+          const at = a.guardWait; a.guardWait = 0;
+          if (guardKey(a)) { startGuard(a); if (a.guarding) a.guardStart = at; }
+        }
         if (a.bufT > 0) {
           a.bufT -= simDt;
-          if (a.stun <= 0 && a.atkCd <= 0) tryAttack(a, a.bufKind);
+          if (!isLocked(a) && a.atkCd <= 0) tryAttack(a, a.bufKind);
         }
       }
 
@@ -1802,7 +1871,7 @@
         if (Math.random() < 0.6) pushAfterimage(a);
         if (a.lungeAtk) {
           const touching = fighters.some(f => f.team !== a.team && f.hp > 0 && (f.x - a.x) * a.facing > 0 && Math.abs(f.x - a.x) < 80);
-          if (touching || a.lunge <= 0) { const k = a.lungeAtk; a.lungeAtk = null; a.lunge = 0; a.vx *= 0.3; performAttack(a, k); }
+          if (touching || a.lunge <= 0) { const k = a.lungeAtk; a.lungeAtk = null; a.lunge = 0; a.vx *= 0.3; performAttack(a, k, true); }
         }
       } else if (a.dashTimer > 0) {
         a.dashTimer -= simDt;
@@ -1820,7 +1889,7 @@
           else {
             a.vx = mx * MOVE_SPD * swingSlow(a);
             if (mx !== 0) {
-              a.facing = mx > 0 ? 1 : -1;
+              if (!a.swing) a.facing = mx > 0 ? 1 : -1; // 공격이 나가는 동안에는 돌아서지 않는다
               if (tutActive && tutStep === 0 && !tutMoved) {
                 tutMoved = true;
                 updateTutorialUI();
@@ -1832,12 +1901,14 @@
           if (a.guarding) a.vx *= 0.7;
           else {
             a.vx = a.mx * MOVE_SPD * swingSlow(a);
-            if (a.mx !== 0) a.facing = a.mx > 0 ? 1 : -1;
+            if (a.mx !== 0 && !a.swing) a.facing = a.mx > 0 ? 1 : -1;
           }
         } else if (a.isRemote) {
           stepRemote(a);
         } else if (!a.isDummy && !a.npc && (a.leapT > 0 || !GIMMICK.steerAI(a))) {
+          const facing = a.facing, swing = a.swing;
           updateAI(a, simDt);
+          if (swing && a.swing === swing) a.facing = facing;
         }
         if (a.slow > 0) a.vx *= 0.55;
       } else {
@@ -1879,6 +1950,7 @@
         spawnVictoryFX(a, victoryPose(a).fx);
       } else if (a.winPose && a.y <= 4 && slowMo <= 0) { a.state = "Victory"; a.stateTime = 0; a.winT = 0; a.stun = 0; a.somersault = 0; }
       else if (a.stun > 0) a.state = "Hurt";
+      else if (inWindup(a)) { /* keep */ }
       else if ((a.state === "Attack" || a.state === "Ultimate") && a.stateTime < 0.28) { /* keep */ }
       else if (a.y > 4) a.state = "Jump";
       else if (Math.abs(a.vx) > 25) { if (a.state !== "Walk") { a.state = "Walk"; a.stateTime = 0; } }
@@ -1996,7 +2068,7 @@
           else nextWave(`+${reward} C`);
         }
       } else if ((aliveA.length === 0 || aliveB.length === 0) && (!net || net.host)) {
-        resolveRoundEnd(aliveA.length > 0, false);
+        resolveRoundEnd(aliveA.length || aliveB.length ? aliveA.length > 0 : null, false); // 함께 쓰러지면 무승부로 다시 한다
       }
     }
 
@@ -2057,7 +2129,7 @@
 
   // Attacking on the ground costs some walk speed so swings don't slide
   function swingSlow(a) {
-    return a.y <= 4 && (a.state === "Attack" || a.state === "Ultimate") && a.stateTime < 0.18 ? 0.45 : 1;
+    return a.y <= 4 && (inWindup(a) || a.state === "Attack" || a.state === "Ultimate") && a.stateTime < 0.18 ? 0.45 : 1;
   }
 
   // 걷거나 밀려나는 동안에는 서로 지나갈 수 있고, 둘 다 멈춰 겹쳐 있을 때만 살며시 벌어진다
@@ -2085,20 +2157,23 @@
     fighters.forEach((a, i) => {
       const foe = fighters[1 - i];
       if (!(a.isPlayer || a.isP2Local) || a.hp <= 0 || foe.hp <= 0) return;
-      if (a.mx !== 0 || a.y > 4 || a.stun > 0 || a.dashTimer > 0 || a.lunge > 0 || a.state === "Attack" || a.state === "Ultimate") return;
+      if (a.mx !== 0 || a.y > 4 || a.stun > 0 || a.dashTimer > 0 || a.lunge > 0 || a.swing || a.state === "Attack" || a.state === "Ultimate") return;
       if (Math.abs(foe.x - a.x) > 8) a.facing = foe.x > a.x ? 1 : -1;
     });
   }
 
   // mult 이동 속도와 보스 주기, cd 공격 간격(작을수록 자주), dmg AI의 데미지 배율, react/counter 맞은 직후 막거나 되받아칠 확률,
   // punish 상대가 굳었거나 계속 막고 있을 때 바로 알맞게 공격할 확률, grab 막고 있는 상대를 강공격 대신 잡을 확률, tech 잡기를 풀 확률
-  // rush 대시로 파고들어 치는 빈도(초당), anti 뛰어드는 상대를 올려칠 확률, finish 연타를 강공격으로 끝낼 확률, link 연타 간격(초, 평타 쿨타임 0.23보다 길어야 이어진다),
+  // rush 대시로 파고들어 치는 빈도(초당), anti 뛰어드는 상대를 올려칠 확률, finish 연타를 강공격으로 끝낼 확률, link 연타 간격(초, 앞 공격의 후딜보다 짧으면 후딜이 끝나자마자 이어진다),
   // whiff 빗나간 강공격을 벌할 확률, boss 보스의 공격 주기, warn 보스 경고 시간(초), mob 골렘과 고블린의 데미지 배율
   const AI_LEVELS = {
     easy:   { mult: 0.90, cd: 1.00, dmg: 1.0,  tele: 0.28, guard: 0.12, heavy: 0.16, chain: 0.3,  dash: 0.5, react: 0.28, counter: 0.16, punish: 0.25, jump: 0.15, ultTele: 0.44, parry: 0,    grab: 0.08, tech: 0.10, crowd: 1, rush: 0.15, anti: 0.1,  finish: 0.1,  link: 0.27, whiff: 0.1,  boss: 0.85, warn: 0.68, mob: 0.95 },
-    normal: { mult: 1.12, cd: 0.52, dmg: 1.18, tele: 0.19, guard: 0.20, heavy: 0.24, chain: 0.75, dash: 1.4, react: 0.54, counter: 0.36, punish: 0.6,  jump: 0.30, ultTele: 0.32, parry: 0.22, grab: 0.35, tech: 0.30, crowd: 2, rush: 0.8,  anti: 0.4,  finish: 0.35, link: 0.25, whiff: 0.45, boss: 1.04, warn: 0.60, mob: 0.92 },
-    hard:   { mult: 1.30, cd: 0.38, dmg: 1.28, tele: 0.14, guard: 0.26, heavy: 0.28, chain: 0.9,  dash: 2.2, react: 0.62, counter: 0.38, punish: 0.95,  jump: 0.45, ultTele: 0.25, parry: 0.45, grab: 0.45, tech: 0.55, crowd: 3, rush: 1.6,  anti: 0.75, finish: 0.6,  link: 0.24, whiff: 0.8,  boss: 1.25, warn: 0.51, mob: 1.1 }
+    normal: { mult: 1.12, cd: 0.52, dmg: 1.18, tele: 0.17, guard: 0.20, heavy: 0.24, chain: 0.75, dash: 1.4, react: 0.46, counter: 0.46, punish: 0.6,  jump: 0.30, ultTele: 0.32, parry: 0.22, grab: 0.35, tech: 0.30, crowd: 2, rush: 0.8,  anti: 0.4,  finish: 0.35, link: 0.23, whiff: 0.45, boss: 1.04, warn: 0.60, mob: 0.92 },
+    hard:   { mult: 1.30, cd: 0.38, dmg: 1.28, tele: 0.12, guard: 0.26, heavy: 0.28, chain: 0.9,  dash: 2.2, react: 0.50, counter: 0.48, punish: 0.95,  jump: 0.45, ultTele: 0.25, parry: 0.45, grab: 0.45, tech: 0.55, crowd: 3, rush: 1.6,  anti: 0.75, finish: 0.6,  link: 0.23, whiff: 0.8,  boss: 1.25, warn: 0.51, mob: 1.1 }
   };
+  // AI는 선딜만큼 먼저 움직인다. 예고부터 맞기까지의 시간(tele, warn)이 난이도 표의 값과 같게 유지된다
+  const AI_LEAD = { Light: COMBAT.sec(COMBAT.MOVES.light1.startup), Heavy: COMBAT.sec(COMBAT.MOVES.heavy.startup), Slam: COMBAT.sec(COMBAT.MOVES.heavy.startup), Ult: COMBAT.sec(COMBAT.MOVES.ult.startup) };
+  const aiLead = pat => AI_LEAD[pat] || 0;
   const aiLevel = () => AI_LEVELS[save.aiDifficulty] || AI_LEVELS.normal;
 
   // 스토리는 뒤로 갈수록 상대의 체력과 데미지가 오른다 (주인공도 동료가 늘면 체력이 오른다).
@@ -2135,13 +2210,14 @@
       a.chargeT -= dt;
       a.vx = a.facing * 900;
       pushAfterimage(a);
-      if (Math.abs(foe.x - a.x) < 84 && foe.y <= 60) { a.chargeT = 0; a.vx = 0; performAttack(a, "heavy"); }
+      if (Math.abs(foe.x - a.x) < 84 && foe.y <= 60) { a.chargeT = 0; a.vx = 0; performAttack(a, "heavy", true); }
       return;
     }
 
     if (a.aiTele > 0) {
       a.vx = 0; a.aiTele -= dt;
-      if (a.aiTele > 0) return;
+      if (a.aiTele > aiLead(a.aiPat)) return;
+      a.aiTele = 0;
       const pat = a.aiPat; a.aiPat = null;
       if (pat === "Slam") performAttack(a, "heavy");
       else if (pat === "Ult") performAttack(a, "ult");
@@ -2151,7 +2227,7 @@
         spawnParticles(a.x, 90, "#B67CFF", 20, 320);
         pushAfterimage(a);
         a.x = a.blinkX; a.facing = foe.x >= a.x ? 1 : -1; a.invuln = 0.12;
-        performAttack(a, "heavy");
+        performAttack(a, "heavy", true);
       } else if (pat === "Nova") {
         AUDIO.sfx("Explosion");
         a.state = "Ultimate"; a.stateTime = 0;
@@ -2286,7 +2362,8 @@
     }
     if (a.aiTele > 0) {
       a.vx = 0; a.aiTele -= dt;
-      if (a.aiTele > 0) return;
+      if (a.aiTele > aiLead(a.aiPat)) return;
+      a.aiTele = 0;
       const pat = a.aiPat; a.aiPat = null;
       bossRelease(a, def, pat, foe);
       // 화가 나면 내려치기를 이어서 한 번 더 한다. 패링당하면 이어지지 않는다
@@ -2318,6 +2395,7 @@
       if (d < bestD) { bestD = d; best = f; }
     }
     if (!best) { a.vx = 0; a.guarding = false; return; }
+    if (inWindup(a)) { a.vx = 0; a.aiCd -= dt; if (a.aiTele > 0) a.aiTele -= dt; return; } // 선딜 동안에는 따라가거나 돌아서지 않는다
     if (a.hidden) { updateHiddenBoss(a, best, bestD, dt); return; }
     if (a.isBoss && BOSSES[a.monsterKey]) { updateBoss(a, BOSSES[a.monsterKey], best, bestD, dt); return; }
     const lv = aiLevel();
@@ -2347,7 +2425,8 @@
 
     if (a.aiTele > 0) {
       a.vx = 0; a.aiTele -= dt;
-      if (a.aiTele <= 0) {
+      if (a.aiTele <= aiLead(a.aiPat || "Light")) {
+        a.aiTele = 0;
         const pat = a.aiPat;
         a.aiPat = null;
         if (pat === "Pounce") { a.vx = a.facing * 680; a.lunge = 0.24; a.lungeAtk = "light"; AUDIO.sfx("Dash"); }
@@ -2356,8 +2435,9 @@
         else {
           performAttack(a, pat === "Heavy" ? "heavy" : "light");
           if (a.aiChain > 0 && bestD < 130 && a.stun <= 0) {
-            a.aiChain -= 1; a.aiTele = isFighter ? lv.link : 0.25;
+            a.aiChain -= 1;
             if (isFighter && a.aiChain === 0 && Math.random() < lv.finish) a.aiPat = "Heavy";
+            a.aiTele = Math.max(isFighter ? lv.link : 0.25, a.atkCd + 0.01) + aiLead(a.aiPat || "Light"); // 앞 공격의 후딜이 끝나자마자 이어진다
           } else if (a.monsterKey === "EnemyRusher") a.aiBack = 0.22; // 치고 빠진다
         }
       }
@@ -2373,7 +2453,7 @@
       return;
     }
 
-    const crowded = (max = lv.crowd) => fighters.filter(f => f !== a && f.team === a.team && !f.isPlayer && f.hp > 0 && (f.aiTele > 0 || f.lunge > 0 || f.state === "Attack")).length >= max;
+    const crowded = (max = lv.crowd) => fighters.filter(f => f !== a && f.team === a.team && !f.isPlayer && f.hp > 0 && (f.aiTele > 0 || f.lunge > 0 || f.swing || f.state === "Attack")).length >= max;
     if (isFighter && best.y > 40 && bestD < 120 && a.y <= 4 && a.atkCd <= 0) { // 뛰어드는 상대는 한 번만 보고 올려칠지 정한다
       if (!a.aiRead) { a.aiRead = true; if (best.vy < 0 && Math.random() < lv.anti) { a.vx = 0; performAttack(a, "heavy"); a.aiCd = 0.4; return; } }
     } else if (best.y <= 4) a.aiRead = false;
@@ -2842,7 +2922,7 @@
       if (a.isP2Local) {
         ctx.fillStyle = "#8CC696"; ctx.font = I18N.cf(13); ctx.textAlign = "center";
         ctx.fillText("▼ 2P", ax, ay - sz - 8);
-      } else if (a.aiTele > 0 && !a.isBoss && a.team === "B" && a.hp > 0) {
+      } else if ((a.aiTele > 0 || a.windCue) && !a.isBoss && a.team === "B" && a.hp > 0) {
         // Wind-up cue: this is the moment to guard or parry
         ctx.fillStyle = a.aiPat === "Ult" ? "#FF5844" : "#EEB25C"; ctx.font = I18N.cf(26); ctx.textAlign = "center";
         ctx.fillText("!", ax, ay - sz - 18);
@@ -2931,6 +3011,7 @@
       ctx.restore();
     }
     FX.draw(ctx, camX, false);
+    if (canShowBoxes()) drawBoxes();
     for (const sb of starbursts) {
       const alpha = Math.max(0, sb.life / sb.max);
       const rad = sb.size * (1.25 - alpha * 0.4);
@@ -3205,6 +3286,7 @@
     document.getElementById("set-sfx-val").textContent = `${sv}%`;
     document.getElementById("set-crt").checked = save.crtEnabled !== false;
     document.getElementById("set-shake").checked = save.screenShake !== false;
+    document.getElementById("set-boxes").checked = !!save.showBoxes;
     document.getElementById("set-dmg").checked = save.showDamage !== false;
     document.getElementById("set-voice").checked = save.announcer !== false;
     document.getElementById("set-flash").checked = save.hitFlash !== false;
@@ -3242,6 +3324,7 @@
     store.save();
   };
   document.getElementById("set-crt").onchange = e => { save.crtEnabled = e.target.checked; store.save(); syncToggles(); };
+  document.getElementById("set-boxes").onchange = e => { save.showBoxes = e.target.checked; store.save(); };
   document.getElementById("set-shake").onchange = e => { save.screenShake = e.target.checked; store.save(); };
   document.getElementById("set-dmg").onchange = e => { save.showDamage = e.target.checked; store.save(); };
   document.getElementById("set-voice").onchange = e => { save.announcer = e.target.checked; AUDIO.setVoice(save.announcer); store.save(); };
@@ -3260,7 +3343,7 @@
   document.getElementById("set-reset").onclick = () => {
     AUDIO.sfx("Click");
     save.bgmVol = 14; save.sfxVol = 100;
-    save.crtEnabled = true; save.screenShake = true; save.showDamage = true; save.hitFlash = true;
+    save.crtEnabled = true; save.showBoxes = false; save.screenShake = true; save.showDamage = true; save.hitFlash = true;
     save.aiDifficulty = "normal";
     save.announcer = true;
     AUDIO.setBGMVolume(14); AUDIO.setSFXVolume(100); AUDIO.setVoice(true);
@@ -3370,6 +3453,9 @@
     NET.send({ k: "act", s: a.seat, act, f: a.facing * net.flip, n: net.actSeq }, a.seat);
   }
 
+  // 순간이동 기술은 선딜이 끝나야 움직인다. 그 전의 위치를 게스트가 이미 반영된 것으로 보지 않게 한다
+  const warping = a => inWindup(a) && !!a.swing.skill && !!a.swing.skill.move && a.swing.skill.move.type === "blink";
+
   function netTick() {
     const me = fighters[0], now = performance.now();
     net.tick += 1;
@@ -3394,8 +3480,8 @@
       const seats = {};
       for (const a of fighters) {
         if (!a.isPlayer && !a.isRemote) NET.send({ k: "in", s: a.seat, n: 0, mx: round(a.vx / MOVE_SPD), g: a.guarding, f: a.facing });
-        const cue = a.aiTele > 0 ? (a.aiPat === "Ult" ? 2 : 1) : 0;
-        seats[a.seat] = [round(a.x), round(a.y), round(a.vy), round(a.hp), round(a.ult), a.rem ? a.rem.tick : 0, a.rem ? a.rem.act : 0, cue, a.holdVic ? a.holdVic.seat : -1];
+        const cue = a.aiTele > 0 || a.windCue ? (a.aiPat === "Ult" ? 2 : 1) : 0;
+        seats[a.seat] = [round(a.x), round(a.y), round(a.vy), round(a.hp), round(a.ult), a.rem ? a.rem.tick : 0, a.rem ? a.rem.act - (warping(a) ? 1 : 0) : 0, cue, a.holdVic ? a.holdVic.seat : -1];
       }
       NET.send({ k: "state", time: roundTimer, seats, gk: GIMMICK.clockOut() });
     }
@@ -3408,7 +3494,7 @@
     if (a.rem.guard) startGuard(a); else a.guarding = false;
     if (a.guarding) { a.vx *= 0.7; return; }
     a.vx = a.rem.mx * MOVE_SPD * swingSlow(a);
-    a.facing = a.rem.facing;
+    if (!a.swing) a.facing = a.rem.facing;
   }
 
   function applyRemoteAct(a, m) {
@@ -3419,11 +3505,12 @@
     a.facing = a.rem.facing = m.f * net.flip > 0 ? 1 : -1;
     if (net.host) {
       if (a.atkCd < NET_CD_SLACK || (act === "throw" && performance.now() / 1000 - a.lightAt < 0.15)) a.atkCd = 0;
+      if (a.blockLock < NET_CD_SLACK) a.blockLock = 0;
       if (a.dashCd < NET_CD_SLACK) a.dashCd = 0;
       if (a.jumpsUsed >= 2 && a.vy < 0 && a.y < 50) { a.jumpsUsed = 0; a.y = 0; }
     } else {
       // 호스트가 이미 인정한 동작이므로 게스트 쪽 조건과 상관없이 그대로 재생한다
-      a.stun = 0; a.atkCd = 0; a.dashCd = 0; a.jumpsUsed = Math.min(a.jumpsUsed, 1);
+      a.stun = 0; a.blockLock = 0; a.atkCd = 0; a.dashCd = 0; a.jumpsUsed = Math.min(a.jumpsUsed, 1);
       if (act === "ult") a.ult = 100;
     }
     if (act === "jump") doJump(a);
@@ -3439,7 +3526,7 @@
     atk.facing = m.f * net.flip > 0 ? 1 : -1;
     if (m.o.kind !== "ult") vic.guarding = !!m.o.roll.guard;
     const thrown = m.o.kind === "throw";
-    if (thrown) { releaseHold(atk); vic.stun = 0; atk.state = "Attack"; atk.stateTime = 0; atk.atkCd = 0.38; MOTION.attack(atk, "toss"); }
+    if (thrown) { releaseHold(atk); vic.stun = 0; atk.state = "Attack"; atk.stateTime = 0; atk.atkCd = GRAB.rest; MOTION.attack(atk, "toss"); }
     resolveHit(atk, vic, m.o);
     if (!thrown) atk.facing = facing;
     else if (atk.rem) atk.rem.facing = atk.facing;

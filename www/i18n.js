@@ -95,6 +95,8 @@ window.I18N = (() => {
       setGraphics: "화면 / 효과",
       setCrt: "CRT 스캔라인",
       setShake: "화면 흔들림",
+      setBoxes: "판정 박스 표시 (연습, F7)",
+      boxInfo: "선딜 {0} · 지속 {1} · 후딜 {2} · 맞히면 {3} · 막히면 {4}",
       setDmg: "데미지 숫자 표시",
       setFlash: "타격 플래시",
       setVoice: "아나운서 목소리",
@@ -231,6 +233,8 @@ window.I18N = (() => {
       setGraphics: "Graphics / FX",
       setCrt: "CRT Scanlines",
       setShake: "Screen Shake",
+      setBoxes: "Show Hitboxes (Training, F7)",
+      boxInfo: "Startup {0} · Active {1} · Recovery {2} · On hit {3} · On block {4}",
       setDmg: "Damage Popups",
       setFlash: "Hit Flash",
       setVoice: "Announcer",
@@ -367,6 +371,8 @@ window.I18N = (() => {
       setGraphics: "画面 / エフェクト",
       setCrt: "CRTスキャンライン",
       setShake: "画面シェイク",
+      setBoxes: "判定ボックス表示 (練習, F7)",
+      boxInfo: "発生 {0} · 持続 {1} · 硬直 {2} · ヒット時 {3} · ガード時 {4}",
       setDmg: "ダメージ表示",
       setFlash: "ヒットフラッシュ",
       setVoice: "アナウンサーの声",
@@ -503,6 +509,8 @@ window.I18N = (() => {
       setGraphics: "画面 / 特效",
       setCrt: "CRT 扫描线",
       setShake: "画面震动",
+      setBoxes: "显示判定框 (练习, F7)",
+      boxInfo: "前摇 {0} · 持续 {1} · 后摇 {2} · 命中 {3} · 被防 {4}",
       setDmg: "伤害数字显示",
       setFlash: "受击闪白",
       setVoice: "播报员语音",
@@ -633,6 +641,7 @@ window.I18N = (() => {
     setText("lbl-set-gfx", "setGraphics");
     setText("lbl-set-crt", "setCrt");
     setText("lbl-set-shake", "setShake");
+    setText("lbl-set-boxes", "setBoxes");
     setText("lbl-set-dmg", "setDmg");
     setText("lbl-set-flash", "setFlash");
     setText("lbl-set-voice", "setVoice");

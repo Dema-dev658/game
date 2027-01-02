@@ -43,7 +43,7 @@ const begin = (page, mode) => page.evaluate(async mode => {
 }, mode);
 // 둘을 마주 세운다. 상대 AI는 aiCd를 크게 두어 가만히 있게 한다
 const stand = (page, dist = 70, foe = {}) => page.evaluate(([dist, foe]) => {
-  const [a, b] = __T.f, base = { y: 0, vx: 0, vy: 0, stun: 0, atkCd: 0, invuln: 0, hp: 100, ult: 0, grabT: 0, holdVic: null, heldBy: null, guarding: false, aiGuard: 0, aiTele: 0, aiReact: false, aiCd: 99, guardStart: 0, lightAt: 0 };
+  const [a, b] = __T.f, base = { comboStep: 0, swing: null, windCue: false, blockLock: 0, y: 0, vx: 0, vy: 0, stun: 0, atkCd: 0, invuln: 0, hp: 100, ult: 0, grabT: 0, holdVic: null, heldBy: null, guarding: false, aiGuard: 0, aiTele: 0, aiReact: false, aiCd: 99, guardStart: 0, lightAt: 0 };
   Math.random = () => 0.5;
   Object.assign(a, base, { x: -40, facing: 1 }); Object.assign(b, base, { x: -40 + dist, facing: -1, skinId: "Default" }, foe);
 }, [dist, foe]);
@@ -72,7 +72,9 @@ const grab = async (page, keys = ["KeyF", "KeyJ"]) => { for (const k of keys) aw
   check("패링 자세도 잡는다", s[1].hp === 82 && s[0].stun === 0, `hp ${s[1].hp}`);
 
   await stand(page); await grab(page, ["KeyJ", "KeyF"]); await run(page, 12); s = await look(page);
-  check("평타가 한발 먼저 눌려 맞으면 잡기 없이 평타만 들어간다", s[1].hp === 88 && !s[1].held, `hp ${s[1].hp}`);
+  check("두 키를 함께 누르면 평타가 한발 먼저 눌려도 잡기가 된다", s[1].hp === 100 && s[1].held, `hp ${s[1].hp}`);
+  await run(page, 60); await stand(page); await grab(page, ["KeyJ"]); await run(page, 6); await grab(page, ["KeyF"]); await run(page, 12); s = await look(page);
+  check("평타가 맞은 뒤에 누른 가드는 잡기가 되지 않는다", s[1].hp === 88 && !s[1].held, `hp ${s[1].hp}`);
   await stand(page, 70, { guarding: true, aiGuard: 9 }); await grab(page, ["KeyJ", "KeyF"]); await run(page, 14); s = await look(page);
   check("막는 상대에게는 눌린 순서와 상관없이 잡힌다", s[1].held, JSON.stringify(s[1]));
   await run(page, 60);
@@ -90,7 +92,7 @@ const grab = async (page, keys = ["KeyF", "KeyJ"]) => { for (const k of keys) aw
   await stand(page, 70, { isBoss: true }); await grab(page); await run(page, 12); s = await look(page);
   check("보스는 못 잡는다", s[1].hp === 100 && !s[1].held);
   await page.evaluate(() => { __T.f[1].isBoss = false; });
-  await stand(page); await page.keyboard.down("KeyF"); await page.keyboard.down("KeyJ"); await run(page, 2);
+  await stand(page); await page.keyboard.down("KeyF"); await page.keyboard.down("KeyJ");
   await page.evaluate(() => { Object.assign(__T.f[1], { aiCd: 0, aiTele: 0.01, aiPat: "Light" }); }); await run(page, 12);
   await page.keyboard.up("KeyF"); await page.keyboard.up("KeyJ"); s = await look(page);
   check("잡으려는 순간 맞으면 끊긴다", s[0].hp < 100 && !s[1].held, JSON.stringify(s));
