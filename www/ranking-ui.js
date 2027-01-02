@@ -47,6 +47,7 @@
   };
   const dict = () => TEXT[I18N ? I18N.getLang() : "ko"] || TEXT.ko;
   const L = (k, ...a) => dict()[k].replace(/\{(\d)\}/g, (_, i) => a[i]);
+  R.tierName = i => dict().tiers[i];
   const tierName = r => dict().tiers[R.tierIndex(r)];
 
   function el(tag, props, ...kids) {

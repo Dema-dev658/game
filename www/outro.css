@@ -1,0 +1,107 @@
+/* 2D ARCADE FIGHT — 경기 끝 승리 아웃트로. 반투명 옻칠 판에 가는 황동 선, MVP만 밝은 한지와 금빛 */
+#outro { position: absolute; inset: 0; z-index: 58; display: none; overflow: hidden; background: #0c0609; }
+#outro.open { display: block; }
+#outro canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+#outro-veil { position: absolute; inset: 0; z-index: 59; background: #000; opacity: 0; pointer-events: none; }
+#outro-veil.lift { animation: ot-lift 0.45s ease-out; }
+@keyframes ot-lift { from { opacity: 1; } to { opacity: 0; } }
+#ot-ui { position: absolute; inset: 0; zoom: var(--oz, 1); color: var(--cream); }
+
+/* 영화처럼 위아래를 가린다 */
+#outro::before, #outro::after { content: ""; position: absolute; left: 0; right: 0; height: 8%; z-index: 1; background: #080406; transition: transform 0.5s cubic-bezier(0.3, 0, 0.2, 1); }
+#outro::before { top: 0; transform: translateY(-101%); } #outro::after { bottom: 0; transform: translateY(101%); }
+#outro.cine::before, #outro.cine::after { transform: none; }
+#ot-ui { z-index: 2; }
+
+/* 보상 알림 */
+.ot-rewards { position: absolute; top: 76px; left: 20px; right: 20px; display: flex; justify-content: center; gap: 10px; opacity: 0; transition: opacity 0.7s; pointer-events: none; }
+.rewards .ot-rewards { opacity: 1; }
+.ot-rw { display: flex; align-items: center; gap: 12px; min-width: 190px; padding: 9px 18px 10px 11px; white-space: nowrap; border-radius: 10px; background: linear-gradient(100deg, rgba(44,21,28,0.86), rgba(20,10,14,0.72)); box-shadow: inset 0 0 0 1px rgba(224,173,85,0.5), 0 8px 20px rgba(8,4,6,0.4); opacity: 0; transform: translateY(-16px); transition: opacity 0.28s, transform 0.38s cubic-bezier(0.2, 1.3, 0.4, 1); }
+.ot-rw.in { opacity: 1; transform: none; }
+.ot-rw b { display: block; font: 700 15px/1.35 var(--body); } .ot-rw small { display: block; font: 500 14px/1.35 var(--body); color: #dcc7b4; }
+.ot-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #3f8a5e; color: #f2fff4; }
+.ot-ic svg { width: 21px; height: 21px; }
+.ot-rw.coin .ot-ic { background: #c98a2e; } .ot-rw.title .ot-ic { background: #a82a2e; color: #ffe9b0; }
+
+/* 가까이서 본 MVP의 이름과 한마디 */
+.ot-quote { position: absolute; left: 6%; bottom: 15%; max-width: 440px; opacity: 0; transform: translateX(-26px); transition: opacity 0.35s, transform 0.5s cubic-bezier(0.2, 0.8, 0.3, 1); pointer-events: none; text-shadow: 0 2px 0 #12080c, 0 0 18px rgba(12,6,9,0.9); }
+.quote .ot-quote { opacity: 1; transform: none; }
+.ot-quote small { display: inline-block; padding: 2px 12px 4px; border-radius: 5px; background: linear-gradient(#f6d282, #d79a3a); color: #3a1b10; font: 700 15px/1.4 var(--body); text-shadow: none; }
+.ot-quote b { display: block; margin: 8px 0 6px; font: 700 46px/1.15 var(--title); } .ot-quote p { margin: 0; font: 500 19px/1.5 var(--body); }
+
+.ot-skip { position: absolute; right: 26px; bottom: 22px; padding: 9px 18px 11px; border: 0; border-radius: 9px; background: rgba(26,13,18,0.66); box-shadow: inset 0 0 0 1px rgba(243,231,210,0.4); color: var(--cream); font: 700 15px var(--body); cursor: pointer; }
+.ot-skip:hover { background: rgba(67,32,42,0.9); }
+.result .ot-skip { display: none; }
+
+/* 칭호 */
+.ot-badge { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); display: none; text-align: center; white-space: nowrap; }
+.result .ot-badge { display: block; animation: ot-stamp 0.42s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+.ot-badge b { display: block; padding: 7px 46px 10px; border-radius: 12px; font: 700 32px/1.25 var(--title); color: #3a1a0c; background: linear-gradient(180deg, #fff3c4, #f4cb66 46%, #d8952f); box-shadow: inset 0 0 0 1px #fff6d8, inset 0 0 0 3px rgba(140,82,20,0.5), 0 8px 26px rgba(8,4,6,0.5); }
+.ot-badge span { display: inline-block; margin-top: 8px; padding: 4px 16px 6px; border-radius: 8px; background: rgba(20,10,14,0.72); font: 700 15px/1.4 var(--body); white-space: pre; }
+.ot-badge .win { color: #ffe2a0; } .ot-badge .lose { color: #ffb0a4; }
+@keyframes ot-stamp { from { opacity: 0; transform: translateX(-50%) scale(1.5); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+
+/* 기록 카드 */
+.ot-card { position: absolute; left: var(--at); bottom: 22px; width: 216px; padding: 11px 15px 13px; border-radius: 12px; display: none; background: linear-gradient(170deg, rgba(58,28,37,0.84), rgba(20,10,14,0.84)); box-shadow: inset 0 0 0 1px rgba(224,173,85,0.42), 0 10px 24px rgba(8,4,6,0.45); }
+.result .ot-card { display: block; animation: ot-pop 0.4s cubic-bezier(0.2, 1.1, 0.4, 1) var(--in) both; }
+@keyframes ot-pop { from { opacity: 0; transform: translate(-50%, 46px) scale(0.92); } to { opacity: 1; transform: translate(-50%, 0); } }
+.ot-card { transform: translateX(-50%); }
+.ot-crown { position: absolute; top: -25px; left: 50%; margin-left: -23px; width: 46px; }
+.ot-crown svg { display: block; width: 46px; fill: #fff; filter: drop-shadow(0 2px 0 #b57a24) drop-shadow(0 3px 6px rgba(8,4,6,0.5)); }
+.ot-tags { display: flex; gap: 6px; height: 21px; overflow: hidden; }
+.ot-tags span { flex: none; padding: 0 8px 1px; border-radius: 5px; font: 700 13px/20px var(--body); background: rgba(243,231,210,0.14); color: #dcc7b4; }
+.ot-tags .me { background: #a82a2e; color: #fff3dc; }
+.ot-tags .tier { background: rgba(18,10,14,0.7); color: var(--tier); }
+.ot-tags .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ot-name { margin-top: 5px; font: 700 19px/1.25 var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ot-who { font: 500 13px/1.35 var(--body); color: #c9b3a2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ot-cells { display: grid; grid-template-columns: repeat(3, 1fr); margin: 7px 0 6px; padding: 5px 0 6px; box-shadow: inset 0 1px 0 rgba(224,173,85,0.3), inset 0 -1px 0 rgba(224,173,85,0.3); text-align: center; }
+.ot-cells b { display: block; font: 700 20px/1.2 var(--title); font-variant-numeric: tabular-nums; } .ot-cells span { font: 500 12px/1.3 var(--body); color: #c9b3a2; white-space: nowrap; }
+.ot-bar { display: grid; grid-template-columns: 1fr auto; align-items: baseline; margin-top: 4px; font: 500 13px/1.35 var(--body); color: #dcc7b4; }
+.ot-bar b { font-weight: 700; color: var(--cream); font-variant-numeric: tabular-nums; }
+.ot-bar i { grid-column: 1 / 3; height: 5px; border-radius: 3px; background: rgba(8,4,6,0.45); overflow: hidden; }
+.ot-bar u { display: block; height: 100%; width: var(--w); border-radius: 3px; background: linear-gradient(90deg, #d8433f, #f09a5a); transform-origin: 0 0; animation: ot-grow 0.6s ease-out 0.35s both; }
+.ot-bar.taken u { background: linear-gradient(90deg, #3c7f96, #7fc6d8); }
+@keyframes ot-grow { from { transform: scaleX(0); } }
+.ot-card.lost { filter: saturate(0.7); }
+
+.ot-card.mvp { width: 292px; padding: 15px 20px 15px; color: #2f1a16; background: linear-gradient(168deg, rgba(255,250,236,0.96), rgba(244,224,178,0.94)); box-shadow: inset 0 0 0 2px #e0ad55, 0 0 30px rgba(244,203,102,0.36), 0 12px 28px rgba(8,4,6,0.5); }
+.mvp .ot-tags span { background: rgba(90,50,24,0.13); color: #6a4028; } .mvp .ot-tags .me { background: #a82a2e; color: #fff3dc; } .mvp .ot-tags .tier { background: #2a141b; color: var(--tier); }
+.mvp .ot-name { font-size: 25px; } .mvp .ot-who { font-size: 14px; color: #7a5340; } .mvp .ot-cells span, .mvp .ot-bar { color: #6a4636; } .mvp .ot-cells span { font-size: 13px; } .mvp .ot-bar b { color: #2f1a16; } .mvp .ot-bar { font-size: 14px; }
+.mvp .ot-cells b { font-size: 27px; } .mvp .ot-bar i { background: rgba(90,50,24,0.2); height: 6px; }
+
+/* 단추 */
+.ot-btns { position: absolute; right: 26px; bottom: 22px; width: 196px; display: none; gap: 9px; }
+.result .ot-btns { display: grid; animation: ot-side 0.35s ease-out 0.3s both; }
+@keyframes ot-side { from { opacity: 0; transform: translateX(30px); } }
+.ot-btn { display: block; width: 100%; padding: 8px 16px 10px; border: 0; border-radius: 10px; text-align: left; color: var(--cream); background: linear-gradient(100deg, rgba(58,28,37,0.88), rgba(26,13,18,0.82)); box-shadow: inset 0 0 0 1px rgba(224,173,85,0.45); cursor: pointer; }
+.ot-btn b { display: block; font: 700 18px/1.3 var(--body); } .ot-btn small { display: block; font: 500 13px/1.3 var(--body); color: #cdb7a5; } .ot-btn small:empty { display: none; }
+.ot-btn.on { background: linear-gradient(#c23a39, #8e2028); box-shadow: inset 0 0 0 1px #f0a06a; } .ot-btn.on small { color: #ffdcc4; }
+.ot-btn.call { animation: ot-call 0.8s ease-in-out infinite alternate; }
+@keyframes ot-call { to { box-shadow: inset 0 0 0 2px #ffe2a0, 0 0 18px rgba(244,203,102,0.6); } }
+.ot-btn:disabled { opacity: 0.55; cursor: default; }
+.ot-clock { text-align: center; font: 500 13px/1.3 var(--body); color: #dcc7b4; text-shadow: 0 1px 0 #12080c; }
+
+/* 낮은 가로 화면(휴대폰) */
+@media (max-height: 480px) and (orientation: landscape) {
+  .ot-card { width: 208px; bottom: 12px; padding: 8px 12px 9px; } .ot-card.mvp { width: 262px; padding: 11px 16px 11px; }
+  .ot-who { display: none; } .ot-btns, .ot-skip { right: 16px; bottom: 14px; } .ot-btns { width: 190px; }
+  .ot-skip { font-size: 21px; } .ot-badge { top: 12px; } .ot-rewards { top: 52px; } .ot-rw b, .ot-rw small { font-size: 18px; } .ot-quote p { font-size: 24px; }
+  .ot-tags span, .ot-bar, .mvp .ot-bar, .ot-clock, .ot-btn small { font-size: 16px; } .ot-cells span { font-size: 13px; letter-spacing: -0.3px; } .mvp .ot-cells span { font-size: 15px; } .ot-btn b { font-size: 21px; } .ot-badge span { font-size: 18px; }
+}
+/* 세로 화면: MVP 카드 아래에 나머지 카드와 단추를 쌓는다 */
+#outro.tall .ot-cards { position: absolute; left: 14px; right: 14px; top: 41%; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+#outro.tall .ot-card { position: relative; left: auto; bottom: auto; width: calc(50% - 5px); transform: none; }
+#outro.tall .ot-card.mvp { width: 100%; }
+#outro.tall.result .ot-card { animation-name: ot-pop-tall; }
+@keyframes ot-pop-tall { from { opacity: 0; transform: translateY(40px); } }
+#outro.tall .ot-btns { left: 14px; right: 14px; bottom: 14px; width: auto; grid-auto-flow: column; grid-auto-columns: 1fr; }
+#outro.tall .ot-btn { padding: 9px 8px 11px; text-align: center; } #outro.tall .ot-btn b { font-size: 16px; } #outro.tall .ot-btn small { font-size: 12px; }
+#outro.tall .ot-clock { position: absolute; left: 0; right: 0; top: -22px; }
+#outro.tall .ot-badge b { font-size: 24px; padding: 7px 26px 9px; }
+#outro.tall .ot-quote { bottom: 14%; right: 6%; } #outro.tall .ot-quote b { font-size: 34px; }
+#outro.tall .ot-rewards { flex-direction: column; align-items: center; } #outro.tall .ot-rw { width: 300px; }
+#outro.tall .ot-who { display: none; } #outro.tall .ot-card { padding: 9px 13px 11px; } #outro.tall .ot-card.mvp { padding: 12px 16px 13px; }
+/* 랭킹 점수 알림은 늦게 올 수 있어 연출 위에 띄우되, 칭호를 가리지 않게 왼쪽 위로 옮긴다 */
+#game-wrap:has(#outro.open) #rank-toast { left: 22px; top: 22px; transform: none; }
+#game-wrap:has(#outro.tall) #rank-toast { top: 112px; }

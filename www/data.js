@@ -24,6 +24,8 @@ window.GAME_DATA = {
     { id: "MechaBoxer", name: "메카 복서", rarity: "전설", price: 1400, ultStyle: "파동 충격파", vfx: "#FF9240", desc: "로켓 부스터 파워 펀치를 날리는 강철 복서", sheet: "assets/fighters/sheet_mechaboxer.png", type: "8frame", ext: "assets/fighters/ext_mechaboxer.png" },
     { id: "GoldenChamp", name: "골든 챔피언", rarity: "전설", price: 1500, ultStyle: "파동 충격파", vfx: "#F5C463", desc: "황금 글러브 파워 훅의 무패 챔피언", sheet: "assets/fighters/sheet_goldenchamp.png", type: "8frame", ext: "assets/fighters/ext_goldenchamp.png" }
   ],
+  // 스토리 8장에만 나오는 상대. 상점과 대전에는 없다
+  SHADOW_SELF: { id: "ShadowSelf", name: "또 다른 나", rarity: "일반", price: 0, ultStyle: "파동 충격파", vfx: "#B67CFF", desc: "", sheet: "assets/fighters/sheet_shadowself.png", type: "8frame", ext: "assets/fighters/ext_shadowself.png" },
   MONSTERS: {
     EnemyMelee:   { id: "EnemyMelee",   name: "강철 골렘",    sheet: "assets/fighters/sheet_golem.png", type: "8frame", col: 0, vfx: "#E8A856" },
     EnemyRusher:  { id: "EnemyRusher",  name: "고블린 돌진병", sheet: "assets/fighters/sheet_goblin.png", type: "8frame", col: 0, vfx: "#70A87A" },

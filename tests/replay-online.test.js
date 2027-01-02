@@ -75,7 +75,7 @@ const compare = page => page.evaluate(async () => {
     await host.evaluate(() => { __T.f[1].hp = 0; });
     await until(host, () => __T.phase !== "Active", 4000);
   }
-  await Promise.all([a, b].map(p => until(p, () => __T.mode === "Lobby", 15000)));
+  await Promise.all([a, b].map(p => until(p, () => __T.mode === "Lobby", 22000)));
   for (const [name, p, result] of [["호스트", host, "win"], ["게스트", host === a ? b : a, "lose"]]) {
     const r = await compare(p);
     check(`${name}: 저장된 리플레이가 자기가 본 경기와 같다`, !!r && r.online && r.result === result && r.n > 50 && r.wrong === 0 && r.far < 30, JSON.stringify(r));

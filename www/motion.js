@@ -12,7 +12,7 @@ window.MOTION = (() => {
     Default: { form: "fist", el: "spark" }, InkRonin: { form: "blade", el: "ink" }, CyberNinja: { form: "claw", el: "neon" },
     ShadowBrawler: { form: "claw", el: "shadow" }, FrostKnight: { form: "blade", el: "ice" }, CrimsonStriker: { form: "fist", el: "fire" },
     ThunderMonk: { form: "fist", el: "bolt" }, TideWrestler: { form: "fist", el: "water" }, MechaBoxer: { form: "fist", el: "steam" }, GoldenChamp: { form: "fist", el: "gold" },
-    VillageElder: { form: "blade", el: "ink" },
+    ShadowSelf: { form: "fist", el: "shadow" }, VillageElder: { form: "blade", el: "ink" },
     EnemyMelee: { form: "heavy", el: "rock" }, EnemyRusher: { form: "claw", el: "spark" }, EnemyBoss: { form: "heavy", el: "fire" },
     AbyssCaptain: { form: "heavy", el: "water" }, HiddenBoss: { form: "blade", el: "shadow" }, TrainingDummy: { form: "heavy", el: "rock" }
   };
