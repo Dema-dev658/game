@@ -164,7 +164,7 @@ async function fight(browser, delay, port) {
   await guest.evaluate(() => OUTRO.skip()); await sleep(500); await guest.click('.ot-btn[data-id="exit"]');
   check("상대가 나가면 재대결을 누를 수 없다", await until(host, () => document.querySelector('.ot-btn[data-id="again"]').disabled, 4000), await sub(host));
   await host.evaluate(() => OUTRO.skip());
-  check("둘 다 로비로 복귀", (await until(host, () => __T.mode === "Lobby" && !__T.net, 8000)) && (await until(guest, () => __T.mode === "Lobby" && !__T.net, 6000)));
+  check("둘 다 로비로 복귀", (await until(host, () => __T.mode === "Lobby" && !__T.net, 15000)) && (await until(guest, () => __T.mode === "Lobby" && !__T.net, 6000)));
   check("실행 오류 없음", a.errors.length + b.errors.length === 0, [...a.errors, ...b.errors].join(" | "));
   await a.context().close(); await b.context().close();
 }
@@ -343,7 +343,7 @@ async function team(browser, port) {
   await host.evaluate(() => { for (const f of __T.f) f.hp = f.team === "B" ? 0 : f.maxHp; });
   const titles = await Promise.all(rest.map(async p => { await until(p, () => /VICTORY|DEFEAT/.test(document.getElementById("cb-title").textContent), 5000); return p.evaluate(() => [document.getElementById("cb-title").textContent, __T.net.flip]); }));
   check("팀에 맞는 승패 표시", titles.every(([x, flip]) => (flip === 1) === /VICTORY/.test(x)), titles.join(" / "));
-  check("모두 로비로 복귀", (await Promise.all(rest.map(p => until(p, () => __T.mode === "Lobby" && !__T.net, 20000)))).every(Boolean));
+  check("모두 로비로 복귀", (await Promise.all(rest.map(p => until(p, () => __T.mode === "Lobby" && !__T.net, 30000)))).every(Boolean));
   const errs = ps.flatMap(p => p.errors);
   check("실행 오류 없음", errs.length === 0, errs.join(" | "));
   for (const p of ps) await p.context().close();

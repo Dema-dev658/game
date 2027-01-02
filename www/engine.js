@@ -79,7 +79,7 @@
   let weather = [];
   let clouds = [];
   let csActive = false, csLines = [], csPos = 0, csChar = 0, csCb = null;
-  let tutActive = false, tutStep = 0, tutHits = 0, tutMoved = false, tutJumped = false;
+  let tutActive = false, tutStep = 0, tutHits = 0, tutMoved = false, tutJumped = false, tutFar = false;
   let pendingTimers = [];
   let paused = false, deckH = 80, updateChecked = false;
   const PAUSABLE_MODES = ["Tutorial", "Story", "AI", "1v1", "2v2", "Wave", "Combo"];
@@ -1157,6 +1157,7 @@
     const line = csLines[csPos]; if (!line) return finishCutscene();
     document.getElementById("cs-speaker").textContent = line.speaker;
     document.getElementById("cs-text").textContent = "";
+    document.getElementById("cs-next-hint").textContent = t(STORY.inHub() ? "hubNext" : "tutNext");
     csChar = 0;
     const lCv = document.getElementById("cs-left-cv"), rCv = document.getElementById("cs-right-cv");
     if (line.side === "left") {
@@ -1241,7 +1242,7 @@
       progEl.textContent = `${(tutMoved ? 1 : 0) + (tutJumped ? 1 : 0)} / 2`;
     } else if (tutStep === 1) {
       titleEl.textContent = t("tut2Title");
-      msgEl.textContent = t("tut2Msg");
+      msgEl.textContent = t(tutFar ? "tut2Far" : "tut2Msg");
       progEl.textContent = `${Math.min(3, tutHits)} / 3`;
     } else if (tutStep === 2) {
       titleEl.textContent = t("tut3Title");
@@ -1257,6 +1258,15 @@
       progEl.textContent = "0 / 1";
     }
     syncTutorialHighlights();
+  }
+
+  // 평타가 닿지 않는 거리에서는 먼저 다가가라고 알려 준다 (맞힐 때마다 샌드백이 조금씩 밀려난다)
+  function stepTutorialHint() {
+    if (!tutActive || tutStep !== 1) return;
+    const p = fighters.find(f => f.isPlayer), d = fighters.find(f => f.isDummy);
+    const gap = p && d ? Math.abs(d.x - p.x) - COMBAT.HURTBOX.half : 0;
+    const far = gap > COMBAT.MOVES.light1.hitbox.front - (tutFar ? 12 : 0);
+    if (far !== tutFar) { tutFar = far; updateTutorialUI(); }
   }
 
   function nextTutorialStep() {
@@ -1304,7 +1314,7 @@
         fighters.push(makeActor({ name: "목인 샌드백", isDummy: true, team: "B", monsterKey: "TrainingDummy", x: 140, facing: -1, maxHp: 500 }));
       }
       snapCamera();
-      tutActive = true; tutStep = 0; tutHits = 0; tutMoved = false; tutJumped = false;
+      tutActive = true; tutStep = 0; tutHits = 0; tutMoved = false; tutJumped = false; tutFar = false;
       phase = "Active";
       document.getElementById("tutorial-box").classList.add("open");
       updateTutorialUI();
@@ -1348,6 +1358,7 @@
     document.getElementById("train-stats").style.display = "none";
     document.getElementById("top-center").style.display = "flex";
     document.getElementById("btn-lobby").style.display = "flex";
+    document.getElementById("btn-pause").classList.toggle("off", !PAUSABLE_MODES.includes(m)); // 온라인 대전은 멈출 수 없다
 
     mode = m; newBest = false; p1Wins = 0; p2Wins = 0; waveNum = 1; roundTimer = 99; timerAcc = 0; dropTimer = 12;
     document.getElementById("timer-val").textContent = m === "Story" || m === "Wave" ? "∞" : "99";
@@ -1390,7 +1401,9 @@
       // AI or Local 1v1
       clearArena(); phase = "Countdown";
       document.getElementById("p2-wrap").style.display = "block";
-      const oppSkin = rematchSkin || FIGHTERS[(Math.floor(Math.random() * FIGHTERS.length))].id;
+      const pool = FIGHTERS.filter(f => f.id !== lastFoe);
+      const oppSkin = rematchSkin || pool[Math.floor(Math.random() * pool.length)].id;
+      lastFoe = oppSkin; // "새 상대와"를 골랐을 때 같은 파이터가 또 나오지 않게 한다
       const oppName = m === "1v1" ? "2P" : "AI 도전자";
       fighters.push(makeActor({ name: "1P", isPlayer: true, team: "A", skinId: save.equippedSkin, x: -220, facing: 1, title: myTitle }));
       fighters.push(makeActor({ name: oppName, isP2Local: m === "1v1", team: "B", skinId: oppSkin, x: 220, facing: -1 }));
@@ -1533,7 +1546,13 @@
     // 포커스가 남은 버튼이 조작 키(Space, Enter)로 눌리지 않게 한다
     if ((act1 || act2) && (mode !== "Lobby" || !LOBBY.busy() || e.target.closest?.(".npc")) && !/^(INPUT|SELECT)$/.test(e.target.tagName)) e.preventDefault();
     if (e.code === "KeyB" && !act1 && mode === "Lobby" && !LOBBY.busy()) { openShop("Shop"); return; }
-    if (e.code === "Escape") { closeShop(); closeSettings(); stopMatchmaking(); document.getElementById("play-panel").classList.remove("open"); return; }
+    if (e.code === "Escape") {
+      const uiOpened = LOBBY.busy();
+      closeShop(); closeSettings(); stopMatchmaking();
+      document.getElementById("play-panel").classList.remove("open");
+      if (mode === "Lobby" && LOBBY.training() && !uiOpened) startLobby(); // 혼자 연습에서 마을로 돌아간다
+      return;
+    }
     if (LOBBY.keydown(e, act1)) return;
     if (p1) {
       if (act1 === "light") { tryAttack(p1, "light"); pulseBtn("btn-j"); }
@@ -1714,7 +1733,7 @@
 
   // ---- 경기 끝 승리 아웃트로 ------------------------------------------------
   // 데이터는 STATS.result가 만들고 연출은 OUTRO가 한다. 여기서는 둘을 잇고 단추가 할 일을 정한다.
-  let rematchSkin = null;
+  let rematchSkin = null, lastFoe = "";
   function playOutro(x) {
     const rank = window.RANKING && net && window.RANKING.getLocal(), me = fighters.find(f => f.isPlayer);
     const result = STATS.result({ mode, stage: getStage().id, wave: waveNum, fighters, tier: rank && rank.wins + rank.losses > 0 ? { i: window.RANKING.tierIndex(rank.rating), rating: rank.rating } : null, ...x });
@@ -2052,6 +2071,7 @@
 
     if (mode !== "Lobby" || LOBBY.training()) separateBodies(); // 마을에서는 샌드백 앞을 지나다닐 수 있다
     faceDuelOpponent();
+    stepTutorialHint();
 
     // Power-Up Drop Collection
     for (let i = drops.length - 1; i >= 0; i--) {
@@ -3219,6 +3239,7 @@
   let shopMode = "Shop", shopTab = "Skins", selectedSkin = save.equippedSkin, prevTick = 0;
   function openShop(m) {
     shopMode = m; shopTab = "Skins";
+    store.checkAchievements(); // 조건을 이미 채운 칭호가 잠긴 채로 보이지 않게 한다
     document.getElementById("play-panel").classList.remove("open");
     document.getElementById("shop-title").textContent = m === "Shop" ? t("shopTitle") : t("invTitle");
     document.getElementById("shop-overlay").classList.add("open");
@@ -3441,6 +3462,8 @@
     save.crtEnabled = true; save.showBoxes = false; save.screenShake = true; save.showDamage = true; save.hitFlash = true;
     save.aiDifficulty = "normal";
     save.announcer = true;
+    if (AUDIO.isBGMMuted()) save.bgmMuted = AUDIO.toggleBGM();
+    if (AUDIO.isSFXMuted()) save.sfxMuted = AUDIO.toggleSFX();
     AUDIO.setBGMVolume(14); AUDIO.setSFXVolume(100); AUDIO.setVoice(true);
     store.save(); syncToggles(); syncSettingsUI();
   };
@@ -3893,6 +3916,7 @@
     title: () => { const d = TITLES.find(t => t.id === save.equippedTitle); return d ? d.name : ""; },
     versus(on) {
       document.getElementById("top-center").style.display = on ? "flex" : "none";
+      document.getElementById("btn-pause").classList.remove("off");
       document.getElementById("p2-wrap").style.display = "block";
       renderRoundOrbs();
     },

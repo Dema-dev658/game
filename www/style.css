@@ -300,7 +300,7 @@ html, body {
 #pause-body .px-btn { justify-content: center; }
 #pause-keys { white-space: pre-line; font-size: 13px; line-height: 1.7; color: var(--muted); margin-top: 4px; }
 #btn-pause { display: none; }
-#top-center[style*="flex"] ~ #top-right #btn-pause { display: flex; }
+#top-center[style*="flex"] ~ #top-right #btn-pause:not(.off) { display: flex; }
 .mini-ult { height: 6px; margin-top: 3px; background: var(--ink); border: 1px solid var(--cream); display: flex; justify-content: flex-end; }
 #p2-ult { height: 100%; width: 0; background: var(--rose); }
 #p2-ult.full { background: var(--amber); }
