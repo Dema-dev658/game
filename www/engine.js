@@ -17,6 +17,7 @@
   const STORY = window.STORY; // 스토리 모드 (story.js)
   const CONTROLS = window.CONTROLS; // 바꿀 수 있는 조작 키 (controls.js)
   const REPLAY = window.REPLAY; // 최근 3경기 리플레이 (replay.js)
+  const STATS = window.MATCH_STATS, OUTRO = window.OUTRO; // 경기 기록(match-stats.js)과 경기 끝 연출(outro.js)
   AUDIO.init(save);
   if (I18N) I18N.setLang(save.lang || I18N.detectLang());
 
@@ -86,12 +87,13 @@
   let winFocus = null, matchEndFn = null, quoteShownAt = 0; // Victory pose + quote
   let stageOverride = null; // Hidden boss arena and story stages (does not touch the saved stage)
   const HIDDEN_WAVE = 15;
+  let newBest = false; // 이번 웨이브 도전에서 최고 기록을 넘었는지 (아웃트로의 칭호)
   let net = null; // 온라인 대전 중에만 존재 (아래 "Online Versus" 참고)
 
   const GIMMICK = window.STAGE_GIMMICKS.create({
     mode: () => (mode === "Story" && STORY.inHub() ? "Lobby" : REPLAY.view || mode), phase: () => phase, fighters: () => fighters, net: () => (REPLAY.on ? REPLAY.guest : net), stage: () => getStage().id,
     difficulty: () => save.aiDifficulty, send: m => NET.send(m), rtt: seat => NET.getRtt(seat),
-    sfx: n => AUDIO.sfx(n), popup: (x, y, text, col) => addPopup(x, y, text, col, true), jump: a => doJump(a),
+    hurt: (a, dmg) => STATS.hurt(a, dmg), sfx: n => AUDIO.sfx(n), popup: (x, y, text, col) => addPopup(x, y, text, col, true), jump: a => doJump(a),
     shake: (time, mag) => { if (save.screenShake !== false && shakeTime < time) { shakeTime = time; shakeMag = mag; } },
     lightning: v => { if (save.hitFlash !== false) lightningFlash = Math.max(lightningFlash, v); },
     labelScale: w => { const k = Math.min(1, (canvas.width - 24) / (w * viewZoom)); return [k, k]; }
@@ -336,6 +338,7 @@
 
   function awardCoins(amount) {
     save.coins += amount;
+    STATS.earn(amount);
     store.save();
     AUDIO.sfx("Coin");
     updateHUDText();
@@ -595,6 +598,7 @@
       a.burnAcc -= 0.5;
       // 화상만으로는 쓰러지지 않는다. 온라인에서는 호스트의 체력이 기준이다.
       if (!net || net.host) a.hp = Math.max(1, a.hp - 2);
+      STATS.hurt(a, 2);
       addPopup(a.x, a.y + 60, "-2", "#FF8A38", false);
     }
   }
@@ -626,6 +630,7 @@
         ringFX.push({ x: hitX, y: hitY, r: 14, maxR: 135, color: "#A8F4FF", life: 0.25, max: 0.25 });
         spawnParticles(hitX, hitY, "#A8F4FF", 18, 360);
         addPopup(hitX, hitY, "PARRY!", "#A8F4FF", true);
+        STATS.parry(vic);
         if (vic.isPlayer) {
           save.stats.parries += 1;
           DAILY.parry();
@@ -643,6 +648,7 @@
       } else {
         const reduced = Math.max(1, Math.round(o.dmg * 0.25));
         vic.hp = Math.max(0, vic.hp - reduced);
+        STATS.guard(atk, vic, reduced);
         vic.vx = atk.facing * o.kbX * 0.35;
         vic.flash = 0.09;
         AUDIO.sfx("Guard");
@@ -659,6 +665,7 @@
     const finalDmg = Math.max(1, Math.round((isCrit ? Math.round(o.dmg * 1.45) : o.dmg) * (passiveOf(vic).guard || 1)));
     COMBO.hit(o.kind, atk, vic);
     vic.hp = Math.max(0, vic.hp - finalDmg);
+    STATS.hit(atk, vic, finalDmg, o.kind, isCrit);
     AUDIO.sfx(o.kind === "light" ? "PunchLight" : "PunchHeavy");
     vic.flash = 0.13;
     // Bosses always shrug off light hits, golems do while winding up; heavies still interrupt golems
@@ -933,6 +940,7 @@
 
   // Mode Setup
   function clearArena() {
+    OUTRO.stop();
     REPLAY.end();
     clearMatchTimers();
     setPaused(false);
@@ -1223,7 +1231,7 @@
     document.getElementById("top-center").style.display = "flex";
     document.getElementById("btn-lobby").style.display = "flex";
 
-    mode = m; p1Wins = 0; p2Wins = 0; waveNum = 1; roundTimer = 99; timerAcc = 0; dropTimer = 12;
+    mode = m; newBest = false; p1Wins = 0; p2Wins = 0; waveNum = 1; roundTimer = 99; timerAcc = 0; dropTimer = 12;
     document.getElementById("timer-val").textContent = m === "Story" || m === "Wave" ? "∞" : "99";
     document.getElementById("p1-name").textContent = net ? net.roster[net.seat].name : "1P";
     const tDef = TITLES.find(t => t.id === save.equippedTitle);
@@ -1264,7 +1272,7 @@
       // AI or Local 1v1
       clearArena(); phase = "Countdown";
       document.getElementById("p2-wrap").style.display = "block";
-      const oppSkin = FIGHTERS[(Math.floor(Math.random() * FIGHTERS.length))].id;
+      const oppSkin = rematchSkin || FIGHTERS[(Math.floor(Math.random() * FIGHTERS.length))].id;
       const oppName = m === "1v1" ? "2P" : "AI 도전자";
       fighters.push(makeActor({ name: "1P", isPlayer: true, team: "A", skinId: save.equippedSkin, x: -220, facing: 1, title: myTitle }));
       fighters.push(makeActor({ name: oppName, isP2Local: m === "1v1", team: "B", skinId: oppSkin, x: 220, facing: -1 }));
@@ -1276,6 +1284,7 @@
     }
     updateHUDText();
     REPLAY.begin();
+    STATS.begin();
   }
 
   function spawnWave(w) {
@@ -1579,10 +1588,96 @@
       awardCoins(15); AUDIO.sfx(mode === "1v1" ? "Victory" : "Defeat");
       showBanner(timeOver ? "TIME OVER · DEFEAT" : "DEFEAT", "참가 보상 +15 C", 2.4);
     }
-    startVictory(aWon ? "A" : "B");
+    startVictory(aWon ? "A" : "B", false);
     REPLAY.finish(aWon ? "win" : "lose");
-    endMatch(startLobby, 5200);
+    endMatch(() => playOutro({ outcome: aWon ? "win" : "lose", score: bestOf3 ? [p1Wins, p2Wins] : null, timeOver }), 2000);
   }
+
+  // ---- 경기 끝 승리 아웃트로 ------------------------------------------------
+  // 데이터는 STATS.result가 만들고 연출은 OUTRO가 한다. 여기서는 둘을 잇고 단추가 할 일을 정한다.
+  let rematchSkin = null;
+  function playOutro(x) {
+    const rank = window.RANKING && net && window.RANKING.getLocal(), me = fighters.find(f => f.isPlayer);
+    const result = STATS.result({ mode, stage: getStage().id, wave: waveNum, fighters, tier: rank && rank.wins + rank.losses > 0 ? { i: window.RANKING.tierIndex(rank.rating), rating: rank.rating } : null, ...x });
+    if (net) for (const p of [result.mvp, ...result.others]) if (!p.me && !p.ai) p.tag = "online";
+    REPLAY.end(); // 연출은 리플레이에 담지 않는다
+    releaseInputs();
+    const match = net && net.match, foe = fighters.find(f => f !== me && f.team !== me.team), m = mode;
+    const again = net ? match.room || !net.team || net.roster.every(p => !p.ai) : m === "AI" || m === "1v1";
+    const buttons = [{ id: "next", sub: net ? t("otNextOnline") : m === "Wave" ? t("otNextWave") : m === "2v2" ? "" : t("otNextFoe") }, { id: "exit" }];
+    if (match && match.room) buttons.shift(); // 친구 방에서는 새 상대를 찾지 않는다
+    if (again) buttons.unshift({ id: "again", sub: net ? "" : t("otAgainSame") });
+    const go = {
+      again: () => { rematchSkin = foe.skinId; startMode(m); rematchSkin = null; },
+      next: () => { if (!net) { startMode(m); return; } const size = net.team ? 4 : 2; startLobby(); openMatchmaking(size); },
+      exit: startLobby
+    };
+    OUTRO.play(result, { buttons, done: startLobby, pick(id) { if (id === "again" && net) voteRematch(); else OUTRO.leave(go[id]); } });
+    if (net && again) showVotes();
+  }
+
+  // 온라인 재대결: 사람이 모두 누르면 호스트가 같은 자리로 다시 시작시킨다
+  const humans = () => net.roster.filter(p => !p.ai).length;
+  function showVotes() {
+    if (!net || !net.finished) return;
+    const n = net.votes, all = humans();
+    if (net.gone) { OUTRO.button("again", { sub: t("otGone"), disabled: true, hold: 0 }); return; }
+    if (net.voted) OUTRO.button("again", { sub: `${t("otWaiting")} ${n}/${all}`, disabled: true, hold: 20 });
+    else OUTRO.button("again", { sub: n ? `${t("otAsked")} ${n}/${all}` : `0/${all}`, hold: n ? 12 : undefined, call: n > 0 });
+  }
+  function voteRematch() {
+    if (net.voted || net.gone) return;
+    net.voted = true;
+    if (net.host) countVote(net.seat); else { NET.send({ k: "again" }); net.votes += 1; showVotes(); }
+  }
+  function countVote(seat) {
+    net.voters.add(seat);
+    net.votes = net.voters.size;
+    if (net.votes < humans()) { NET.send({ k: "votes", n: net.votes }); showVotes(); return; }
+    NET.send({ k: "regame" });
+    startOnline(net.match);
+  }
+  function rematchOff() { // 한 명이라도 나가면 재대결은 할 수 없다
+    if (net.gone) return;
+    net.gone = true;
+    if (net.host) NET.send({ k: "votesoff" });
+    showVotes();
+  }
+
+  const outroDef = p => (p.monster ? MONSTERS[p.monster] : getFighterDef(p.skin));
+  OUTRO.init({
+    stage: id => STAGES.find(s => s.id === id) || STAGES[0], stageArt: id => stageArt[id], color: p => outroDef(p).vfx,
+    fx: p => { const pose = LINES.POSES[p.monster || p.skin] || LINES.POSES.MONSTER; return pose.fx; },
+    shake: () => save.screenShake !== false, flash: () => save.hitFlash !== false,
+    tierName: i => (window.RANKING && window.RANKING.tierName ? window.RANKING.tierName(i) : ""), tierColor: i => window.RANKING.TIERS[i].color,
+    // pose: ready 겨누기, strike 내지르기, pose 승리 자세, down 진 자세, rest 숨 고르기. life는 계속 흐르는 시간, since는 승리 자세를 잡은 뒤의 시간
+    art(p, pose, life, since) {
+      const def = outroDef(p), ext = def.ext && images[def.ext];
+      const cell = (c, r) => ({ img: images[def.sheet], sx: (def.type === "8frame" ? c : def.col) * 256, sy: r * 256, sw: 256, sh: 256 });
+      const extra = i => (ext && ext.complete && ext.naturalWidth ? { img: ext, sx: (i % 4) * 320, sy: (i >> 2) * 320, sw: 320, sh: 320 } : null);
+      if (pose === "down") return extra(MOTION.EXT.crouch) || cell(3, 1);
+      if (pose === "rest") return cell(Math.floor(life * 2.2) % 2, 0);
+      if (pose === "ready") return cell(1, 1);
+      if (pose === "strike") return cell(2, 1);
+      const proud = extra(MOTION.EXT.taunt);
+      if (proud) return proud;
+      const a = { skinId: p.skin, monsterKey: p.monster, state: "Victory", winT: since, facing: 1 }, v = victoryPose(a);
+      return Object.assign(getSpriteRect(a), { y: v.y, rot: v.rot });
+    }
+  });
+  // 시험용: 마을에서 F8을 누르면 가짜 결과로 연출을 본다. 누를 때마다 1:1 승리, 2:2 승리, 2:2 패배, 웨이브 순서로 바뀐다
+  let demoNo = 0;
+  function demoOutro(name) {
+    if (mode !== "Lobby" || OUTRO.isOpen()) return;
+    releaseInputs();
+    const key = name || STATS.DEMOS[demoNo++ % STATS.DEMOS.length], r = STATS.demo(key);
+    OUTRO.play(r, {
+      buttons: [...(key === "wave" ? [] : [{ id: "again", sub: r.mode === "2v2" ? "0/4" : t("otAgainSame") }]), { id: "next", sub: t("otDemo") }, { id: "exit" }], done: OUTRO.stop,
+      pick: id => OUTRO.leave(() => { OUTRO.stop(); if (id === "again") demoOutro(key); else if (id === "next") demoOutro(); })
+    });
+  }
+  window.demoOutro = demoOutro;
+  window.addEventListener("keydown", e => { if (e.code === "F8" && !e.repeat && !CONTROLS.used("F8") && !LOBBY.busy()) { e.preventDefault(); demoOutro(); } });
 
   // Fixed-Timestep 60Hz Update
   function step(dt) {
@@ -1613,6 +1708,7 @@
       bannerTimer -= dt;
       if (bannerTimer <= 0) document.getElementById("center-banner").style.display = "none";
     }
+    STATS.tick(dt);
     if (comboTimer > 0) {
       comboTimer -= dt;
       if (comboTimer <= 0) { comboCount = 0; document.getElementById("combo-box").style.display = "none"; }
@@ -1875,15 +1971,16 @@
           phase = "Over";
           AUDIO.sfx("Defeat"); AUDIO.say("KO"); AUDIO.say("YouLose");
           showBanner("GAME OVER", tx("도달 WAVE {0}", waveNum), 2.4);
-          startVictory("B");
+          startVictory("B", false);
           REPLAY.finish("lose");
-          endMatch(startLobby, 4800);
+          endMatch(() => playOutro({ outcome: "end", record: newBest }), 2300);
         } else if (aliveB.length === 0) {
           const reward = waveNum * 25;
           const beatHidden = waveNum % HIDDEN_WAVE === 0;
           if (!beatHidden) awardCoins(reward);
           if (waveNum > save.stats.bestWave) {
             save.stats.bestWave = waveNum;
+            newBest = true;
             store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); });
             store.save();
           }
@@ -3094,7 +3191,8 @@
       host: match.host, seat: match.seat, roster: match.roster, stage: match.stage,
       team: match.roster.length > 2,
       flip: match.roster[match.seat].team === "A" ? 1 : -1,
-      finished: false, lastRx: performance.now(),
+      match, finished: false, lastRx: performance.now(),
+      votes: 0, voters: new Set(), voted: false, gone: false, // 재대결
       tick: 0, mx: 0, sentMx: 0, sentGuard: false, actSeq: 0, hist: new Map(), warpSeq: 0
     };
     startMode("Online");
@@ -3113,6 +3211,7 @@
         name: p.name, seat, team, skinId: getFighterDef(p.skin).id, title: title ? title.name : "",
         isPlayer: mine, isRemote: !mine && !(p.ai && net.host), x: side * dist, facing: -side
       });
+      a.human = !p.ai;
       if (a.isRemote) a.rem = { mx: 0, guard: false, facing: -side, tick: 0, act: 0, rx: performance.now() };
       return a;
     });
@@ -3136,12 +3235,14 @@
 
   // 자리 하나와 연결이 끊겼을 때. 2:2에서는 호스트가 그 자리를 AI로 바꾸고 계속한다.
   function onSeatGone(seat, quit) {
-    if (!net || net.finished) return;
+    if (!net) return;
+    if (net.finished) { rematchOff(); return; }
     if (net.host && net.team) {
       const a = fighters.find(f => f.seat === seat);
       if (!a || !a.isRemote) return;
       a.isRemote = false; a.rem = null; a.guarding = false;
       NET.drop(seat);
+      net.gone = true;
       NET.send({ k: "left", s: seat });
       showBanner(a.name, t("netSeatAI"), 1.6);
       return;
@@ -3284,7 +3385,15 @@
     net.lastRx = performance.now();
     if (m.k === "bye") { onSeatGone(from, true); return; }
     if (m.k === "rk") { if (window.RANKING) window.RANKING.onMessage(m); return; }
-    if (net.finished) return;
+    if (net.finished) {
+      const sender = net.host && fighters.find(f => f.seat === from); // 결과 화면에서도 연결이 살아 있는지 계속 본다
+      if (sender && sender.rem) sender.rem.rx = performance.now();
+      if (net.host) { if (m.k === "again" && !net.gone) countVote(from); }
+      else if (m.k === "votes") { net.votes = Number(m.n) || 0; showVotes(); }
+      else if (m.k === "votesoff") rematchOff();
+      else if (m.k === "regame") startOnline(net.match);
+      return;
+    }
     if (m.k === "in" || m.k === "act") {
       const seat = net.host ? from : m.s;
       const a = fighters.find(f => f.seat === seat);
@@ -3313,6 +3422,7 @@
     else if (m.k === "end") resolveRoundEnd(m.win === null ? null : m.win === net.roster[net.seat].team, !!m.timeOver);
     else if (m.k === "left") {
       const a = fighters.find(f => f.seat === m.s);
+      net.gone = true;
       if (a) showBanner(a.name, t("netSeatAI"), 1.6);
     }
   }
@@ -3694,7 +3804,7 @@
       pollGamepadPause();
       if (isFrozen()) acc = 0;
       while (acc >= FIXED_DT) { step(FIXED_DT); REPLAY.tick(); acc -= FIXED_DT; }
-      render();
+      if (OUTRO.isOpen()) OUTRO.frame(dt); else render();
 
       if (document.getElementById("shop-overlay").classList.contains("open") && shopTab === "Skins") {
         prevTick += dt;

@@ -144,7 +144,27 @@ async function fight(browser, delay, port) {
   const text = p => p.evaluate(() => document.getElementById("cb-title").textContent);
   check("최종 승패가 양쪽에 맞게 표시", (await text(guest)) === "VICTORY!" && (await text(host)) === "DEFEAT", `${await text(guest)} / ${await text(host)}`);
   check("승리 기록은 이긴 쪽에만", (await guest.evaluate(() => __T.save.stats.wins)) === 1 && (await host.evaluate(() => __T.save.stats.wins)) === 0);
-  check("둘 다 로비로 복귀", (await until(host, () => __T.mode === "Lobby" && !__T.net, 6000)) && (await until(guest, () => __T.mode === "Lobby" && !__T.net, 6000)));
+  // 승리 아웃트로와 온라인 재대결
+  check("양쪽에 아웃트로가 나온다", (await until(host, () => OUTRO.isOpen(), 5000)) && (await until(guest, () => OUTRO.isOpen(), 5000)));
+  const sub = p => p.evaluate(() => document.querySelector('.ot-btn[data-id="again"] small').textContent);
+  const mvp = p => p.evaluate(() => { const c = document.querySelector(".ot-card.mvp"); return [c.querySelector(".ot-name").textContent, c.querySelector(".ot-tags span").textContent, c.querySelectorAll(".ot-cells b")[0].textContent].join(); });
+  const [mh, mg] = [await mvp(host), await mvp(guest)];
+  check("양쪽이 같은 MVP를 본다", mh.split(",")[0] === mg.split(",")[0] && mh.includes("온라인") && mg.includes("나") && mh.split(",")[2] === mg.split(",")[2], `${mh} | ${mg}`);
+  await Promise.all([host, guest].map(p => p.evaluate(() => OUTRO.skip()))); await sleep(500);
+  await guest.click('.ot-btn[data-id="again"]');
+  check("한쪽이 누르면 상대에게 알린다", await until(host, () => /1\/2/.test(document.querySelector('.ot-btn[data-id="again"] small').textContent), 3000), await sub(host));
+  await sleep(3600);
+  check("답을 기다리는 동안 나가지 않는다", (await host.evaluate(() => OUTRO.isOpen())) && (await guest.evaluate(() => OUTRO.isOpen())));
+  await host.click('.ot-btn[data-id="again"]');
+  check("둘 다 누르면 바로 재대결", (await until(host, () => !OUTRO.isOpen() && __T.phase === "Active" && __T.mode === "Online", 8000)) && (await until(guest, () => !OUTRO.isOpen() && __T.phase === "Active", 8000)));
+  check("재대결은 0:0부터", (await state(host)).wins.join() === "0,0" && (await state(guest)).wins.join() === "0,0");
+  for (let i = 0; i < 2; i++) { await active(host); await active(guest); await sleep(300); await host.evaluate(() => { __T.f[1].hp = 0; }); await until(host, () => __T.phase !== "Active", 4000); }
+  await Promise.all([host, guest].map(p => until(p, () => OUTRO.isOpen(), 6000)));
+  check("재대결은 다른 쪽이 이길 수 있다", /VICTORY/.test(await text(host)) && /DEFEAT/.test(await text(guest)));
+  await guest.evaluate(() => OUTRO.skip()); await sleep(500); await guest.click('.ot-btn[data-id="exit"]');
+  check("상대가 나가면 재대결을 누를 수 없다", await until(host, () => document.querySelector('.ot-btn[data-id="again"]').disabled, 4000), await sub(host));
+  await host.evaluate(() => OUTRO.skip());
+  check("둘 다 로비로 복귀", (await until(host, () => __T.mode === "Lobby" && !__T.net, 8000)) && (await until(guest, () => __T.mode === "Lobby" && !__T.net, 6000)));
   check("실행 오류 없음", a.errors.length + b.errors.length === 0, [...a.errors, ...b.errors].join(" | "));
   await a.context().close(); await b.context().close();
 }
@@ -323,7 +343,7 @@ async function team(browser, port) {
   await host.evaluate(() => { for (const f of __T.f) f.hp = f.team === "B" ? 0 : f.maxHp; });
   const titles = await Promise.all(rest.map(async p => { await until(p, () => /VICTORY|DEFEAT/.test(document.getElementById("cb-title").textContent), 5000); return p.evaluate(() => [document.getElementById("cb-title").textContent, __T.net.flip]); }));
   check("팀에 맞는 승패 표시", titles.every(([x, flip]) => (flip === 1) === /VICTORY/.test(x)), titles.join(" / "));
-  check("모두 로비로 복귀", (await Promise.all(rest.map(p => until(p, () => __T.mode === "Lobby" && !__T.net, 9000)))).every(Boolean));
+  check("모두 로비로 복귀", (await Promise.all(rest.map(p => until(p, () => __T.mode === "Lobby" && !__T.net, 20000)))).every(Boolean));
   const errs = ps.flatMap(p => p.errors);
   check("실행 오류 없음", errs.length === 0, errs.join(" | "));
   for (const p of ps) await p.context().close();
