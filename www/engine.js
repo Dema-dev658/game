@@ -2610,13 +2610,18 @@
   // 스토리에서만 쓰는 그림: 등대가 꺼진 항구(7장), 검은 해가 뜬 마을(8장), 아침이 온 마을
   for (const id of ["MoonlitHarborDark", "MidnightStreetDark", "MidnightStreetDawn"]) { stageArt[id] = new Image(); stageArt[id].src = stageArtUrl(id); }
 
+  // 화면의 픽셀 칸에 맞춘 위치. 카메라가 조금씩 움직일 때 그림이 떨리지 않는다
+  const view = { ox: 0, oy: 0, zoom: 1 };
+  const snapX = x => (Math.round(x * view.zoom + view.ox) - view.ox) / view.zoom;
+  const snapY = y => (Math.round(y * view.zoom + view.oy) - view.oy) / view.zoom;
+
   function drawStageArt(st, viewW, viewH) {
     const img = stageArt[mode === "Story" ? STORY.artOf(st.id) : st.id];
     if (!img || !img.complete || img.naturalWidth === 0) return false;
     const PARALLAX = 0.25;
     const k = Math.max((viewW + STAGE_MAX_X * 2 * PARALLAX + 40) / img.naturalWidth, (viewH + 40) / img.naturalHeight);
     const w = img.naturalWidth * k, h = img.naturalHeight * k;
-    ctx.drawImage(img, Math.round(-w / 2 - camX * PARALLAX), Math.round(-h), Math.ceil(w), Math.ceil(h));
+    ctx.drawImage(PIXEL.toneImage(img, st.id), snapX(-w / 2 - camX * PARALLAX), snapY(-h), Math.ceil(w), Math.ceil(h));
     return true;
   }
 
@@ -2652,7 +2657,8 @@
   }
 
   // 번개, 불기둥, 얼음 송곳 (원점은 바닥)
-  function drawSkillColumn(bm, alpha) {
+  const SOLID_BEAMS = new Set(["chain", "wave", "splash", "ice"]); // 빛이 아니라 물체라서 가산 합성을 쓰지 않는다
+  function drawSkillColumn(ctx, bm, alpha) {
     if (bm.kind === "bolt") {
       for (const [w, col] of [[16, bm.color], [6, "#FFFFFF"]]) {
         ctx.strokeStyle = col; ctx.lineWidth = w * alpha + 1; ctx.lineJoin = "miter";
@@ -2722,10 +2728,13 @@
     const floorY = village ? village.floorY : Math.min(Math.round(H * 0.78), H - deckH - 36);
     const respScale = W < 760 ? Math.max(0.68, W / 820) : Math.max(1, Math.min(W / 1280, H / 720));
     const totalZoom = village ? village.zoom : camZoom * respScale;
-    const [sx, sy] = shakeOffset();
+    const [sx, sy] = shakeOffset().map(Math.round);
+    const { solid, glow } = PIXEL;
+    view.ox = Math.round(W * 0.5) + sx; view.oy = floorY + sy; view.zoom = totalZoom;
+    PIXEL.begin(W, H, view.ox, view.oy, totalZoom, PIXEL.cellSize(respScale));
 
     ctx.save();
-    ctx.translate(W * 0.5 + sx, floorY + sy);
+    ctx.translate(view.ox, view.oy);
     ctx.scale(totalZoom, totalZoom);
 
     const half = W * 0.5 / totalZoom + 40;
@@ -2847,7 +2856,7 @@
     }
 
     // 5) Floor
-    if (!village) { drawFloor(st, half); GIMMICK.drawBack(ctx, camX, half); STORY.drawBack(ctx, camX); }
+    if (!village) { drawFloor(PIXEL.toneStage(st), half); GIMMICK.drawBack(ctx, camX, half); STORY.drawBack(ctx, camX); }
 
     // Super Flash Dramatic Arena Dimming!
     if (superFlash > 0) {
@@ -2862,7 +2871,8 @@
       ctx.fillStyle = "#C8324A"; ctx.fillRect(-half - 60, -floorY / totalZoom - 60, (half + 60) * 2, H / totalZoom + 120);
       ctx.fillStyle = "#3A0E1C"; ctx.fillRect(-half - 60, 0, (half + 60) * 2, H / totalZoom);
     }
-    FX.draw(ctx, camX, true);
+    FX.draw(solid, glow, camX, true);
+    PIXEL.flush(ctx);
 
     // 6) Boss Ground Telegraph Warning Strips (0.6s!)
     for (const tg of telegraphs) {
@@ -2913,8 +2923,8 @@
       const enter = phase === "Active" && a.showEntry && a.hp > 0 ? MOTION.entryOffset(a) : { x: 0, y: 0 };
       // 멈춘 동안 맞은 쪽만 떨린다
       const jolt = hitstop > 0 && a.state === "Hurt" && a.stateTime < 0.03 ? (Math.round(hitstop * 60) % 2 ? 1 : -1) * COMBAT.JITTER : 0;
-      const ax = a.x - camX + enter.x + jolt;
-      const ay = -a.y - enter.y;
+      const ax = snapX(a.x - camX + enter.x + jolt);
+      const ay = snapY(-a.y - enter.y);
       const sz = 160 * a.scale;
       const fallen = a.hp <= 0 && a.down;
       // Beaten monsters fade away once they have settled
@@ -2922,36 +2932,32 @@
       if (downAlpha <= 0) continue;
 
       // Grounded Dynamic Shadow
-      const shScale = Math.max(0.42, 1 - a.y / 380);
-      ctx.fillStyle = "rgba(10, 6, 14, 0.58)";
-      ctx.beginPath();
-      ctx.globalAlpha = downAlpha;
-      ctx.ellipse(ax + (fallen ? 0 : a.facing * a.m.ox * 0.6), 4, (fallen ? 44 + 22 * Math.sin(a.downRot) : 44) * a.scale * shScale, 11 * shScale, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
+      const SH = VISUAL.shadow, air = Math.min(1, Math.max(0, a.y) / SH.fade);
+      const shW = SH.body * SH.width * 0.5 * a.scale, shH = SH.height * 0.5 * Math.min(1.6, a.scale), shK = 1 - (1 - SH.airScale) * air;
+      solid.globalAlpha = (SH.alpha + (SH.airAlpha - SH.alpha) * air) * downAlpha;
+      solid.fillStyle = SH.color;
+      solid.beginPath();
+      solid.ellipse(ax + (fallen ? 0 : a.facing * a.m.ox * 0.6), SH.y, shW * shK * (fallen ? 1 + 0.5 * Math.sin(a.downRot) : 1), shH * shK, 0, 0, Math.PI * 2);
+      solid.fill();
 
       // Hidden Boss eclipse aura (grows in phase 2)
       if (a.hidden && a.hp > 0) {
         const er = (a.enraged ? 104 : 78) + Math.sin(nowSecFull * 6) * 7;
-        const eg = ctx.createRadialGradient(ax, ay - sz * 0.46, er * 0.25, ax, ay - sz * 0.46, er);
-        eg.addColorStop(0, a.enraged ? "rgba(255, 86, 180, 0.50)" : "rgba(182, 124, 255, 0.40)");
-        eg.addColorStop(1, "rgba(60, 10, 90, 0)");
-        ctx.fillStyle = eg;
-        ctx.beginPath(); ctx.arc(ax, ay - sz * 0.46, er, 0, Math.PI * 2); ctx.fill();
+        glow.fillStyle = a.enraged ? "#FF56B4" : "#B67CFF";
+        for (const k of [1, 0.78, 0.56]) { glow.globalAlpha = a.enraged ? 0.16 : 0.13; glow.beginPath(); glow.arc(ax, ay - sz * 0.46, er * k, 0, Math.PI * 2); glow.fill(); }
       }
 
       // 100% Ultimate Ready Aura
       if (a.ult >= 100 && a.hp > 0) {
         const def = a.monsterKey ? MONSTERS[a.monsterKey] : getFighterDef(a.skinId);
         const auraR = 54 + Math.sin(nowSecFull * 10) * 8;
-        ctx.save();
-        ctx.globalAlpha = 0.25;
-        ctx.fillStyle = def ? def.vfx : "#EEB25C";
-        ctx.beginPath();
-        ctx.ellipse(ax, ay - sz * 0.44, auraR, auraR * 1.15, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        glow.globalAlpha = 0.25;
+        glow.fillStyle = def ? def.vfx : "#EEB25C";
+        glow.beginPath();
+        glow.ellipse(ax, ay - sz * 0.44, auraR, auraR * 1.15, 0, 0, Math.PI * 2);
+        glow.fill();
       }
+      PIXEL.flush(ctx); // 그림자와 오라는 몸 뒤에 깔린다
 
       const spr = getSpriteRect(a);
       ctx.save();
@@ -2989,15 +2995,15 @@
       // Frozen: ice block around the fighter
       if (a.frozen > 0 && a.hp > 0) {
         const w = 104 * a.scale, h = 140 * a.scale, top = ay - h;
-        ctx.save();
-        ctx.fillStyle = "rgba(120, 228, 255, 0.38)"; ctx.strokeStyle = "#E8FBFF"; ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(ax - w * 0.5, ay + 4); ctx.lineTo(ax - w * 0.42, top + 26); ctx.lineTo(ax - w * 0.12, top);
-        ctx.lineTo(ax + w * 0.30, top + 12); ctx.lineTo(ax + w * 0.5, top + 48); ctx.lineTo(ax + w * 0.46, ay + 4);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "rgba(255,255,255,0.55)";
-        ctx.fillRect(ax - w * 0.32, top + 34, 6, 44); ctx.fillRect(ax - w * 0.22, top + 28, 4, 22);
-        ctx.restore();
+        solid.save(); solid.globalAlpha = 1;
+        solid.fillStyle = "rgba(120, 228, 255, 0.38)"; solid.strokeStyle = "#E8FBFF"; solid.lineWidth = 3;
+        solid.beginPath();
+        solid.moveTo(ax - w * 0.5, ay + 4); solid.lineTo(ax - w * 0.42, top + 26); solid.lineTo(ax - w * 0.12, top);
+        solid.lineTo(ax + w * 0.30, top + 12); solid.lineTo(ax + w * 0.5, top + 48); solid.lineTo(ax + w * 0.46, ay + 4);
+        solid.closePath(); solid.fill(); solid.stroke();
+        solid.fillStyle = "rgba(255,255,255,0.55)";
+        solid.fillRect(ax - w * 0.32, top + 34, 6, 44); solid.fillRect(ax - w * 0.22, top + 28, 4, 22);
+        solid.restore();
       }
 
       if (fallen) continue; // no markers, bars or badges over a body on the floor
@@ -3026,15 +3032,15 @@
       // Guard / Perfect-Parry Energy Shield
       if (a.guarding) {
         const inParryWin = (nowSecFull - a.guardStart) <= 0.18;
-        ctx.save();
-        ctx.strokeStyle = inParryWin ? "#FFFFFF" : "#A8F4FF";
-        ctx.fillStyle = inParryWin ? "rgba(168, 244, 255, 0.34)" : "rgba(168, 244, 255, 0.14)";
-        ctx.lineWidth = inParryWin ? 4 : 2.5;
-        ctx.beginPath();
-        ctx.ellipse(ax + a.facing * 24, ay - sz * 0.45, 22, sz * 0.42, 0, -Math.PI * 0.5, Math.PI * 0.5, a.facing < 0);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
+        glow.save(); glow.globalAlpha = 1;
+        glow.strokeStyle = inParryWin ? "#FFFFFF" : "#A8F4FF";
+        glow.fillStyle = inParryWin ? "rgba(168, 244, 255, 0.34)" : "rgba(168, 244, 255, 0.14)";
+        glow.lineWidth = inParryWin ? 4 : 2.5;
+        glow.beginPath();
+        glow.ellipse(ax + a.facing * 24, ay - sz * 0.45, 22, sz * 0.42, 0, -Math.PI * 0.5, Math.PI * 0.5, a.facing < 0);
+        glow.fill();
+        glow.stroke();
+        glow.restore();
       }
 
       // Inline HP bar for Monsters/Bosses/Dummy
@@ -3078,71 +3084,72 @@
 
     // 10) Energy Beams, Slash Arcs, Starbursts, Shockwave Rings, Particles & Popups
     for (const bm of beams) {
-      const alpha = Math.max(0, bm.life / bm.max);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(bm.x - camX, -bm.y);
-      ctx.scale(bm.dir, 1);
-      if (bm.kind) { drawSkillColumn(bm, alpha); ctx.restore(); continue; }
-      ctx.fillStyle = bm.color;
-      ctx.fillRect(0, -28 * alpha, bm.len, 56 * alpha);
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fillRect(0, -12 * alpha, bm.len * 0.95, 24 * alpha);
-      ctx.restore();
+      const alpha = Math.max(0, bm.life / bm.max), pen = SOLID_BEAMS.has(bm.kind) ? solid : glow;
+      pen.save();
+      pen.globalAlpha = alpha;
+      pen.translate(bm.x - camX, -bm.y);
+      pen.scale(bm.dir, 1);
+      if (bm.kind) { drawSkillColumn(pen, bm, alpha); pen.restore(); continue; }
+      pen.fillStyle = bm.color;
+      pen.fillRect(0, -28 * alpha, bm.len, 56 * alpha);
+      pen.fillStyle = "#FFFFFF";
+      pen.fillRect(0, -12 * alpha, bm.len * 0.95, 24 * alpha);
+      pen.restore();
     }
     for (const sl of slashFX) {
       const alpha = Math.max(0, sl.life / sl.max);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(sl.x - camX, -sl.y);
-      ctx.scale(sl.dir, 1);
-      FX.slash(ctx, sl, alpha);
+      glow.save();
+      glow.globalAlpha = alpha;
+      glow.translate(sl.x - camX, -sl.y);
+      glow.scale(sl.dir, 1);
+      FX.slash(glow, sl, alpha);
       if (sl.cross) {
-        ctx.strokeStyle = sl.color; ctx.lineWidth = 10 * alpha;
-        ctx.beginPath(); ctx.moveTo(-75, -75); ctx.lineTo(75, 75); ctx.moveTo(75, -75); ctx.lineTo(-75, 75); ctx.stroke();
-        ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 4 * alpha;
-        ctx.beginPath(); ctx.moveTo(-65, -65); ctx.lineTo(65, 65); ctx.moveTo(65, -65); ctx.lineTo(-65, 65); ctx.stroke();
+        glow.strokeStyle = sl.color; glow.lineWidth = 10 * alpha;
+        glow.beginPath(); glow.moveTo(-75, -75); glow.lineTo(75, 75); glow.moveTo(75, -75); glow.lineTo(-75, 75); glow.stroke();
+        glow.strokeStyle = "#FFFFFF"; glow.lineWidth = 4 * alpha;
+        glow.beginPath(); glow.moveTo(-65, -65); glow.lineTo(65, 65); glow.moveTo(65, -65); glow.lineTo(-65, 65); glow.stroke();
       }
-      ctx.restore();
+      glow.restore();
     }
-    FX.draw(ctx, camX, false);
-    if (canShowBoxes()) drawBoxes();
+    FX.draw(solid, glow, camX, false);
     for (const sb of starbursts) {
       const alpha = Math.max(0, sb.life / sb.max);
       const rad = sb.size * (1.25 - alpha * 0.4);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(sb.x - camX, -sb.y);
-      ctx.rotate(sb.rot);
-      ctx.fillStyle = sb.color;
-      ctx.beginPath();
+      glow.save();
+      glow.globalAlpha = alpha;
+      glow.translate(sb.x - camX, -sb.y);
+      glow.rotate(sb.rot);
+      glow.fillStyle = sb.color;
+      glow.beginPath();
       for (let i = 0; i < sb.rays * 2; i++) {
         const r = i % 2 === 0 ? rad : rad * 0.28;
         const ang = (i / (sb.rays * 2)) * Math.PI * 2;
-        if (i === 0) ctx.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
-        else ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+        if (i === 0) glow.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
+        else glow.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
       }
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "#FFFFFF";
-      ctx.beginPath(); ctx.arc(0, 0, rad * 0.24, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      glow.closePath(); glow.fill();
+      glow.fillStyle = "#FFFFFF";
+      glow.beginPath(); glow.arc(0, 0, rad * 0.24, 0, Math.PI * 2); glow.fill();
+      glow.restore();
     }
     for (const rg of ringFX) {
       const alpha = Math.max(0, rg.life / rg.max);
-      ctx.save();
-      ctx.globalAlpha = alpha * 0.85;
-      ctx.strokeStyle = rg.color;
-      ctx.lineWidth = 5 * alpha + 1;
-      ctx.beginPath();
-      ctx.arc(rg.x - camX, -rg.y, rg.r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      glow.save();
+      glow.globalAlpha = alpha * 0.85;
+      glow.strokeStyle = rg.color;
+      glow.lineWidth = 5 * alpha + 1;
+      glow.beginPath();
+      glow.arc(rg.x - camX, -rg.y, rg.r, 0, Math.PI * 2);
+      glow.stroke();
+      glow.restore();
     }
     for (const p of particles) {
-      ctx.globalAlpha = Math.max(0, p.life / p.max);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(p.x - camX - p.sz * 0.5, -p.y - p.sz * 0.5, p.sz, p.sz);
+      glow.globalAlpha = Math.max(0, p.life / p.max);
+      glow.fillStyle = p.color;
+      glow.fillRect(p.x - camX - p.sz * 0.5, -p.y - p.sz * 0.5, p.sz, p.sz);
     }
+    PIXEL.flush(ctx);
+    if (canShowBoxes()) drawBoxes();
     ctx.globalAlpha = 1;
     for (const pp of popups) {
       const prog = 1 - pp.life / pp.max;

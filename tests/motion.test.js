@@ -83,6 +83,16 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
     // K.O. 순간
     [a, b] = fresh({}); b.hp = 3; T.atk(a, "heavy"); hit(a); res.ko = FX.koFlash() > 0; T.adv(20);
     const t0 = performance.now(); fresh({}); for (let i = 0; i < 120; i++) { if (i % 15 === 0) { T.f[0].atkCd = 0; T.atk(T.f[0], "light"); } T.adv(1); } res.ms = (performance.now() - t0) / 120;
+    // 픽셀 레이어: 가장자리가 흐려지지 않고, 정수 배율로 커지고, 그린 뒤에는 비워진다
+    const cv = document.createElement("canvas"); cv.width = 120; cv.height = 90;
+    const g = cv.getContext("2d"), read = () => g.getImageData(0, 0, 120, 90).data;
+    PIXEL.begin(120, 90, 60, 45, 1, 3);
+    PIXEL.solid.fillStyle = "#FF0000"; PIXEL.solid.beginPath(); PIXEL.solid.arc(0, 0, 30, 0, 7); PIXEL.solid.fill(); PIXEL.flush(g);
+    let d = read(), soft = 0, uneven = 0, filled = 0;
+    for (let y = 0; y < 90; y++) for (let x = 0; x < 120; x++) { const v = d[(y * 120 + x) * 4 + 3]; if (v) filled += 1; if (v && v !== 255) soft += 1; if (v !== d[((y - y % 3) * 120 + x - x % 3) * 4 + 3]) uneven += 1; }
+    g.clearRect(0, 0, 120, 90); PIXEL.flush(g); d = read();
+    res.pixel = [soft, uneven, Math.abs(filled - Math.PI * 900) < 250, !d.some(Boolean), g.globalCompositeOperation];
+    res.cells = [1, 1.5, 2, 3].map(PIXEL.cellSize).join();
     T.clear();
     return res;
   });
@@ -94,6 +104,8 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
   check("공중에 뜬 뒤 낙법으로 착지", out.launch.every(Boolean), out.launch.join());
   check("이펙트 개수 제한", out.max <= 260 && out.left === 0, `${out.max} → ${out.left}`);
   check("K.O. 연출", out.ko);
+  check("픽셀 레이어의 선명한 가장자리와 정리", out.pixel.join() === "0,0,true,true,source-over", out.pixel.join());
+  check("픽셀 배율은 항상 정수 (720p, 1080p, 1440p, 4K)", out.cells === "2,2,3,4", out.cells);
   check("한 프레임이 16ms 안에 끝남", out.ms < 16, `${out.ms.toFixed(1)}ms`);
   check("실행 오류 없음", errors.length === 0, errors.slice(0, 3).join(" | "));
   await browser.close();

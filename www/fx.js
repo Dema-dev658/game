@@ -7,18 +7,19 @@ window.FX = (() => {
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
   // 속성별 색과 조각 모양. kind: dot 네모, streak 날아가는 선, shard 얼음/바위 조각, zap 번개, puff 연기, flame 불꽃
+  // solid: 어둡거나 단단한 조각이라 빛처럼 더하지 않고(가산 합성) 그대로 덮어 그린다
   const EL = {
     spark:  { cols: ["#FFFFFF", "#FFE9A0", "#F4EFE6"], kind: "streak", g: 300 },
-    ink:    { cols: ["#15121C", "#2E2A3A", "#D4DCF0"], kind: "blot", g: 700 },
+    ink:    { cols: ["#15121C", "#2E2A3A", "#D4DCF0"], kind: "blot", g: 700, solid: true },
     neon:   { cols: ["#FF56B4", "#5CF2FF", "#FFFFFF"], kind: "streak", g: 0 },
     shadow: { cols: ["#B67CFF", "#5A2C94", "#E6CCFF"], kind: "flame", g: -160 },
-    ice:    { cols: ["#DFF8FF", "#78E4FF", "#FFFFFF"], kind: "shard", g: 800 },
+    ice:    { cols: ["#DFF8FF", "#78E4FF", "#FFFFFF"], kind: "shard", g: 800, solid: true },
     fire:   { cols: ["#FF5844", "#FF9A3C", "#FFE08A"], kind: "flame", g: -260 },
     bolt:   { cols: ["#FFE05C", "#FFFFFF", "#FFF3B0"], kind: "zap", g: 0 },
-    water:  { cols: ["#35D6C4", "#BFF6EE", "#FFFFFF"], kind: "blot", g: 760 },
+    water:  { cols: ["#35D6C4", "#BFF6EE", "#FFFFFF"], kind: "blot", g: 760, solid: true },
     steam:  { cols: ["#FF9240", "#FFD9A0", "#C9CDD6"], kind: "streak", g: 420 },
     gold:   { cols: ["#F5C463", "#FFF0B8", "#FFFFFF"], kind: "star", g: 380 },
-    rock:   { cols: ["#8A8478", "#5E594F", "#C9C2B2"], kind: "shard", g: 950 }
+    rock:   { cols: ["#8A8478", "#5E594F", "#C9C2B2"], kind: "shard", g: 950, solid: true }
   };
 
   function add(o) { o.max = o.life; list.push(o); if (list.length > MAX) list.splice(0, list.length - MAX); }
@@ -27,7 +28,7 @@ window.FX = (() => {
     const e = EL[el] || EL.spark;
     for (let i = 0; i < n; i++) {
       const ang = dir ? rnd(-0.75, 0.75) : rnd(0, Math.PI * 2), v = spd * rnd(0.35, 1);
-      add({ t: e.kind, x, y, vx: Math.cos(ang) * v * (dir || 1), vy: Math.sin(ang) * v + 60, g: e.g, c: pick(e.cols), s: rnd(5, 12), r: rnd(0, 6.28), vr: rnd(-12, 12), life: rnd(0.22, 0.48) });
+      add({ t: e.kind, solid: e.solid, x, y, vx: Math.cos(ang) * v * (dir || 1), vy: Math.sin(ang) * v + 60, g: e.g, c: pick(e.cols), s: rnd(5, 12), r: rnd(0, 6.28), vr: rnd(-12, 12), life: rnd(0.22, 0.48) });
     }
   }
   function dust(x, y, dir, n, size = 10) {
@@ -163,10 +164,13 @@ window.FX = (() => {
     shout(c, p, k) { c.strokeStyle = p.c; c.lineWidth = 3; for (let i = -1; i <= 1; i++) { const g = -0.8 + i * 0.5; c.beginPath(); c.moveTo(Math.cos(g) * 8 * p.dir, Math.sin(g) * 8); c.lineTo(Math.cos(g) * p.s * p.dir, Math.sin(g) * p.s); c.stroke(); } }
   };
 
-  function draw(ctx, camX, back) {
+  // 먼지, 금, 땀처럼 빛나지 않는 것
+  const DULL = new Set(["puff", "crack", "drop", "shard", "wave", "line"]);
+  // solid, glow는 pixel-layer.js의 두 레이어
+  function draw(solid, glow, camX, back) {
     for (const p of list) {
       if (!!p.back !== back) continue;
-      const k = Math.max(0, p.life / p.max);
+      const k = Math.max(0, p.life / p.max), ctx = p.solid || DULL.has(p.t) ? solid : glow;
       ctx.save();
       if (p.a) ctx.translate(p.a.x - camX, -p.a.y - (p.t === "gather" ? 74 : 0)); else ctx.translate(p.x - camX, -p.y);
       ctx.globalAlpha = Math.min(1, k * 1.6); ctx.fillStyle = p.c;
