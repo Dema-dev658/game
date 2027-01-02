@@ -42,11 +42,14 @@ window.FX = (() => {
   function hit(x, y, dir, el, o) {
     const e = EL[el] || EL.spark, big = o.crit || o.kind !== "light";
     burst(x, y, el, big ? 14 : 7, big ? 520 : 330, dir);
-    add({ t: "flash", x, y, c: e.cols[0], s: big ? 58 : 34, life: 0.10 });
+    add({ t: "flash", x, y, c: COMBAT.COLORS[o.counter ? "counter" : (o.crit ? "crit" : "hit")], s: big || o.counter ? 62 : 36, life: 0.11 });
     if (o.kind === "heavy") add({ t: "cone", x, y, dir, c: e.cols[1], s: 120, life: 0.15 });
-    if (o.crit) add({ t: "cut", x, y, r: rnd(-0.5, 0.5), c: "#FFD978", s: 330, life: 0.20 });
+    if (o.crit) add({ t: "cut", x, y, r: rnd(-0.5, 0.5), c: COMBAT.COLORS.crit, s: 330, life: 0.20 });
+    if (o.counter) {
+      add({ t: "cut", x, y, r: 0.5, c: COMBAT.COLORS.counter, s: 300, life: 0.24 }); add({ t: "cut", x, y, r: -0.5, c: COMBAT.COLORS.counter, s: 300, life: 0.24 });
+    }
   }
-  function guard(x, y, dir) { add({ t: "hex", x, y, dir, c: "#A8F4FF", s: 30, life: 0.20 }); burst(x, y, "ice", 4, 240, -dir); }
+  function guard(x, y, dir) { add({ t: "hex", x, y, dir, c: COMBAT.COLORS.guard, s: 34, life: 0.24 }); burst(x, y, "ice", 4, 240, -dir); }
   function shatter(x, y) {
     for (let i = 0; i < 16; i++) add({ t: "shard", x: x + rnd(-12, 12), y: y + rnd(-50, 50), vx: rnd(-340, 340), vy: rnd(40, 420), g: 900, c: pick(["#A8F4FF", "#FFFFFF", "#EEB25C"]), s: rnd(8, 17), r: rnd(0, 6), vr: rnd(-14, 14), life: rnd(0.35, 0.6) });
   }
@@ -204,7 +207,7 @@ window.FX = (() => {
     const c = cv.getContext("2d");
     c.drawImage(spr.img, spr.sx, spr.sy, spr.sw, spr.sh, 0, 0, spr.sw, spr.sw);
     c.globalCompositeOperation = "source-atop"; c.fillStyle = color; c.fillRect(0, 0, spr.sw, spr.sw);
-    if (tints.size >= 80) tints.delete(tints.keys().next().value);
+    if (tints.size >= 120) tints.delete(tints.keys().next().value);
     tints.set(key, cv);
     return cv;
   }

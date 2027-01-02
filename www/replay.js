@@ -79,13 +79,14 @@ window.REPLAY = (() => {
   const [X, Y, FLAGS, STATE, HP, ULT, STATE_T, SQ_X, SQ_Y, DASH_CD, FLASH, SPIN, DOWN_ROT, DOWN_T, WIN_T] = FIELDS.map((_, i) => i);
   const START = FIELDS.map(f => f.init || 0);
   const SMOOTH = [X, Y, STATE_T, SQ_X, SQ_Y, DOWN_ROT, DOWN_T, WIN_T, SPIN];
-  const F = { right: 1, guard: 2, parry: 4, down: 8, win: 16, stun: 32, frozen: 64, slow: 128, burn: 256, tele: 512, teleUlt: 1024, enraged: 2048, dash: 4096, lunge: 8192 };
+  const F = { right: 1, guard: 2, parry: 4, down: 8, win: 16, stun: 32, frozen: 64, slow: 128, burn: 256, tele: 512, teleUlt: 1024, enraged: 2048, dash: 4096, lunge: 8192, tone1: 16384, tone2: 32768 };
   const META = ["name", "skinId", "monsterKey", "team", "isPlayer", "isP2Local", "isBoss", "isDummy", "hidden", "scale", "title", "maxHp"];
 
   function flagsOf(a, now) {
     return (a.facing > 0 ? F.right : 0) | (a.guarding ? F.guard : 0) | (a.guarding && now - a.guardStart <= 0.18 ? F.parry : 0) | (a.down ? F.down : 0) |
       (a.winPose ? F.win : 0) | (a.stun > 0 ? F.stun : 0) | (a.frozen > 0 ? F.frozen : 0) | (a.slow > 0 ? F.slow : 0) | (a.burn > 0 ? F.burn : 0) |
-      (a.aiTele > 0 || a.windCue ? F.tele : 0) | (a.aiTele > 0 && a.aiPat === "Ult" ? F.teleUlt : 0) | (a.enraged ? F.enraged : 0) | (a.dashTimer > 0 ? F.dash : 0) | (a.lunge > 0 ? F.lunge : 0);
+      (a.aiTele > 0 || a.windCue ? F.tele : 0) | (a.aiTele > 0 && a.aiPat === "Ult" ? F.teleUlt : 0) | (a.enraged ? F.enraged : 0) | (a.dashTimer > 0 ? F.dash : 0) | (a.lunge > 0 ? F.lunge : 0) |
+      (a.flash > 0 ? (a.flashCol || 0) * F.tone1 : 0);
   }
 
   // ---- 기록 ------------------------------------------------------------------
@@ -159,7 +160,7 @@ window.REPLAY = (() => {
   function readSets() {
     const g = api.gimmick.state();
     return {
-      phase: api.phase, time: api.time, wins: api.wins.join(), combo: api.combo, stage: api.stageId(),
+      phase: api.phase, time: api.time, wins: api.wins.join(), combo: api.combo, comboInfo: api.comboInfo, stage: api.stageId(),
       drops: api.drops.length ? JSON.stringify(api.drops.map(d => [Math.round(d.x), d.kind, d.label, d.color])) : "",
       tele: api.telegraphs.length ? JSON.stringify(api.telegraphs.map(o => [Math.round(o.x), Math.round(o.w), o.dur, o.label, !!o.overhead])) : "",
       gimmick: g ? JSON.stringify([g.n, g.def.id, g.p.d, g.p.s.map(Math.round)]) : ""
@@ -221,7 +222,7 @@ window.REPLAY = (() => {
     }
     for (const k of FLASHES) {
       const v = api.flash[k];
-      if (v > (rec.flash[k] || 0) + 0.001) note("flash", k, v, k === "shakeTime" ? api.flash.shakeMag : 0);
+      if (v > (rec.flash[k] || 0) + 0.001) note("flash", k, v, ...(k === "shakeTime" ? [api.flash.shakeMag, ...api.flash.shakeDir] : [0]));
       rec.flash[k] = v;
     }
     const posing = api.fighters.some(a => a.state === "Victory"); // 승리 연출은 재생할 때 다시 만든다
@@ -342,7 +343,9 @@ window.REPLAY = (() => {
     combo(v) {
       document.getElementById("combo-box").style.display = v > 0 ? "block" : "none";
       document.getElementById("combo-num").textContent = String(v);
+      api.showComboInfo(0, 100);
     },
+    comboInfo(v) { if (v) api.showComboInfo(...v.split(",").map(Number)); },
     stage(v) { REPLAY.stage = v; },
     drops(v) { api.drops = v ? JSON.parse(v).map(([x, kind, label, color]) => ({ x, y: 24, bob: 0, kind, label, color })) : []; },
     tele(v) {
@@ -359,7 +362,7 @@ window.REPLAY = (() => {
   function run(e) {
     const a = e.args;
     if (e.name === "set") { view.set[a[0]] = a[1]; SETS[a[0]](a[1]); }
-    else if (e.name === "flash") { api.flash[a[0]] = a[1]; if (a[0] === "shakeTime") api.flash.shakeMag = a[2]; }
+    else if (e.name === "flash") { api.flash[a[0]] = a[1]; if (a[0] === "shakeTime") { api.flash.shakeMag = a[2]; api.flash.shakeDir = [a[3] || 0, a[4] || 0]; } }
     else if (e.name === "add") {
       const o = {};
       a[1].split(",").forEach((k, i) => { o[k] = a[i + 2]; });
@@ -385,7 +388,7 @@ window.REPLAY = (() => {
       squashX: g[SQ_X], squashY: g[SQ_Y], dashCd: g[DASH_CD], flash: g[FLASH], somersault: Math.abs(g[SPIN]), somersaultDir: g[SPIN] < 0 ? -1 : 1,
       downRot: g[DOWN_ROT], downT: g[DOWN_T], winT: g[WIN_T], guarding: !!(f & F.guard), guardStart: f & F.parry ? performance.now() / 1000 : 0,
       down: !!(f & F.down), winPose: !!(f & F.win), stun: f & F.stun ? 0.1 : 0, frozen: f & F.frozen ? 0.1 : 0, slow: f & F.slow ? 0.1 : 0, burn: f & F.burn ? 0.1 : 0,
-      aiTele: f & F.tele ? 0.1 : 0, aiPat: f & F.teleUlt ? "Ult" : null, enraged: !!(f & F.enraged), dashTimer: f & F.dash ? 0.1 : 0, lunge: f & F.lunge ? 0.1 : 0
+      aiTele: f & F.tele ? 0.1 : 0, aiPat: f & F.teleUlt ? "Ult" : null, enraged: !!(f & F.enraged), dashTimer: f & F.dash ? 0.1 : 0, lunge: f & F.lunge ? 0.1 : 0, flashCol: f / F.tone1 & 3
     });
   }
   function applyFrame(dt) {

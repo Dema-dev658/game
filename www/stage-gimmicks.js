@@ -200,7 +200,7 @@ window.STAGE_GIMMICKS = (() => {
       const dmg = guard ? Math.max(1, Math.round(h.dmg * 0.25)) : h.dmg;
       a.hp = Math.min(a.hp, Math.max(1, a.hp - dmg));
       if (api.hurt) api.hurt(a, dmg);
-      a.flash = 0.12;
+      a.flash = 0.12; a.flashCol = 0;
       api.popup(a.x, a.y + 60, `-${dmg}`, guard ? "#A8ACA6" : "#FF9A3C");
       if (guard) { api.sfx("Guard"); if (h.vx) a.vx = h.vx * 0.35; return; }
       if (h.burn) a.burn = Math.max(a.burn, h.burn);

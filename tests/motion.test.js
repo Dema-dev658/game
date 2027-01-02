@@ -23,7 +23,7 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
   await page.route("**/engine.js", route => {
     const src = fs.readFileSync(path.join(WWW, "engine.js"), "utf8"), end = src.lastIndexOf("})();");
     const hook = `window.__T = { get f(){return fighters}, set f(v){fighters=v}, get mode(){return mode}, get phase(){return phase}, set phase(v){phase=v}, make: makeActor, rect: getSpriteRect,
-      atk: performAttack, dash: doDash, jump: doJump, guard: startGuard, clear: clearMatchTimers, adv(n){ for (let i = 0; i < n; i++) step(1/60); render(); }, get hitstop(){return hitstop} };\n`;
+      atk: performAttack, dash: doDash, jump: doJump, guard: startGuard, clear: clearMatchTimers, adv(n){ for (let i = 0; i < n; i++) step(1/60); render(); }, get hitstop(){return hitstop}, calm(){ hitstop = 0; slowMo = 0; } };\n`;
     route.fulfill({ contentType: "text/javascript", body: src.slice(0, end).replace(/requestAnimationFrame\(loop\);/g, "if (!window.__stop) requestAnimationFrame(loop);") + hook + src.slice(end) });
   });
   await page.goto(pathToFileURL(path.join(WWW, "index.html")).href);
@@ -38,7 +38,7 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
   const out = await page.evaluate(() => {
     const T = __T, res = {};
     const fresh = (opt, foe = {}) => {
-      T.phase = "Active";
+      T.phase = "Active"; T.calm();
       T.f = [T.make({ isPlayer: true, x: -40, maxHp: 500, ...opt }), T.make({ team: "B", x: 60, facing: -1, maxHp: 500, ...foe })];
       T.f[1].isDummy = false; T.f[1].aiCd = 99;
       for (const a of T.f) a.entryT = 1;

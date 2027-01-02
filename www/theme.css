@@ -142,6 +142,8 @@ button, select, input { font-family: inherit; }
 #combo-box { right: 44px; top: 30%; }
 #combo-num { font: 700 80px/1 var(--title); color: #fdf0c0; text-shadow: 0 5px 0 #7a1a22, 0 0 30px #1a0d12; transform-origin: right bottom; }
 #combo-lbl { font: 700 22px var(--title); letter-spacing: 0; color: var(--cream); text-shadow: 0 2px 0 #7a1a22, 0 0 12px #1a0d12; }
+#combo-info { font: 700 17px var(--title); color: #fdf0c0; margin-top: 4px; text-shadow: 0 2px 0 #1a0d12, 0 0 8px #1a0d12; white-space: nowrap; }
+#combo-info.scaled { color: #ffb45c; }
 #train-stats { top: 104px; width: 260px; } #train-stats .ts-body { padding: 10px 16px 14px; font-size: 14px; } #train-stats .px-titlebar { min-height: 0; padding: 9px 16px 8px; font-size: 16px; }
 #vs-overlay { gap: 0; background: linear-gradient(105deg, #7c2530 0 24%, #511722 24% 49.6%, var(--amber) 49.6% 50.4%, #16333f 50.4% 76%, #1f4d5e 76%); }
 #vs-overlay .vs-card { flex: 1; width: auto; background: none; box-shadow: none; animation: vsL 0.3s ease-out; }
@@ -202,7 +204,7 @@ input[type="range"] { accent-color: var(--amber); }
   #btn-left, #btn-right { width: 62px; height: 62px; }
   #control-deck { padding: 12px 14px; width: calc(100vw - 20px); }
   #cb-title { font-size: 28px; } #cb-sub { font-size: 15px; padding: 0 12px; }
-  #combo-box { right: 20px; top: 24%; } #combo-num { font-size: 50px; } #combo-lbl { font-size: 16px; }
+  #combo-box { right: 20px; top: 24%; } #combo-num { font-size: 50px; } #combo-lbl { font-size: 16px; } #combo-info { font-size: 14px; }
   .vs-emblem { font-size: 48px; } #vs-p1-name, #vs-p2-name { font-size: 17px !important; }
 }
 @media (max-width: 380px) {
@@ -219,7 +221,7 @@ input[type="range"] { accent-color: var(--amber); }
   #mode-tag { max-width: 90px; font-size: 13px; } #coin-tag { font-size: 15px; }
   #top-right { gap: 5px; } .sq-btn { width: 38px; height: 38px; }
   #cb-title { font-size: 30px; } #center-banner { padding: 8px 0 11px; } #cb-sub { font-size: 15px; margin-top: 2px; }
-  #combo-num { font-size: 48px; } #combo-lbl { font-size: 15px; }
+  #combo-num { font-size: 48px; } #combo-lbl { font-size: 15px; } #combo-info { font-size: 13px; }
   .vs-card canvas { width: 180px; height: 180px; } .vs-emblem { font-size: 64px; }
   .set-body { gap: 10px; padding: 10px 16px; }
   #train-stats { top: 62px; }

@@ -8,8 +8,8 @@ const { chromium } = require("playwright");
 const WWW = path.join(__dirname, "..", "www"), SHOTS = process.env.SHOTS;
 let failed = 0;
 const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${info === "" ? "" : `  (${info})`}`); };
-const HOOK = `window.__T = { get f(){return fighters}, set f(v){fighters=v}, get mode(){return mode}, set mode(v){mode=v}, get phase(){return phase}, set phase(v){phase=v}, set hs(v){hitstop=v;slowMo=0}, get hs(){return hitstop},
-  make: makeActor, atk: performAttack, press: tryAttack, guard: startGuard, jump: doJump, dash: doDash, move: tryMove, clear: clearMatchTimers, start: startMode, render, get wins(){return [p1Wins,p2Wins]}, step(){ do { step(1/60); } while (hitstop > 0); } };\n`;
+const HOOK = `window.__T = { get f(){return fighters}, set f(v){fighters=v}, shake: shakeOffset, get hitstop(){return hitstop}, save, get mode(){return mode}, set mode(v){mode=v}, get phase(){return phase}, set phase(v){phase=v}, set hs(v){hitstop=v;slowMo=0}, get hs(){return hitstop},
+  make: makeActor, atk: performAttack, press: tryAttack, guard: startGuard, jump: doJump, dash: doDash, move: tryMove, clear: clearMatchTimers, start: startMode, render, get wins(){return [p1Wins,p2Wins]}, stops: 0, tick(){ step(1/60); }, step(){ step(1/60); this.stops = Math.ceil(hitstop * 60 - 1e-6); while (hitstop > 0) step(1/60); } };\n`;
 
 (async () => {
   const browser = await chromium.launch(), errors = [];
@@ -91,6 +91,21 @@ const HOOK = `window.__T = { get f(){return fighters}, set f(v){fighters=v}, get
     // 이어 맞힐수록 데미지가 줄고, 상대가 풀리면 처음부터 다시 센다
     { const [a, b] = fresh(45), d = []; for (let i = 0; i < 9; i++) { b.x = a.x + 45; b.vx = 0; b.y = 0; a.comboStep = 0; a.atkCd = 0; a.swing = null; const h = b.hp; __T.atk(a, "light"); until(() => b.hp < h); d.push(h - b.hp, Math.round(b.stun * 60)); }
       wait(60); b.x = a.x + 45; a.comboStep = 0; const h = b.hp; __T.atk(a, "light"); until(() => b.hp < h); res.scale = [d.filter((_, i) => i % 2 === 0).join(), d[1] > d[15], h - b.hp]; }
+    // 히트스탑: 종류별로 멈추는 프레임. 막으면 짧고, 카운터면 길다
+    const freeze = () => __T.stops;
+    res.stop = {};
+    for (const k of ["light", "heavy", "ult"]) { const [a, b] = fresh(); a.ult = 100; __T.atk(a, k); until(() => b.hp < 500); res.stop[k] = freeze(); }
+    { const [a, b] = fresh(); b.guarding = true; b.guardStart = -9; __T.atk(a, "light"); until(() => b.hp < 500); res.stop.guard = freeze(); res.guardCol = b.flashCol; }
+    // 카운터: 헛친 강공격의 빈틈을 때리면 데미지와 경직이 늘고, 맞힌 공격의 후딜을 때린 것은 카운터가 아니다
+    { const [a, b] = fresh(200); __T.atk(b, "heavy"); wait(14); b.x = a.x + 70; __T.atk(a, "light"); until(() => b.hp < 500); res.punish = [500 - b.hp, b.flashCol]; res.stop.counter = freeze(); }
+    { const [a, b] = fresh(); __T.atk(b, "heavy"); until(() => a.hp < 500); a.stun = 0; a.y = a.vy = 0; a.x = b.x - 70; __T.atk(a, "light"); until(() => b.hp < 500); res.noCounter = 500 - b.hp; }
+    // 흔들림은 맞은 방향으로 시작해 잦아들고, 설정을 끄면 없다
+    { const [a] = fresh(); __T.atk(a, "heavy"); while (__T.f[1].hp === 500) __T.tick(); const s = []; for (let i = 0; i < 30; i++) { s.push(Math.hypot(...__T.shake())); if (!i) res.shakeDir = __T.shake()[0] > 0 && __T.shake()[1] < 0; __T.tick(); }
+      res.shake = [Math.max(...s.slice(0, 5)) > Math.max(...s.slice(8, 30)) * 2, s[29] === 0]; }
+    { __T.save.screenShake = false; const [a] = fresh(); __T.atk(a, "heavy"); until(() => __T.f[1].hp < 500); res.shakeOff = Math.hypot(...__T.shake()); __T.save.screenShake = true; }
+    // 콤보 정보: 데미지 합계와 보정 비율
+    { const [a, b] = fresh(45); a.ult = 100; for (let i = 0; i < 140; i++) __T.step(); __T.press(a, "light"); until(() => b.hp < 500); __T.press(a, "heavy"); const h = b.hp; until(() => b.hp < h); __T.press(a, "ult"); const h2 = b.hp; until(() => b.hp < h2); wait(40);
+      const e = document.getElementById("combo-info"); res.info = [e.textContent, 500 - b.hp, e.classList.contains("scaled")]; }
     // 큰 상대는 피격 박스도 크다
     res.big = COMBAT.hurtbox({ x: 0, y: 0, scale: 1.5 })[1] > COMBAT.hurtbox({ x: 0, y: 0, scale: 1 })[1];
     res.want = { light: [M.light1.startup, COMBAT.advantage(M.light1)], heavy: [M.heavy.startup, COMBAT.advantage(M.heavy)], ult: [M.ult.startup] };
@@ -99,7 +114,7 @@ const HOOK = `window.__T = { get f(){return fighters}, set f(v){fighters=v}, get
   for (const k of ["light", "heavy", "ult"]) check(`${k}: 표의 선딜대로 나오고 1P와 2P가 같다`, out.first[k + 0] === out.want[k][0] && out.first[k + 1] === out.want[k][0], `${out.first[k + 0]}, ${out.first[k + 1]}`);
   for (const k of ["light", "heavy"]) check(`${k}: 맞혔을 때 이득이 표의 계산과 같다`, out.gain[k + 0] === out.want[k][1] && out.gain[k + 1] === out.want[k][1], `${out.gain[k + 0]}, ${out.gain[k + 1]}`);
   check("동시에 때리면 둘 다 맞는다", out.trade.join() === "12,12", out.trade.join());
-  check("강공격 선딜은 약공격에 끊긴다", out.stuff.join() === "12,0,false", out.stuff.join());
+  check("강공격 선딜은 약공격에 끊기고 카운터가 된다", out.stuff.join() === "14,0,false", out.stuff.join());
   check("연타가 끝까지 이어지고 1P와 2P의 결과가 같다", out.chain[0].join() === "0,43" && out.chain[1].join() === "0,43", out.chain.join(" / "));
   check("지속 중에 들어온 상대는 한 번만 맞는다", out.meaty.join() === "true,20,20", out.meaty.join());
   check("지속이 끝나면 맞지 않는다", out.late === 0);
@@ -113,6 +128,13 @@ const HOOK = `window.__T = { get f(){return fighters}, set f(v){fighters=v}, get
   check("맞힌 강공격은 대시로 이을 수 있다", out.dashCancel);
   check("버퍼: 7프레임 전은 나가고 11프레임 전은 안 나간다", ["jump", "dash", "light"].every(k => out.buffer[k + 7] && !out.buffer[k + 11]), JSON.stringify(out.buffer));
   check("콤보 보정과 초기화", out.scale[0] === "12,12,11,10,8,7,6,6,6" && out.scale[1] && out.scale[2] === 12, out.scale.join(" / "));
+  check("히트스탑이 세기대로 다르다", JSON.stringify(out.stop) === JSON.stringify({ light: 5, heavy: 9, ult: out.stop.ult, guard: 4, counter: 8 }) && out.stop.ult >= 4, JSON.stringify(out.stop));
+  check("막으면 파란색으로 번쩍인다", out.guardCol === 1);
+  check("헛친 빈틈을 때리면 카운터", out.punish.join() === "14,2", out.punish.join());
+  check("맞힌 공격의 후딜은 카운터가 아니다", out.noCounter === 12, out.noCounter);
+  check("흔들림은 맞은 방향으로 시작해 잦아든다", out.shakeDir && out.shake.join() === "true,true", `${out.shakeDir},${out.shake.join()}`);
+  check("흔들림 설정을 끄면 흔들리지 않는다", out.shakeOff === 0);
+  check("콤보 데미지 합계와 보정 비율이 나온다", out.info[0].includes(`데미지 ${out.info[1]}`) && out.info[0].includes("보정 90%") && out.info[2], out.info.join(" | "));
   check("큰 상대는 피격 박스도 크다", out.big);
   check("오류가 없다", errors.length === 0, errors.slice(0, 3).join(" | "));
   await browser.close();

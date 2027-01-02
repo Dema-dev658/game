@@ -60,7 +60,7 @@
   let phase = "Active"; // Active | Countdown | KO | Over
   let waveNum = 1, roundTimer = 99, timerAcc = 0;
   let p1Wins = 0, p2Wins = 0;
-  let camX = 0, camZoom = 1, shakeTime = 0, shakeMag = 0, hitstop = 0, slowMo = 0, chromaFlash = 0, superFlash = 0;
+  let camX = 0, camZoom = 1, shakeTime = 0, shakeDur = 0, shakeMag = 0, shakeX = 0, shakeY = 0, hitstop = 0, slowMo = 0, chromaFlash = 0, superFlash = 0;
   let lightningFlash = 0, lightningCd = 5.5;
   let bannerTimer = 0, comboCount = 0, comboTimer = 0;
   let dummyComboHits = 0, dummyComboDmg = 0, dummyBestHits = 0, dummyBestDmg = 0, dummyHideTimer = 0;
@@ -93,7 +93,7 @@
     mode: () => (mode === "Story" && STORY.inHub() ? "Lobby" : REPLAY.view || mode), phase: () => phase, fighters: () => fighters, net: () => (REPLAY.on ? REPLAY.guest : net), stage: () => getStage().id,
     difficulty: () => save.aiDifficulty, send: m => NET.send(m), rtt: seat => NET.getRtt(seat),
     hurt: (a, dmg) => STATS.hurt(a, dmg), sfx: n => AUDIO.sfx(n), popup: (x, y, text, col) => addPopup(x, y, text, col, true), jump: a => doJump(a),
-    shake: (time, mag) => { if (save.screenShake !== false && shakeTime < time) { shakeTime = time; shakeMag = mag; } },
+    shake: (time, mag) => { if (shakeTime < time) shake(mag, 0, 0, time); },
     lightning: v => { if (save.hitFlash !== false) lightningFlash = Math.max(lightningFlash, v); },
     labelScale: w => { const k = Math.min(1, (canvas.width - 24) / (w * viewZoom)); return [k, k]; }
   });
@@ -179,7 +179,7 @@
       mx: 0, bufKind: null, bufT: 0, lunge: 0, lungeAtk: null, gpGuard: false,
       hidden: !!opts.hidden, enraged: false, chargeT: 0, blinkX: 0, patIdx: 0,
       pow: opts.pow || 1, poise: 0, leapT: 0, leapV: 0, zones: null, again: false, aiHits: 0, aiRead: false,
-      lastAct: null, contact: false, chainN: 0, // 마지막 공격의 종류, 그 공격이 맞았는지, 지금 맞고 있는 콤보의 공격 수
+      flashCol: 0, kbT: 0, lastAct: null, contact: false, chainN: 0, // 마지막 공격의 종류, 그 공격이 맞았는지, 지금 맞고 있는 콤보의 공격 수
       swing: null, windCue: false, blockLock: 0, guardWait: 0, // 진행 중인 공격, AI의 공격 예고, 막은 뒤 굳은 시간
       winPose: false, winT: 0, down: false, downT: 0, downRot: 0, downHits: 0,
       scale: opts.scale || (opts.isBoss ? 1.38 : 1.0),
@@ -388,10 +388,29 @@
     if (a.wallT > 0 || Math.abs(a.vx) < 200 || a.vx * a.x <= 0 || (a.x > STAGE_MIN_X && a.x < STAGE_MAX_X)) return;
     a.wallT = 0.6; FX.wall(a); AUDIO.sfx("WallHit");
     a.squashX = 0.72; a.squashY = 1.16;
-    if (save.screenShake !== false) { shakeTime = Math.max(shakeTime, 0.18); shakeMag = Math.max(shakeMag, 9); }
+    shake(9, Math.sign(a.vx), 0);
+  }
+
+  // 카메라 흔들림. (dx, dy)는 맞은 쪽이 날아가는 방향이고, 없으면 사방으로 떨린다. 더 센 흔들림이 남아 있으면 그대로 둔다
+  const shakeLeft = () => (shakeTime > 0 && shakeDur > 0 ? shakeMag * Math.pow(shakeTime / shakeDur, COMBAT.SHAKE.curve) : 0);
+  function shake(mag, dx = 0, dy = 0, time = COMBAT.sec(COMBAT.shakeFrames(mag))) {
+    if (save.screenShake === false || mag < shakeLeft()) return;
+    const len = Math.hypot(dx, dy) || 1;
+    shakeTime = shakeDur = time; shakeMag = mag; shakeX = dx / len; shakeY = dy / len;
+  }
+  function shakeOffset() {
+    const amp = save.screenShake === false ? 0 : shakeLeft();
+    if (!amp) return [0, 0];
+    const t = (shakeDur - shakeTime) * COMBAT.SHAKE.hz * Math.PI * 2, main = Math.cos(t), side = Math.sin(t * 1.7 + 1);
+    if (!shakeX && !shakeY) return [main * amp * 0.7, side * amp * 0.7];
+    const n = COMBAT.SHAKE.noise;
+    return [(shakeX * main - shakeY * side * n) * amp, -(shakeY * main + shakeX * side * n) * amp];
   }
 
   // 맞거나 막아서 굳은 동안에는 공격, 점프, 대시를 할 수 없다
+  // 맞은 결과에 따라 몸이 번쩍이는 색의 번호. 0은 흰색(정타, 기믹)
+  const FLASH = { hit: 0, guard: 1, counter: 2, crit: 3 };
+  const FLASH_COLORS = ["#FFFFFF", COMBAT.COLORS.guard, COMBAT.COLORS.counter, COMBAT.COLORS.crit];
   const isLocked = a => a.stun > 0 || a.blockLock > 0;
   // 공격의 후딜이 남았으면 맞힌 공격에서 이어지는 행동(COMBAT.CANCEL)만 할 수 있다
   const canCancel = (a, act) => a.contact && !!a.lastAct && COMBAT.CANCEL[a.lastAct].includes(act);
@@ -437,6 +456,14 @@
       if (near.length && !near.some(f => (f.x - a.x) * a.facing >= -26)) a.facing *= -1;
     }
     performAttack(a, kind);
+  }
+
+  // 콤보 숫자 아래에 이번 콤보의 데미지 합계와, 방금 맞힌 공격에 적용된 보정 비율을 보여 준다
+  let comboDmg = 0, comboScaleNow = 100;
+  function showComboInfo(dmg, scale) {
+    const el = document.getElementById("combo-info");
+    el.textContent = dmg ? `${t("comboDmg")} ${dmg}${scale < 100 ? ` · ${t("comboScale")} ${scale}%` : ""}` : "";
+    el.classList.toggle("scaled", scale < 100);
   }
 
   // Combat Execution
@@ -546,6 +573,9 @@
       }
       if (!left) cancelSwing(a);
     }
+    // 서로 동시에 때린 것은 카운터가 아니다. 보스는 카운터를 내지도 당하지도 않는다
+    const open = landed.filter(([a, vic]) => !a.isBoss && isOpen(vic) && !landed.some(l => l[0] === vic && l[1] === a));
+    for (const l of open) makeCounter(l[2]);
     for (const [a, vic, o] of landed) if (vic.hp > 0) resolveHit(a, vic, o);
   }
 
@@ -635,11 +665,18 @@
     const o = {
       dmg: Math.max(1, Math.round(h.dmg * damagePower(atk) * COMBAT.comboScale(n))), kbX: h.kbX, kbY: h.kbY, breaksGuard: kind !== "light",
       hitSt: COMBAT.sec(mv.hitstopMulti && h.dmg < 20 ? mv.hitstopMulti : mv.hitstop), sh: mv.shake, kind, vfxCol: sw.vfxCol,
-      stun: COMBAT.sec(COMBAT.comboStun(mv.hitstun, n)), lock: COMBAT.sec(mv.blockstun)
+      stun: COMBAT.sec(COMBAT.comboStun(mv.hitstun, n)), lock: COMBAT.sec(mv.blockstun), n
     };
     if (h.pull) o.kbX = Math.round((72 - (vic.x - atk.x) * atk.facing) * 9.6); // 바로 앞까지 끌어온다
     for (const k of ["freeze", "slow", "burn", "drain", "unblock"]) if (h[k]) o[k] = h[k];
     return o;
+  }
+
+  // 카운터: 상대가 공격을 꺼내는 중이거나, 아무도 맞히지 못한 공격의 빈틈에 있을 때
+  const isOpen = v => !v.isBoss && !v.hidden && !v.isDummy && v.stun <= 0 && v.atkCd > 0 && !!v.lastAct && !v.contact && !v.guarding;
+  function makeCounter(o) {
+    const c = COMBAT.COUNTER;
+    o.counter = true; o.dmg = Math.round(o.dmg * c.dmg); o.stun += c.hitstun / COMBAT.FPS;
   }
 
   function clearStatus(f) { f.frozen = 0; f.slow = 0; f.burn = 0; f.burnAcc = 0; }
@@ -683,7 +720,7 @@
         atk.stun = COMBAT.sec(COMBAT.PARRY.stun); atk.state = "Hurt"; atk.stateTime = 0;
         cancelSwing(atk); atk.aiTele = 0; atk.aiPat = null; atk.aiChain = 0; atk.again = false;
         atk.vx = -atk.facing * 340;
-        hitstop = COMBAT.sec(COMBAT.PARRY.hitstop); shakeTime = 0.22; shakeMag = COMBAT.PARRY.shake; chromaFlash = 0.14;
+        hitstop = COMBAT.sec(COMBAT.PARRY.hitstop); shake(COMBAT.PARRY.shake, -atk.facing); chromaFlash = 0.14;
         AUDIO.sfx("Parry");
         spawnStarburst(hitX, hitY, "#A8F4FF", 78, 8);
         FX.parry(hitX, hitY); MOTION.hurt(atk, true);
@@ -711,34 +748,37 @@
         vic.hp = Math.max(0, vic.hp - reduced);
         STATS.guard(atk, vic, reduced);
         vic.vx = atk.facing * o.kbX * 0.35;
-        vic.flash = 0.09;
+        vic.flash = 0.12; vic.flashCol = FLASH.guard;
+        hitstop = Math.max(hitstop, COMBAT.sec(COMBAT.GUARD.hitstop)); shake(COMBAT.GUARD.shake, atk.facing);
         AUDIO.sfx("Guard");
         FX.guard(vic.x + vic.facing * 34, hitY, vic.facing); MOTION.block(vic);
-        spawnParticles(hitX, hitY, "#A8F4FF", 6, 180);
-        addPopup(hitX, hitY, `-${reduced}`, "#A8ACA6", false);
+        spawnParticles(hitX, hitY, COMBAT.COLORS.guard, 6, 180);
+        ringFX.push({ x: vic.x + vic.facing * 34, y: hitY, r: 8, maxR: 48, color: COMBAT.COLORS.guard, life: 0.18, max: 0.18 });
+        addPopup(hitX, hitY, `-${reduced}`, COMBAT.COLORS.guard, false);
         return;
       }
     }
 
     // Hidden boss has super armor: only a parry can stagger it
     const armor = vic.hidden ? { stun: vic.stun, state: vic.state, stateTime: vic.stateTime, vx: vic.vx, vy: vic.vy } : null;
-    const isCrit = o.roll.crit;
+    const isCrit = o.roll.crit, tone = o.counter ? "counter" : (isCrit ? "crit" : "hit"), toneCol = COMBAT.COLORS[tone];
+    if (o.n !== undefined) vic.chainN = o.n; // 온라인 게스트도 공중 콤보를 똑같이 계산한다
     const finalDmg = Math.max(1, Math.round((isCrit ? Math.round(o.dmg * COMBAT.CRIT.mult) : o.dmg) * (passiveOf(vic).guard || 1)));
     COMBO.hit(o.kind, atk, vic);
     vic.hp = Math.max(0, vic.hp - finalDmg);
     STATS.hit(atk, vic, finalDmg, o.kind, isCrit);
     if (atk.lastAct === o.kind) atk.contact = true; // 맞았으니 후딜을 캔슬할 수 있다
     AUDIO.sfx(o.kind === "light" ? "PunchLight" : "PunchHeavy");
-    vic.flash = 0.13;
+    vic.flash = 0.13; vic.flashCol = FLASH[tone];
     // Bosses always shrug off light hits, golems do while winding up; heavies still interrupt golems
     const armored = o.kind === "light" && vic.hp > 0 && (vic.isBoss || (vic.monsterKey === "EnemyMelee" && (vic.aiTele > 0 || inWindup(vic))));
     // 보스는 기술을 준비하는 동안과 한 번 휘청인 직후에는 강공격으로 끊기지 않는다 (패링과 필살기에는 휘청인다)
     const held = o.kind === "heavy" && !o.freeze && vic.isBoss && !vic.hidden && vic.hp > 0 && (vic.aiTele > 0 || inWindup(vic) || vic.leapT > 0 || vic.poise > 0);
     if (!armored && !held) {
       if (vic.isBoss) { vic.poise = BOSS_POISE; vic.leapT = 0; }
-      vic.vx = atk.facing * o.kbX * (isCrit ? 1.18 : 1);
+      vic.vx = atk.facing * o.kbX * (isCrit ? 1.18 : 1); vic.kbT = COMBAT.KNOCKBACK.burst;
       // Air-juggle boost if opponent is already airborne!
-      if (vic.y > 16) vic.vy = Math.max(vic.vy, 340);
+      if (vic.y > 16) vic.vy = Math.max(vic.vy, COMBAT.juggleLift(vic.chainN));
       if (o.kbY > 0) vic.vy = Math.max(vic.vy, vic.isBoss ? o.kbY * 0.4 : o.kbY);
       vic.stun = o.freeze || o.stun || COMBAT.sec(COMBAT.MOVES[o.kind === "heavy" ? "heavy" : "light1"].hitstun);
       cancelSwing(vic); vic.blockLock = 0;
@@ -758,7 +798,7 @@
     vic.squashX = 1.28; vic.squashY = 0.74;
     if (armor && vic.hp > 0) { Object.assign(vic, armor); vic.frozen = 0; vic.squashX = 1.08; vic.squashY = 0.94; }
     if (!armor && !armored && !held) MOTION.hurt(vic, isCrit || o.kind !== "light");
-    FX.hit(hitX, hitY, atk.facing, elOf(atk), { kind: o.kind, crit: isCrit });
+    FX.hit(hitX, hitY, atk.facing, elOf(atk), { kind: o.kind, crit: isCrit, counter: !!o.counter });
     camZoom = Math.max(camZoom, isCrit || o.kind === "ult" ? 1.09 : 1.04);
 
     if (o.kind !== "ult") {
@@ -767,14 +807,16 @@
     }
 
     if (isCrit) AUDIO.sfx("Crit");
-    hitstop = isCrit ? Math.max(o.hitSt, COMBAT.sec(COMBAT.CRIT.minHitstop)) : o.hitSt;
-    shakeTime = save.screenShake === false ? 0 : (isCrit ? 0.24 : 0.16);
-    shakeMag = save.screenShake === false ? 0 : (isCrit ? o.sh + 6 : o.sh);
-    if (save.hitFlash !== false && (isCrit || o.kind === "heavy" || o.kind === "ult")) chromaFlash = 0.12;
+    const extra = k => (isCrit ? COMBAT.CRIT[k] : 0) + (o.counter ? COMBAT.COUNTER[k] : 0);
+    hitstop = Math.max(hitstop, Math.min(COMBAT.sec(COMBAT.HITSTOP_MAX), o.hitSt + extra("hitstop") / COMBAT.FPS));
+    shake(o.sh + extra("shake"), atk.facing * Math.max(60, Math.abs(o.kbX)), o.kbY);
+    if (save.hitFlash !== false && (isCrit || o.counter || o.kind === "heavy" || o.kind === "ult")) chromaFlash = 0.12;
     spawnStarburst(hitX, hitY, isCrit ? "#EEB25C" : o.vfxCol, isCrit || o.kind === "ult" ? 70 : (o.kind === "heavy" ? 42 : 30), isCrit ? 10 : 6);
-    ringFX.push({ x: hitX, y: hitY, r: 10, maxR: isCrit || o.kind === "ult" ? 130 : 56, color: isCrit ? "#EEB25C" : o.vfxCol, life: 0.22, max: 0.22 });
+    ringFX.push({ x: hitX, y: hitY, r: 10, maxR: isCrit || o.kind === "ult" ? 130 : 56, color: toneCol, life: 0.22, max: 0.22 });
+    if (o.counter) ringFX.push({ x: hitX, y: hitY, r: 26, maxR: 150, color: toneCol, life: 0.3, max: 0.3 });
     spawnParticles(hitX, hitY, isCrit ? "#EEB25C" : o.vfxCol, isCrit || o.kind === "ult" ? 24 : 13, 380);
-    addPopup(hitX, hitY, isCrit ? `CRIT -${finalDmg}!` : `-${finalDmg}`, isCrit ? "#EEB25C" : (o.kind === "heavy" ? "#EEB25C" : (o.kind === "ult" ? o.vfxCol : "#ECF4E4")), isCrit || o.kind !== "light");
+    addPopup(hitX, hitY, isCrit ? `CRIT -${finalDmg}!` : `-${finalDmg}`, toneCol, isCrit || o.counter || o.kind !== "light");
+    if (o.counter) addPopup(hitX, hitY + 34, "COUNTER!", toneCol, true);
 
     if (atk.isPlayer) {
       if (tutActive && tutStep === 4 && o.kind === "throw") nextTutorialStep();
@@ -783,6 +825,7 @@
         updateTutorialUI();
         if (tutHits >= 3) nextTutorialStep();
       }
+      comboDmg = (comboCount ? comboDmg : 0) + finalDmg; comboScaleNow = Math.round(COMBAT.comboScale(o.n || 0) * 100);
       comboCount += 1; comboTimer = 2.1;
       const rank = { 5: "GOOD!", 10: "GREAT!!", 15: "AMAZING!!", 20: "UNSTOPPABLE!!!" }[comboCount];
       if (rank) { addPopup(atk.x, atk.y + 78, rank, "#FFD978", true); FX.burst(atk.x, atk.y + 90, "gold", 14, 360); }
@@ -795,7 +838,7 @@
       const cb = document.getElementById("combo-box");
       cb.style.display = "block";
       const comboEl = document.getElementById("combo-num");
-      comboEl.textContent = String(comboCount);
+      comboEl.textContent = String(comboCount); showComboInfo(comboDmg, comboScaleNow);
       if (comboEl.animate) comboEl.animate([{ transform: "scale(1.7)" }, { transform: "scale(1)" }], 140);
 
       if (vic.isDummy) {
@@ -810,7 +853,7 @@
 
     if (vic.hp <= 0 && !vic.isDummy) {
       DAILY.ko(!!atk.isPlayer, o.kind, vic.isBoss);
-      slowMo = 0.65; shakeTime = 0.34; shakeMag = 18; chromaFlash = 0.22;
+      slowMo = 0.65; shake(20, atk.facing * 520, 380); chromaFlash = 0.22;
       vic.vy = Math.max(vic.vy, 380);
       vic.vx = atk.facing * 520;
       AUDIO.sfx("KO");
@@ -1796,11 +1839,18 @@
   // Fixed-Timestep 60Hz Update
   function step(dt) {
     if (superFlash > 0) superFlash = Math.max(0, superFlash - dt);
-    if (hitstop > 0) { hitstop -= dt; FX.step(dt, dt * 0.35); return; } // 멈춘 순간에도 파편은 천천히 퍼진다
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+    if (hitstop > 0) { // 멈춘 순간에도 파편은 천천히 퍼지고, 섬광과 흔들림은 잦아든다
+      hitstop -= dt; FX.step(dt, dt * 0.35);
+      if (!REPLAY.on) for (const a of fighters) {
+        a.flash = Math.max(0, a.flash - dt);
+        a.guardStart += dt; a.parryCd += dt; a.comboReset += dt; // 시계로 재는 시간도 함께 멈춘다
+      }
+      return;
+    }
     const simDt = slowMo > 0 ? dt * 0.25 : dt;
     FX.step(dt, simDt);
     if (slowMo > 0) slowMo = Math.max(0, slowMo - dt);
-    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (chromaFlash > 0) chromaFlash = Math.max(0, chromaFlash - dt);
 
     // Distant rooftop lightning flash
@@ -1949,11 +1999,13 @@
         if (a.slow > 0) a.vx *= 0.55;
       } else {
         a.aiCd -= simDt;
-        a.vx *= 0.84;
+        const K = COMBAT.KNOCKBACK, ticks = simDt * COMBAT.FPS;
+        a.vx *= Math.pow(a.kbT > 0 ? K.burstDrag : (a.y > 4 ? K.air : K.ground), ticks);
+        a.kbT = Math.max(0, a.kbT - ticks);
       }
 
       // Gravity & 360° Somersault
-      a.vy -= GRAVITY * simDt;
+      a.vy -= GRAVITY * (a.stun > 0 && a.y > 0 && a.state === "Hurt" ? COMBAT.juggleGravity(a.chainN) : 1) * simDt;
       a.x = Math.max(-edgeX(), Math.min(edgeX(), a.x + (a.vx + GIMMICK.drift(a)) * simDt));
       a.y += a.vy * simDt;
 
@@ -2204,7 +2256,7 @@
   // whiff 빗나간 강공격을 벌할 확률, cancel 맞힌 공격을 더 센 공격으로 캔슬할 확률, boss 보스의 공격 주기, warn 보스 경고 시간(초), mob 골렘과 고블린의 데미지 배율
   const AI_LEVELS = {
     easy:   { mult: 0.90, cd: 1.00, dmg: 1.0,  tele: 0.28, guard: 0.12, heavy: 0.16, chain: 0.3,  dash: 0.5, react: 0.28, counter: 0.16, punish: 0.25, jump: 0.15, ultTele: 0.44, parry: 0,    grab: 0.08, tech: 0.10, crowd: 1, rush: 0.15, anti: 0.1,  finish: 0.1,  link: 0.27, whiff: 0.1,  boss: 0.85, warn: 0.68, mob: 0.95, cancel: 0 },
-    normal: { mult: 1.12, cd: 0.52, dmg: 1.18, tele: 0.17, guard: 0.20, heavy: 0.24, chain: 0.75, dash: 1.4, react: 0.46, counter: 0.46, punish: 0.6,  jump: 0.30, ultTele: 0.32, parry: 0.22, grab: 0.35, tech: 0.30, crowd: 2, rush: 0.8,  anti: 0.4,  finish: 0.35, link: 0.23, whiff: 0.2, boss: 1.04, warn: 0.60, mob: 0.92, cancel: 0.06 },
+    normal: { mult: 1.12, cd: 0.52, dmg: 1.18, tele: 0.17, guard: 0.20, heavy: 0.24, chain: 0.75, dash: 1.4, react: 0.46, counter: 0.46, punish: 0.6,  jump: 0.30, ultTele: 0.32, parry: 0.22, grab: 0.35, tech: 0.30, crowd: 2, rush: 0.8,  anti: 0.4,  finish: 0.35, link: 0.23, whiff: 0.2, boss: 0.90, warn: 0.64, mob: 0.92, cancel: 0.06 },
     hard:   { mult: 1.30, cd: 0.38, dmg: 1.28, tele: 0.12, guard: 0.26, heavy: 0.28, chain: 0.9,  dash: 2.2, react: 0.50, counter: 0.48, punish: 0.95,  jump: 0.45, ultTele: 0.25, parry: 0.45, grab: 0.45, tech: 0.55, crowd: 3, rush: 1.6,  anti: 0.75, finish: 0.6,  link: 0.23, whiff: 0.8,  boss: 1.25, warn: 0.51, mob: 1.1, cancel: 0.5 }
   };
   // AI는 선딜만큼 먼저 움직인다. 예고부터 맞기까지의 시간(tele, warn)이 난이도 표의 값과 같게 유지된다
@@ -2234,7 +2286,7 @@
       a.enraged = true;
       a.aiTele = 0; a.aiPat = null; a.chargeT = 0; a.aiCd = 1.1; a.patIdx = 0; a.invuln = 1.0; a.vx = 0;
       telegraphs = [];
-      superFlash = 0.30; shakeTime = save.screenShake === false ? 0 : 0.4; shakeMag = 14;
+      superFlash = 0.30; shake(16, 0, 0, 0.4);
       AUDIO.sfx("BossRoar");
       ringFX.push({ x: a.x, y: 90, r: 20, maxR: 320, color: "#B67CFF", life: 0.5, max: 0.5 });
       spawnParticles(a.x, 100, "#B67CFF", 34, 460);
@@ -2267,7 +2319,7 @@
       } else if (pat === "Nova") {
         AUDIO.sfx("Explosion");
         a.state = "Ultimate"; a.stateTime = 0;
-        shakeTime = save.screenShake === false ? 0 : 0.35; shakeMag = 15;
+        shake(17, 0, 0, 0.35);
         for (let i = -5; i <= 5; i++) ringFX.push({ x: i * 100, y: 12, r: 8, maxR: 88, color: "#B67CFF", life: 0.32, max: 0.32 });
         for (const vic of fighters) {
           if (vic.team === a.team || vic.hp <= 0 || vic.invuln > 0 || vic.y > 46) continue;
@@ -2345,7 +2397,7 @@
     } else if (a.zones) { // Flame, Cannon
       a.state = "Ultimate"; a.stateTime = 0;
       AUDIO.sfx("Explosion");
-      if (save.screenShake !== false) { shakeTime = 0.25; shakeMag = 11; }
+      shake(13, 0, 1, 0.25);
       for (const x of a.zones) {
         beams.push({ x, y: 0, dir: 1, color: def.color, life: 0.42, max: 0.42, kind: def.zoneFx, n: 2 });
         spawnParticles(x, 20, def.color, 8, 320);
@@ -2380,7 +2432,7 @@
       if (a.leapT > 0) return;
       a.y = 0; a.vy = 0; a.vx = 0; a.state = "Attack"; a.stateTime = 0; a.squashX = 1.25; a.squashY = 0.78;
       AUDIO.sfx("BodyFall"); AUDIO.sfx("Explosion");
-      if (save.screenShake !== false) { shakeTime = 0.28; shakeMag = 13; }
+      shake(15, 0, 1, 0.28);
       ringFX.push({ x: a.x, y: 12, r: 14, maxR: 150, color: def.color, life: 0.3, max: 0.3 });
       spawnParticles(a.x, 8, def.color, 22, 380);
       bossBlast(a, def, [a.x], 200, 20, 46);
@@ -2389,7 +2441,7 @@
     if (!a.enraged && a.hp <= a.maxHp * 0.5) {
       a.enraged = true; a.aiTele = 0; a.aiPat = null; a.again = false; a.zones = null; a.aiCd = 0.7; a.patIdx = 0; a.invuln = 0.8; a.vx = 0;
       telegraphs = [];
-      if (save.screenShake !== false) { shakeTime = 0.35; shakeMag = 12; }
+      shake(14, 0, 0, 0.35);
       AUDIO.sfx("BossRoar");
       ringFX.push({ x: a.x, y: 90, r: 20, maxR: 300, color: def.color, life: 0.5, max: 0.5 });
       spawnParticles(a.x, 100, def.color, 30, 440);
@@ -2670,8 +2722,7 @@
     const floorY = village ? village.floorY : Math.min(Math.round(H * 0.78), H - deckH - 36);
     const respScale = W < 760 ? Math.max(0.68, W / 820) : Math.max(1, Math.min(W / 1280, H / 720));
     const totalZoom = village ? village.zoom : camZoom * respScale;
-    const sx = shakeTime > 0 && save.screenShake !== false ? (Math.random() * 2 - 1) * shakeMag : 0;
-    const sy = shakeTime > 0 && save.screenShake !== false ? (Math.random() * 2 - 1) * shakeMag : 0;
+    const [sx, sy] = shakeOffset();
 
     ctx.save();
     ctx.translate(W * 0.5 + sx, floorY + sy);
@@ -2860,7 +2911,9 @@
     const nowSecFull = performance.now() / 1000;
     for (const a of village ? [...fighters].reverse() : fighters) { // 마을에서는 주인공이 샌드백 앞에 선다
       const enter = phase === "Active" && a.showEntry && a.hp > 0 ? MOTION.entryOffset(a) : { x: 0, y: 0 };
-      const ax = a.x - camX + enter.x;
+      // 멈춘 동안 맞은 쪽만 떨린다
+      const jolt = hitstop > 0 && a.state === "Hurt" && a.stateTime < 0.03 ? (Math.round(hitstop * 60) % 2 ? 1 : -1) * COMBAT.JITTER : 0;
+      const ax = a.x - camX + enter.x + jolt;
       const ay = -a.y - enter.y;
       const sz = 160 * a.scale;
       const fallen = a.hp <= 0 && a.down;
@@ -2920,8 +2973,8 @@
         if (shade) ctx.drawImage(shade, -ds * 0.5, -ds * 0.5, ds, ds);
         else ctx.drawImage(spr.img, spr.sx, spr.sy, spr.sw, spr.sh, -ds * 0.5, -ds * 0.5, ds, ds);
         if (a.flash > 0 && !shade && save.hitFlash !== false) {
-          const white = FX.tint(spr, "#FFFFFF");
-          ctx.globalAlpha = Math.min(0.8, Math.max(0, a.flash - 0.03) * 9);
+          const white = FX.tint(spr, FLASH_COLORS[a.flashCol] || "#FFFFFF");
+          ctx.globalAlpha = Math.min(0.85, Math.max(0, a.flash - 0.02) * 9);
           if (white) ctx.drawImage(white, -ds * 0.5, -ds * 0.5, ds, ds);
         }
       } else {
@@ -3867,10 +3920,11 @@
     get superFlash() { return superFlash; }, set superFlash(v) { superFlash = v; }, get chromaFlash() { return chromaFlash; }, set chromaFlash(v) { chromaFlash = v; },
     get slowMo() { return slowMo; }, set slowMo(v) { slowMo = v; }, get hitstop() { return hitstop; }, set hitstop(v) { hitstop = v; },
     get lightning() { return lightningFlash; }, set lightning(v) { lightningFlash = v; },
-    get shakeTime() { return shakeTime; }, set shakeTime(v) { shakeTime = v; }, get shakeMag() { return shakeMag; }, set shakeMag(v) { shakeMag = v; }
+    get shakeTime() { return shakeTime; }, set shakeTime(v) { shakeTime = shakeDur = v; }, get shakeMag() { return shakeMag; }, set shakeMag(v) { shakeMag = v; },
+    get shakeDir() { return [shakeX, shakeY]; }, set shakeDir(v) { [shakeX, shakeY] = v; }
   };
   REPLAY.init({
-    get mode() { return mode; }, get net() { return net; }, get wave() { return waveNum; }, get combo() { return comboCount; }, get cutscene() { return csActive; },
+    get mode() { return mode; }, get net() { return net; }, get wave() { return waveNum; }, get combo() { return comboCount; }, get comboInfo() { return comboCount ? `${comboDmg},${comboScaleNow}` : ""; }, showComboInfo, get cutscene() { return csActive; },
     get phase() { return phase; }, set phase(v) { phase = v; }, get fighters() { return fighters; }, set fighters(v) { fighters = v; },
     get time() { return roundTimer; }, set time(v) { roundTimer = v; }, get wins() { return [p1Wins, p2Wins]; }, set wins(v) { [p1Wins, p2Wins] = v; },
     get drops() { return drops; }, set drops(v) { drops = v; }, get telegraphs() { return telegraphs; }, set telegraphs(v) { telegraphs = v; },
