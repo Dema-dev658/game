@@ -1,8 +1,8 @@
 // 2D ARCADE FIGHT — 전투 이펙트 (연출 전용)
 // 좌표는 engine.js와 같다: x는 스테이지 위치, y는 바닥에서 위로 잰 높이. 판정에는 관여하지 않는다.
 window.FX = (() => {
-  const MAX = 260;
-  let list = [], cut = null, ko = 0;
+  const MAX = VISUAL.maxParticles;
+  let list = [], cut = null, ko = 0, dim = 0;
   const rnd = (a, b) => a + Math.random() * (b - a);
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 
@@ -40,17 +40,33 @@ window.FX = (() => {
   const wave = (x, w, c = "#F4EFE6", life = 0.26) => add({ t: "wave", x, y: 3, w, c, life, back: true });
   const crack = (x, w, c = "#120D18") => add({ t: "crack", x, y: 0, w, c, seed: rnd(0, 99), life: 0.9, back: true });
 
-  function hit(x, y, dir, el, o) {
-    const e = EL[el] || EL.spark, big = o.crit || o.kind !== "light";
-    burst(x, y, el, big ? 14 : 7, big ? 520 : 330, dir);
-    add({ t: "flash", x, y, c: COMBAT.COLORS[o.counter ? "counter" : (o.crit ? "crit" : "hit")], s: big || o.counter ? 62 : 36, life: 0.11 });
-    if (o.kind === "heavy") add({ t: "cone", x, y, dir, c: e.cols[1], s: 120, life: 0.15 });
-    if (o.crit) add({ t: "cut", x, y, r: rnd(-0.5, 0.5), c: COMBAT.COLORS.crit, s: 330, life: 0.20 });
-    if (o.counter) {
-      add({ t: "cut", x, y, r: 0.5, c: COMBAT.COLORS.counter, s: 300, life: 0.24 }); add({ t: "cut", x, y, r: -0.5, c: COMBAT.COLORS.counter, s: 300, life: 0.24 });
+  // 파편: dir 쪽으로 튀어 나가 느려지면서 떨어진다. 식을수록 colors의 뒤쪽 색이 된다
+  function chips(x, y, dir, n, colors, el, spread = 0.95) {
+    const c = VISUAL.hit.chip, e = EL[el];
+    for (let i = 0; i < n; i++) {
+      const back = dir && i % 4 === 3, ang = dir ? rnd(-spread, spread) : rnd(0, Math.PI * 2), v = rnd(...c.speed) * (back ? 0.5 : 1);
+      add({ t: "chip", x, y, vx: Math.cos(ang) * v * (dir || 1) * (back ? -1 : 1), vy: Math.sin(ang) * v + 90, g: c.gravity, drag: c.drag, c: e && Math.random() < c.element ? pick(e.cols) : "", cols: colors, s: rnd(...c.size), life: rnd(...c.life) });
     }
   }
-  function guard(x, y, dir) { add({ t: "hex", x, y, dir, c: COMBAT.COLORS.guard, s: 34, life: 0.24 }); burst(x, y, "ice", 4, 240, -dir); }
+  function spark(x, y, dir, o) { add({ t: "spark", x, y, dir, s: o.size, r: rnd(-0.3, 0.3), life: o.life }); }
+  const HIT = VISUAL.hit, GUARD = VISUAL.guard, COUNTER = VISUAL.counter;
+  function hit(x, y, dir, el, o) {
+    const v = o.crit ? HIT.crit : (o.kind === "light" ? HIT.light : HIT.heavy);
+    spark(x, y, dir, v);
+    add({ t: "ring", x, y, c: HIT.colors[2], s: v.size, life: v.life });
+    if (o.counter) {
+      dim = COUNTER.dim;
+      add({ t: "blast", x, y, c: COUNTER.colors[0], s: 74, life: COUNTER.flash / 60, real: true });
+      for (const wait of [0, COUNTER.echo]) add({ t: "shock", x, y, wait, life: COUNTER.life });
+      chips(x, y, dir, 14, COUNTER.colors, el, 1.3);
+    } else chips(x, y, dir, v.chips, HIT.colors, el);
+    if (o.crit) add({ t: "cut", x, y, r: rnd(-0.5, 0.5), c: COMBAT.COLORS.crit, s: 250, life: 0.16 });
+  }
+  // dir: 막은 쪽이 보는 방향
+  function guard(x, y, dir) {
+    for (const wait of [0, GUARD.echo]) add({ t: "arc", x: x - dir * 26, y, dir, wait, life: GUARD.life });
+    chips(x, y, -dir, GUARD.chips, GUARD.colors, "", 1.3);
+  }
   function shatter(x, y) {
     for (let i = 0; i < 16; i++) add({ t: "shard", x: x + rnd(-12, 12), y: y + rnd(-50, 50), vx: rnd(-340, 340), vy: rnd(40, 420), g: 900, c: pick(["#A8F4FF", "#FFFFFF", "#EEB25C"]), s: rnd(8, 17), r: rnd(0, 6), vr: rnd(-14, 14), life: rnd(0.35, 0.6) });
   }
@@ -80,7 +96,7 @@ window.FX = (() => {
   }
   function finish(x, y, el) {
     ko = 0.13;
-    burst(x, y, el, 30, 760);
+    spark(x, y, 1, HIT.ko); chips(x, y, 0, HIT.ko.chips, HIT.colors, el);
     for (let i = 0; i < 3; i++) add({ t: "cut", x, y, r: rnd(-1.4, 1.4), c: "#FFFFFF", s: rnd(420, 620), life: 0.26 + i * 0.05 });
     wave(x, 300, "#FFD978", 0.5);
   }
@@ -89,14 +105,17 @@ window.FX = (() => {
 
   function step(dt, slowDt) {
     if (ko > 0) ko = Math.max(0, ko - dt);
+    if (dim > 0) dim = Math.max(0, dim - dt);
     if (cut) { cut.life -= dt; if (cut.life <= 0) cut = null; }
     for (const p of list) {
-      p.life -= slowDt;
+      if (p.wait > 0) { p.wait -= slowDt; continue; } // 조금 늦게 시작하는 두 번째 물결
+      p.life -= p.real ? dt : slowDt;
+      if (p.drag) { const d = Math.exp(-p.drag * slowDt); p.vx *= d; p.vy *= d; }
       if (p.vx !== undefined) { p.x += p.vx * slowDt; p.y += p.vy * slowDt; p.vy -= p.g * slowDt; p.r += (p.vr || 0) * slowDt; if (p.y < 2 && p.g > 0) { p.y = 2; p.vy *= -0.3; p.vx *= 0.6; } }
     }
     list = list.filter(p => p.life > 0);
   }
-  function clear() { list = []; cut = null; ko = 0; }
+  function clear() { list = []; cut = null; ko = 0; dim = 0; }
 
   function crescent(ctx, r, from, to, thick) {
     ctx.beginPath();
@@ -117,10 +136,10 @@ window.FX = (() => {
     } else if (sl.form === "fist" && !sl.cross) {
       ctx.lineCap = "butt";
       for (let i = 0; i < 2; i++) {
-        ctx.strokeStyle = i ? "#FFFFFF" : sl.color; ctx.lineWidth = (i ? 2 : 5) * k + 1;
+        ctx.globalAlpha = 0.45 * k; ctx.strokeStyle = i ? "#FFFFFF" : sl.color; ctx.lineWidth = (i ? 2 : 4) * k + 1;
         ctx.beginPath(); ctx.ellipse(u * 46 - i * 14, 0, sl.r * (0.22 + u * 0.12), sl.r * (0.40 + u * 0.35), 0, 0, 6.29); ctx.stroke();
       }
-      ctx.fillStyle = e.cols[1];
+      ctx.globalAlpha = 0.7 * k; ctx.fillStyle = e.cols[1];
       for (let i = -2; i <= 2; i++) ctx.fillRect(-sl.r * 0.9 + u * 40, i * 13 - 2, sl.r * (0.9 - Math.abs(i) * 0.2) * k, 4);
     } else {
       const sweep = Math.min(1, u * 2.6 + 0.45);
@@ -143,16 +162,9 @@ window.FX = (() => {
     puff(c, p, k) { const s = p.s * (1.7 - k * 0.8); c.globalAlpha = k * 0.55; c.fillRect(-s / 2, -s / 2, s, s); c.fillRect(-s * 0.8, -s * 0.2, s * 1.6, s * 0.5); },
     drop(c, p) { c.fillRect(-2, -4, 4, 8); },
     line(c, p, k) { c.globalAlpha = k * 0.8; c.fillRect(p.dir > 0 ? -p.s : 0, -1.5, p.s, 3); },
-    flash(c, p, k) { const s = p.s * (1.3 - k * 0.3); c.fillStyle = "#FFFFFF"; poly(c, [[0, -s], [s * 0.24, -s * 0.24], [s, 0], [s * 0.24, s * 0.24], [0, s], [-s * 0.24, s * 0.24], [-s, 0], [-s * 0.24, -s * 0.24]]); },
-    cone(c, p, k) { c.scale(p.dir, 1); const u = 1 - k; for (let i = -3; i <= 3; i++) { c.save(); c.rotate(i * 0.17); c.fillRect(24 + u * p.s, -2.5 * k - 0.5, p.s * k * (1 - Math.abs(i) * 0.12), 5 * k + 1); c.restore(); } },
     cut(c, p, k) { c.rotate(p.r); const h = 9 * k; c.fillStyle = p.c; poly(c, [[-p.s, 0], [0, -h], [p.s, 0], [0, h]]); c.fillStyle = "#FFFFFF"; poly(c, [[-p.s * 0.8, 0], [0, -h * 0.45], [p.s * 0.8, 0], [0, h * 0.45]]); },
-    hex(c, p, k) {
-      c.strokeStyle = p.c; c.lineWidth = 3;
-      for (const [x, y] of [[0, 0], [0, -46], [0, 46], [-36 * p.dir, -23], [-36 * p.dir, 23]]) {
-        c.beginPath(); for (let i = 0; i <= 6; i++) c.lineTo(x + Math.cos(i * 1.0472) * p.s * 0.8, y + Math.sin(i * 1.0472) * p.s * 0.8);
-        c.globalAlpha = k * 0.28; c.fill(); c.globalAlpha = k; c.stroke();
-      }
-    },
+    ring(c, p, k) { c.globalAlpha = 0.75 * k; c.strokeStyle = p.c; c.lineWidth = 4 * k + 1; c.beginPath(); c.arc(0, 0, p.s * (0.7 + 0.8 * (1 - k)), 0, 6.29); c.stroke(); },
+    blast(c, p) { c.globalAlpha = 0.8; star(c, 8, p.s * 1.25, 0.3, 0.2); c.globalAlpha = 0.6; c.beginPath(); c.arc(0, 0, p.s * 0.5, 0, 6.29); c.fill(); },
     wave(c, p, k) { const u = 1 - k; c.strokeStyle = p.c; c.globalAlpha = k * 0.9; c.lineWidth = 6 * k + 1; c.beginPath(); c.ellipse(0, 0, 14 + p.w * u, 4 + p.w * u * 0.13, 0, 0, 6.29); c.stroke(); },
     crack(c, p, k) {
       c.strokeStyle = p.c; c.globalAlpha = Math.min(1, k * 1.6) * 0.75; c.lineWidth = 3;
@@ -164,12 +176,97 @@ window.FX = (() => {
     shout(c, p, k) { c.strokeStyle = p.c; c.lineWidth = 3; for (let i = -1; i <= 1; i++) { const g = -0.8 + i * 0.5; c.beginPath(); c.moveTo(Math.cos(g) * 8 * p.dir, Math.sin(g) * 8); c.lineTo(Math.cos(g) * p.s * p.dir, Math.sin(g) * p.s); c.stroke(); } }
   };
 
+  const star = (c, n, r, inner, rot) => { const pts = []; for (let i = 0; i < n * 2; i++) { const g = rot + i * Math.PI / n, l = i % 2 ? r * inner : r * (i % 4 ? 0.72 : 1); pts.push([Math.cos(g) * l, Math.sin(g) * l]); } poly(c, pts); };
+  const disc = (c, r, color, alpha) => { c.globalAlpha = alpha; c.fillStyle = color; c.beginPath(); c.arc(0, 0, r, 0, 6.29); c.fill(); };
+  const mix = (a, b, k) => a + (b - a) * k, out = u => 1 - (1 - u) * (1 - u);
+
+  // 색 층이 있는 이펙트. 색은 solid(s)에 또렷하게 그리고, 빛만 glow(g)로 더해 밝은 배경에서도 하얗게 뭉치지 않는다
+  const LAYERED = {
+    spark(s, g, p, k) {
+      const u = 1 - k, grow = u < 0.25 ? 0.6 + u * 1.6 : 1, [white, yellow, orange, red] = HIT.colors;
+      for (const c of [s, g]) { c.scale(p.dir, 1); c.globalAlpha = 1; }
+      disc(g, p.s * 1.05 * grow, orange, 0.28 * k);
+      s.scale(1.18, 1); // 때린 방향으로 조금 길다
+      // 바깥 층은 커지고 안쪽 층은 먼저 사라진다
+      for (const [color, size, n, end] of [[red, 1, 8, 1], [orange, 0.8, 8, 0.85], [yellow, 0.6, 8, 0.7], [white, 0.38, 6, 0.55]]) {
+        const left = Math.min(1, Math.max(0, (end - u) / 0.3));
+        if (left > 0) { s.fillStyle = color; star(s, n, p.s * size * grow * (0.35 + 0.65 * left), 0.42, p.r); }
+      }
+      disc(g, p.s * 0.3, white, 0.7 * k);
+    },
+    chip(s, g, p, k) {
+      const cols = p.cols, hot = p.c && k > 0.35 ? p.c : cols[Math.min(cols.length - 1, Math.floor((1 - k) * cols.length))], z = p.s * (0.4 + 0.6 * k);
+      s.globalAlpha = 1; s.fillStyle = cols[cols.length - 1];
+      s.fillRect(-p.vx * 0.022 - z * 0.3, p.vy * 0.022 - z * 0.3, z * 0.6, z * 0.6); // 뒤에 남는 꼬리
+      s.fillStyle = hot; s.fillRect(-z / 2, -z / 2, z, z);
+    },
+    shock(s, g, p, k) {
+      const r = mix(...COUNTER.radius, out(1 - k)), w = COUNTER.width * k + 2;
+      s.globalAlpha = Math.min(1, k * 2); g.globalAlpha = 0.5 * k;
+      for (const [c, color, width] of [[g, COUNTER.colors[2], w * 1.9], [s, COUNTER.colors[2], w], [s, COUNTER.colors[1], w * 0.42]]) {
+        c.strokeStyle = color; c.lineWidth = width; c.beginPath(); c.arc(0, 0, r, 0, 6.29); c.stroke();
+      }
+    },
+    arc(s, g, p, k) {
+      const r = mix(...GUARD.radius, out(1 - k)), w = 13 * k + 2, a = 1.25;
+      for (const c of [s, g]) c.scale(p.dir, 1);
+      s.globalAlpha = Math.min(1, k * 2); g.globalAlpha = 0.45 * k;
+      for (const [c, color, width, shift] of [[g, GUARD.colors[2], w * 2, 0], [s, GUARD.colors[2], w, 0], [s, GUARD.colors[1], w * 0.55, -1], [s, GUARD.colors[0], w * 0.2, -2]]) {
+        c.strokeStyle = color; c.lineWidth = width; c.beginPath(); c.ellipse(0, 0, r * 0.8 + shift, r * 1.15 + shift, 0, -a, a); c.stroke();
+      }
+    }
+  };
+  // 빔 하나. 시간(초)만으로 모양이 정해져 따로 남는 조각이 없다. 원점은 발사 지점이고 +x가 진행 방향
+  const frac = v => v - Math.floor(v), seed = (i, k) => frac(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453);
+  function beam(s, g, bm) {
+    const B = VISUAL.beam, t = bm.max - bm.life, u = t / bm.max, L = bm.len, STEP = 6;
+    const lum = [1, 3, 5].map(i => parseInt(bm.color.slice(i, i + 2), 16)), pale = Math.min(...lum) > 200;
+    const aura = pale ? B.blue.aura : B.orange, band = pale ? B.blue.band : bm.color;
+    const env = Math.min(1, 0.45 + u * 5) * Math.min(1, (1 - u) * 3.2), pulse = env * (1 + B.pulse * Math.sin(t * B.hz * Math.PI * 2));
+    s.globalAlpha = g.globalAlpha = 1;
+    for (let x = 0, i = 0; x < L; x += STEP, i++) {
+      const w = Math.min(STEP, L - x), tip = Math.max(0, (x - (L - 34)) / 34), round = Math.sqrt(Math.max(0.04, 1 - tip * tip));
+      const n = seed(Math.floor(i - t * 90), 1), flow = frac((x - t * 1100) / 62), h = pulse * round;
+      const ha = B.aura * h * (0.82 + 0.3 * n), hb = B.band * h * (0.94 + 0.12 * n), hc = B.core * h;
+      g.globalAlpha = 0.55; g.fillStyle = aura; g.fillRect(x, -ha / 2, w, ha);
+      s.globalAlpha = 0.55; s.fillStyle = aura; s.fillRect(x, -(ha + hb) / 4, w, (ha + hb) / 2);
+      s.globalAlpha = 1; s.fillStyle = band; s.fillRect(x, -hb / 2, w, hb);
+      if (flow < 0.34) { s.globalAlpha = 0.6; s.fillStyle = aura; s.fillRect(x, -hb * 0.42, w, hb * 0.16); s.fillRect(x, hb * 0.26, w, hb * 0.16); s.globalAlpha = 1; }
+      s.fillStyle = "#FFFFFF"; s.fillRect(x, -hc / 2, w, hc);
+    }
+    // 진행 방향으로 달리는 에너지 선: 길이, 밝기, 속도가 모두 다르다
+    for (let i = 0; i < B.streams; i++) {
+      const len = 16 + seed(i, 2) * 48, x = frac(seed(i, 3) + t * (2.6 + seed(i, 4) * 3.4)) * L, y = (seed(i, 5) - 0.5) * B.aura * 0.95 * pulse;
+      s.globalAlpha = 0.45 + 0.55 * seed(i, 6); s.fillStyle = i % 3 ? "#FFFFFF" : band; s.fillRect(x, y - 1.5, Math.min(len, L - x), 3);
+    }
+    // 바깥으로 튀는 불꽃
+    for (let i = 0; i < B.sparks; i++) {
+      const age = frac(t * 3.6 + seed(i, 7)), side = i % 2 ? 1 : -1, z = 6 * (1 - age) * env, x = seed(i, 8) * L + out(age) * 44;
+      if (z > 1 && x < L + 20) { g.globalAlpha = 1 - age * 0.6; g.fillStyle = i % 3 ? aura : band; g.fillRect(x, side * (B.band * 0.5 * pulse + out(age) * 30) - z / 2, z, z); }
+    }
+    // 총구: 반원 섬광, 세로로 긴 충격파 고리, 뒤로 튀는 조각
+    const k = 1 - t / B.muzzle;
+    if (k <= 0) return;
+    const o = out(1 - k);
+    disc(g, 46 * (0.6 + 0.4 * k), aura, 0.35 * k);
+    for (const [color, r] of [[aura, 42], [band, 32], ["#FFFFFF", 20]]) { s.globalAlpha = 1; s.fillStyle = color; s.beginPath(); s.arc(4, 0, r * (0.35 + 0.65 * k), Math.PI / 2, Math.PI * 1.5); s.closePath(); s.fill(); }
+    for (const [color, w] of [[aura, 9], [band, 4]]) { s.globalAlpha = Math.min(1, k * 2); s.strokeStyle = color; s.lineWidth = w * k + 1; s.beginPath(); s.ellipse(8 + o * 20, 0, 7 + o * 13, 22 + o * 50, 0, 0, 6.29); s.stroke(); }
+    s.fillStyle = band;
+    for (let i = 0; i < 8; i++) { const a = (seed(i, 9) - 0.5) * 2.6, d = 20 + o * (40 + seed(i, 10) * 46), z = 7 * k; s.fillRect(-Math.cos(a) * d - z / 2, Math.sin(a) * d - z / 2, z, z); }
+  }
+
   // 먼지, 금, 땀처럼 빛나지 않는 것
   const DULL = new Set(["puff", "crack", "drop", "shard", "wave", "line"]);
   // solid, glow는 pixel-layer.js의 두 레이어
   function draw(solid, glow, camX, back) {
     for (const p of list) {
-      if (!!p.back !== back) continue;
+      if (!!p.back !== back || p.wait > 0) continue;
+      if (LAYERED[p.t]) {
+        for (const c of [solid, glow]) { c.save(); c.translate(p.x - camX, -p.y); }
+        LAYERED[p.t](solid, glow, p, Math.max(0, p.life / p.max));
+        solid.restore(); glow.restore();
+        continue;
+      }
       const k = Math.max(0, p.life / p.max), ctx = p.solid || DULL.has(p.t) ? solid : glow;
       ctx.save();
       if (p.a) ctx.translate(p.a.x - camX, -p.a.y - (p.t === "gather" ? 74 : 0)); else ctx.translate(p.x - camX, -p.y);
@@ -216,5 +313,5 @@ window.FX = (() => {
     return cv;
   }
 
-  return { EL, burst, dust, wave, crack, hit, guard, shatter, parry, dash, wall, smash, ult, finish, sweat, taunt, step, clear, slash, draw, drawCut, tint, koFlash: () => ko, count: () => list.length };
+  return { EL, burst, dust, wave, crack, hit, guard, shatter, parry, dash, wall, smash, ult, finish, sweat, taunt, step, clear, slash, beam, draw, drawCut, tint, koFlash: () => ko, dimLeft: () => dim, count: () => list.length };
 })();

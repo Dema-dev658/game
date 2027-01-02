@@ -79,7 +79,10 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
     for (let i = 0; i < 80; i++) { T.adv(1); up = up || (b.airHurt && b.y > 40); if (up && b.y <= 0 && b.landT > 0) crouch = true; } res.launch = [up, crouch];
     // 이펙트가 끝없이 쌓이지 않는다
     for (let i = 0; i < 400; i++) FX.burst(0, 50, "fire", 10, 300);
-    res.max = FX.count(); T.adv(120); res.left = FX.count();
+    for (let i = 0; i < 60; i++) { FX.hit(0, 80, 1, "fire", { kind: "heavy", crit: true, counter: true }); FX.guard(0, 80, -1); }
+    res.max = FX.count(); T.adv(120); res.left = FX.count(); res.dim = FX.dimLeft();
+    // 타격 한 번에 나오는 조각 수: 약 8, 강 14 (나머지는 불꽃과 고리)
+    FX.clear(); FX.hit(0, 80, 1, "fire", { kind: "light" }); res.light8 = FX.count(); FX.clear(); FX.hit(0, 80, 1, "fire", { kind: "heavy" }); res.heavy14 = FX.count(); FX.clear();
     // K.O. 순간
     [a, b] = fresh({}); b.hp = 3; T.atk(a, "heavy"); hit(a); res.ko = FX.koFlash() > 0; T.adv(20);
     const t0 = performance.now(); fresh({}); for (let i = 0; i < 120; i++) { if (i % 15 === 0) { T.f[0].atkCd = 0; T.atk(T.f[0], "light"); } T.adv(1); } res.ms = (performance.now() - t0) / 120;
@@ -103,6 +106,7 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
   check("벽 충돌", out.wall[0] === 520 && out.wall[1], out.wall.join());
   check("공중에 뜬 뒤 낙법으로 착지", out.launch.every(Boolean), out.launch.join());
   check("이펙트 개수 제한", out.max <= 260 && out.left === 0, `${out.max} → ${out.left}`);
+  check("타격 파편 수와 카운터 어둡게 처리의 정리", out.light8 === 10 && out.heavy14 === 16 && out.dim === 0, [out.light8, out.heavy14, out.dim].join());
   check("K.O. 연출", out.ko);
   check("픽셀 레이어의 선명한 가장자리와 정리", out.pixel.join() === "0,0,true,true,source-over", out.pixel.join());
   check("픽셀 배율은 항상 정수 (720p, 1080p, 1440p, 4K)", out.cells === "2,2,3,4", out.cells);

@@ -11,5 +11,21 @@ window.VISUAL = {
   // 발밑 그림자. body 기본 자세의 몸 너비, width 그 배율, height 두께, y 바닥선 아래로 내린 거리(픽셀). 높이 fade만큼 뜨면 작고 옅어진다
   shadow: { color: "#090914", body: 95, width: 0.85, height: 12, y: 7, alpha: 0.50, airAlpha: 0.18, airScale: 0.42, fade: 220 },
   // 이펙트의 픽셀 크기(화면 픽셀, 항상 정수). art는 캐릭터 도트 하나의 크기라서 화면이 커지면 함께 커진다
-  pixel: { art: 1.25, min: 2 }
+  pixel: { art: 1.25, min: 2 },
+  // 타격 불꽃. colors 가운데부터 바깥 순서, size 반지름, life 초, chips 파편 개수. 파편은 drag로 느려지고 gravity로 떨어진다
+  hit: {
+    colors: ["#FFFFFF", "#FFD84A", "#FF8A24", "#E83232"],
+    light: { size: 38, life: 0.14, chips: 8 }, heavy: { size: 58, life: 0.18, chips: 14 }, crit: { size: 76, life: 0.20, chips: 14 }, ko: { size: 120, life: 0.30, chips: 24 },
+    chip: { speed: [180, 620], size: [4, 10], life: [0.16, 0.30], drag: 5, gravity: 900, element: 0.3 } // element 파이터 속성 색을 쓰는 파편의 비율
+  },
+  // 가드: 막은 쪽 앞으로 퍼지는 반원 충격파. colors 가운데, 안쪽, 바깥
+  guard: { colors: ["#FFFFFF", "#72E7FF", "#258DFF"], radius: [26, 66], life: 0.22, echo: 0.05, chips: 8 },
+  // 카운터: dim 배경을 어둡게 하는 시간(초)과 진하기, flash 섬광 프레임, ring 충격파 반지름과 굵기
+  counter: { colors: ["#FFFFFF", "#FF8A24", "#E83232"], dim: 0.18, dimAlpha: 0.55, flash: 3, radius: [22, 128], width: 18, life: 0.26, echo: 0.07 },
+  // 빔: aura 바깥 오라, band 에너지 띠, core 흰 중심의 굵기(픽셀). pulse 굵기 변화 비율, hz 1초에 변하는 횟수, muzzle 총구 섬광 시간(초)
+  beam: {
+    aura: 52, band: 32, core: 14, pulse: 0.20, hz: 10, muzzle: 0.16, streams: 10, sparks: 12,
+    blue: { aura: "#258DFF", band: "#72E7FF" }, orange: "#FF8A24" // 색이 흰 파이터는 푸른 빔, 나머지는 주황 오라에 자기 색 띠
+  },
+  maxParticles: 260
 };

@@ -129,6 +129,8 @@ const solve = (page, idx, react) => page.evaluate(([idx, react]) => new Promise(
   check("조작하면 시범이 멈춤", !(await st()).demo);
   check("드롭 아이템 없음", await probe.evaluate(() => __T.drops.length === 0));
   await probe.click(".ct-nav button:last-child");
+  // 시범이 멈추면 다음 프레임에 시작 위치로 되돌아가므로, 그 뒤의 위치와 비교한다
+  await probe.waitForFunction(() => __T.f[0].x === -60, null, { timeout: 5000 }).catch(() => {});
   const x0 = await probe.evaluate(() => __T.f[0].x);
   await probe.keyboard.down("d"); await sleep(300); await probe.keyboard.up("d");
   check("선택 창이 열리면 뒤에서 움직이지 않음", Math.abs(await probe.evaluate(() => __T.f[0].x) - x0) < 1);

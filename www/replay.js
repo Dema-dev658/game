@@ -612,7 +612,7 @@ window.REPLAY = (() => {
   // 이펙트, 동작, 소리 함수를 감싸 호출을 기록한다. 이 모듈들에 함수가 늘어도 따로 고칠 것이 없다.
   function wrap(obj, name, fn) { const orig = obj[name]; obj[name] = (...a) => fn(orig, a); }
   function hook() {
-    const passive = ["step", "clear", "slash", "draw", "drawCut", "tint", "koFlash", "count"];
+    const passive = ["step", "clear", "slash", "draw", "drawCut", "tint", "koFlash", "count", "beam", "dimLeft"];
     for (const k of Object.keys(FX)) if (typeof FX[k] === "function" && !passive.includes(k)) wrap(FX, k, (f, a) => { note(`fx.${k}`, ...a); return f(...a); });
     for (const k of ["attack", "release", "swing", "hurt", "block", "enter"]) wrap(MOTION, k, (f, a) => { const r = f(...a); note(`mo.${k}`, a[0], a[1], a[0].move); return r; });
     for (const k of ["sfx", "say"]) wrap(AUDIO, k, (f, a) => { if (mute && !/^(Click|Open|Close)$/.test(a[0])) return undefined; if (!QUIET.test(a[0])) note(k, ...a); return f(...a); });

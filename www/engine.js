@@ -534,14 +534,14 @@
     atk.state = kind === "ult" ? "Ultimate" : "Attack"; atk.stateTime = 0;
     atk.squashX = 1.18; atk.squashY = 0.88;
     if (kind !== "ult") MOTION.release(atk);
-    spawnParticles(atk.x + atk.facing * 58, atk.y + 72, vfxCol, kind === "ult" ? 26 : 10, kind === "ult" ? 380 : 290);
+    spawnParticles(atk.x + atk.facing * 58, atk.y + 72, vfxCol, kind === "ult" ? 14 : 4, kind === "ult" ? 380 : 290);
     slashFX.push({
       x: atk.x + atk.facing * 86, y: atk.y + 74, dir: atk.facing,
       r: kind === "ult" ? 96 : (kind === "heavy" ? 68 : 44 + step * 5),
       color: vfxCol, life: 0.17, max: 0.17, form: ms.form, el: ms.el, up: kind === "heavy" || step === 2
     });
-    if (kind === "ult" || kind === "heavy" || step === 3) {
-      ringFX.push({ x: atk.x + atk.facing * 62, y: atk.y + 72, r: 16, maxR: kind === "ult" ? 185 : 100, color: vfxCol, life: 0.24, max: 0.24 });
+    if (kind === "ult" && sw.hits[0].h.fx !== "beam") { // 빔은 총구에 충격파 고리가 따로 있다
+      ringFX.push({ x: atk.x + atk.facing * 62, y: atk.y + 72, r: 16, maxR: 185, color: vfxCol, life: 0.24, max: 0.24 });
     }
     if (sw.inDash && kind !== "ult") FX.dash(atk);
     if (ms.form === "heavy" && kind !== "light") FX.smash(atk.x + atk.facing * 78, ms.el);
@@ -752,8 +752,6 @@
         hitstop = Math.max(hitstop, COMBAT.sec(COMBAT.GUARD.hitstop)); shake(COMBAT.GUARD.shake, atk.facing);
         AUDIO.sfx("Guard");
         FX.guard(vic.x + vic.facing * 34, hitY, vic.facing); MOTION.block(vic);
-        spawnParticles(hitX, hitY, COMBAT.COLORS.guard, 6, 180);
-        ringFX.push({ x: vic.x + vic.facing * 34, y: hitY, r: 8, maxR: 48, color: COMBAT.COLORS.guard, life: 0.18, max: 0.18 });
         addPopup(hitX, hitY, `-${reduced}`, COMBAT.COLORS.guard, false);
         return;
       }
@@ -799,6 +797,7 @@
     if (armor && vic.hp > 0) { Object.assign(vic, armor); vic.frozen = 0; vic.squashX = 1.08; vic.squashY = 0.94; }
     if (!armor && !armored && !held) MOTION.hurt(vic, isCrit || o.kind !== "light");
     FX.hit(hitX, hitY, atk.facing, elOf(atk), { kind: o.kind, crit: isCrit, counter: !!o.counter });
+    if (o.counter) pushAfterimage(vic, VISUAL.counter.colors[2]);
     camZoom = Math.max(camZoom, isCrit || o.kind === "ult" ? 1.09 : 1.04);
 
     if (o.kind !== "ult") {
@@ -810,11 +809,7 @@
     const extra = k => (isCrit ? COMBAT.CRIT[k] : 0) + (o.counter ? COMBAT.COUNTER[k] : 0);
     hitstop = Math.max(hitstop, Math.min(COMBAT.sec(COMBAT.HITSTOP_MAX), o.hitSt + extra("hitstop") / COMBAT.FPS));
     shake(o.sh + extra("shake"), atk.facing * Math.max(60, Math.abs(o.kbX)), o.kbY);
-    if (save.hitFlash !== false && (isCrit || o.counter || o.kind === "heavy" || o.kind === "ult")) chromaFlash = 0.12;
-    spawnStarburst(hitX, hitY, isCrit ? "#EEB25C" : o.vfxCol, isCrit || o.kind === "ult" ? 70 : (o.kind === "heavy" ? 42 : 30), isCrit ? 10 : 6);
-    ringFX.push({ x: hitX, y: hitY, r: 10, maxR: isCrit || o.kind === "ult" ? 130 : 56, color: toneCol, life: 0.22, max: 0.22 });
-    if (o.counter) ringFX.push({ x: hitX, y: hitY, r: 26, maxR: 150, color: toneCol, life: 0.3, max: 0.3 });
-    spawnParticles(hitX, hitY, isCrit ? "#EEB25C" : o.vfxCol, isCrit || o.kind === "ult" ? 24 : 13, 380);
+    if (save.hitFlash !== false && !o.counter && (isCrit || o.kind === "heavy" || o.kind === "ult")) chromaFlash = 0.12;
     addPopup(hitX, hitY, isCrit ? `CRIT -${finalDmg}!` : `-${finalDmg}`, toneCol, isCrit || o.counter || o.kind !== "light");
     if (o.counter) addPopup(hitX, hitY + 34, "COUNTER!", toneCol, true);
 
@@ -857,9 +852,7 @@
       vic.vy = Math.max(vic.vy, 380);
       vic.vx = atk.facing * 520;
       AUDIO.sfx("KO");
-      spawnStarburst(vic.x, vic.y + 70, "#EEB25C", 110, 12);
       FX.finish(vic.x, vic.y + 70, elOf(atk));
-      spawnParticles(vic.x, vic.y + 70, "#EEB25C", 28, 460);
     }
   }
 
@@ -2088,6 +2081,7 @@
       const p = particles[i]; p.x += p.vx * simDt; p.y += p.vy * simDt; p.vy -= 520 * simDt; p.life -= simDt;
       if (p.life <= 0) particles.splice(i, 1);
     }
+    if (particles.length > VISUAL.maxParticles) particles.splice(0, particles.length - VISUAL.maxParticles);
     for (let i = popups.length - 1; i >= 0; i--) {
       const p = popups[i]; p.y += p.vy * simDt; p.life -= simDt;
       if (p.life <= 0) popups.splice(i, 1);
@@ -2864,6 +2858,12 @@
       ctx.fillRect(-half - 60, -floorY / totalZoom - 60, (half + 60) * 2, H / totalZoom + 120);
     }
 
+    // 카운터: 뒤쪽 배경만 잠깐 어두워진다
+    if (FX.dimLeft() > 0 && save.hitFlash !== false) {
+      ctx.fillStyle = `rgba(9, 9, 20, ${(VISUAL.counter.dimAlpha * Math.min(1, FX.dimLeft() / 0.08)).toFixed(2)})`;
+      ctx.fillRect(-half - 60, -floorY / totalZoom - 60, (half + 60) * 2, H / totalZoom + 120);
+    }
+
     // 필살기 컷인, K.O. 순간의 붉은 배경, 바닥에 깔리는 이펙트 (fx.js)
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); FX.drawCut(ctx, W, H); ctx.restore();
     const koShot = FX.koFlash() > 0 && save.hitFlash !== false;
@@ -3084,18 +3084,21 @@
 
     // 10) Energy Beams, Slash Arcs, Starbursts, Shockwave Rings, Particles & Popups
     for (const bm of beams) {
+      if (!bm.kind) {
+        for (const c of [solid, glow]) { c.save(); c.translate(bm.x - camX, -bm.y); c.scale(bm.dir, 1); }
+        FX.beam(solid, glow, bm);
+        solid.restore(); glow.restore();
+        continue;
+      }
       const alpha = Math.max(0, bm.life / bm.max), pen = SOLID_BEAMS.has(bm.kind) ? solid : glow;
       pen.save();
       pen.globalAlpha = alpha;
       pen.translate(bm.x - camX, -bm.y);
       pen.scale(bm.dir, 1);
-      if (bm.kind) { drawSkillColumn(pen, bm, alpha); pen.restore(); continue; }
-      pen.fillStyle = bm.color;
-      pen.fillRect(0, -28 * alpha, bm.len, 56 * alpha);
-      pen.fillStyle = "#FFFFFF";
-      pen.fillRect(0, -12 * alpha, bm.len * 0.95, 24 * alpha);
+      drawSkillColumn(pen, bm, alpha);
       pen.restore();
     }
+    PIXEL.flush(ctx); // 빔의 빛이 그 위의 타격 불꽃 색을 바꾸지 않게 먼저 칠한다
     for (const sl of slashFX) {
       const alpha = Math.max(0, sl.life / sl.max);
       glow.save();
@@ -3177,20 +3180,16 @@
 
     ctx.restore();
 
-    // Dramatic Radial Speed-Lines during K.O. Slow-Mo / Super Flash / Ultimate Impact!
-    if (slowMo > 0 || superFlash > 0 || chromaFlash > 0.09) {
-      ctx.save();
-      ctx.translate(W * 0.5, H * 0.5);
-      ctx.strokeStyle = slowMo > 0 || superFlash > 0 ? "rgba(238, 178, 92, 0.38)" : "rgba(255, 255, 255, 0.28)";
-      ctx.lineWidth = 3;
+    // 집중선: K.O.의 느린 화면과 필살기 시작에만 나온다
+    if (slowMo > 0 || superFlash > 0) {
+      PIXEL.begin(W, H, Math.round(W * 0.5), Math.round(H * 0.5), 1, PIXEL.cellSize(respScale));
+      glow.globalAlpha = 0.30; glow.strokeStyle = "#EEB25C"; glow.lineWidth = 3; glow.beginPath();
       for (let i = 0; i < 24; i++) {
         const ang = (i / 24) * Math.PI * 2 + performance.now() * 0.0025;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(ang) * 180, Math.sin(ang) * 140);
-        ctx.lineTo(Math.cos(ang) * Math.max(W, H), Math.sin(ang) * Math.max(W, H));
-        ctx.stroke();
+        glow.moveTo(Math.cos(ang) * 180, Math.sin(ang) * 140);
+        glow.lineTo(Math.cos(ang) * Math.max(W, H), Math.sin(ang) * Math.max(W, H));
       }
-      ctx.restore();
+      glow.stroke(); PIXEL.flush(ctx);
     }
 
     // Lightning Flash (Rooftop Rain)
