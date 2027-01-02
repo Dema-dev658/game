@@ -7,7 +7,7 @@ const { chromium } = require("playwright");
 const { PeerServer } = require("peer");
 
 const WWW = path.join(__dirname, "..", "www");
-const PORTS = { fast: 9321, lag: 9331, rooms: 9341, skills: 9351, team: 9361, party: 9371 };
+const PORTS = { fast: 9321, lag: 9331, rooms: 9341, skills: 9351, team: 9361, party: 9371, throws: 9381, cancels: 9431 };
 const SHOTS = process.env.SHOTS;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -139,12 +139,33 @@ async function fight(browser, delay, port) {
   check("동일 체력 시간 초과는 무승부", h.phase === "Over" && g.phase === "Over" && h.wins.join() === "0,1" && g.wins.join() === "1,0");
   check("무승부 뒤 재경기 시작", (await active(host)) && (await active(guest)));
   await sleep(300);
+  await guest.evaluate(() => { const r = MATCH_STATS.of(__T.f[0]); r.ko = 9; r.combo = 99; }); // 게스트의 기록이 어긋나도 결과 화면은 호스트의 기록을 따른다
   await setHp(host, 1, 100); await sleep(200 + delay * 2);
   await approach(guest); await guest.keyboard.press("j"); await sleep(500 + delay * 3);
   const text = p => p.evaluate(() => document.getElementById("cb-title").textContent);
   check("최종 승패가 양쪽에 맞게 표시", (await text(guest)) === "VICTORY!" && (await text(host)) === "DEFEAT", `${await text(guest)} / ${await text(host)}`);
   check("승리 기록은 이긴 쪽에만", (await guest.evaluate(() => __T.save.stats.wins)) === 1 && (await host.evaluate(() => __T.save.stats.wins)) === 0);
-  check("둘 다 로비로 복귀", (await until(host, () => __T.mode === "Lobby" && !__T.net, 6000)) && (await until(guest, () => __T.mode === "Lobby" && !__T.net, 6000)));
+  // 승리 아웃트로와 온라인 재대결
+  check("양쪽에 아웃트로가 나온다", (await until(host, () => OUTRO.isOpen(), 5000)) && (await until(guest, () => OUTRO.isOpen(), 5000)));
+  const sub = p => p.evaluate(() => document.querySelector('.ot-btn[data-id="again"] small').textContent);
+  const mvp = p => p.evaluate(() => { const c = document.querySelector(".ot-card.mvp"); return [c.querySelector(".ot-name").textContent, c.querySelector(".ot-tags span").textContent, c.querySelectorAll(".ot-cells b")[0].textContent].join(); });
+  const [mh, mg] = [await mvp(host), await mvp(guest)];
+  check("양쪽이 같은 MVP를 본다", mh.split(",")[0] === mg.split(",")[0] && mh.includes("온라인") && mg.includes("나") && mh.split(",")[2] === mg.split(",")[2], `${mh} | ${mg}`);
+  await Promise.all([host, guest].map(p => p.evaluate(() => OUTRO.skip()))); await sleep(500);
+  await guest.click('.ot-btn[data-id="again"]');
+  check("한쪽이 누르면 상대에게 알린다", await until(host, () => /1\/2/.test(document.querySelector('.ot-btn[data-id="again"] small').textContent), 3000), await sub(host));
+  await sleep(3600);
+  check("답을 기다리는 동안 나가지 않는다", (await host.evaluate(() => OUTRO.isOpen())) && (await guest.evaluate(() => OUTRO.isOpen())));
+  await host.click('.ot-btn[data-id="again"]');
+  check("둘 다 누르면 바로 재대결", (await until(host, () => !OUTRO.isOpen() && __T.phase === "Active" && __T.mode === "Online", 8000)) && (await until(guest, () => !OUTRO.isOpen() && __T.phase === "Active", 8000)));
+  check("재대결은 0:0부터", (await state(host)).wins.join() === "0,0" && (await state(guest)).wins.join() === "0,0");
+  for (let i = 0; i < 2; i++) { await active(host); await active(guest); await sleep(300); await host.evaluate(() => { __T.f[1].hp = 0; }); await until(host, () => __T.phase !== "Active", 4000); }
+  await Promise.all([host, guest].map(p => until(p, () => OUTRO.isOpen(), 6000)));
+  check("재대결은 다른 쪽이 이길 수 있다", /VICTORY/.test(await text(host)) && /DEFEAT/.test(await text(guest)));
+  await guest.evaluate(() => OUTRO.skip()); await sleep(500); await guest.click('.ot-btn[data-id="exit"]');
+  check("상대가 나가면 재대결을 누를 수 없다", await until(host, () => document.querySelector('.ot-btn[data-id="again"]').disabled, 4000), await sub(host));
+  await host.evaluate(() => OUTRO.skip());
+  check("둘 다 로비로 복귀", (await until(host, () => __T.mode === "Lobby" && !__T.net, 15000)) && (await until(guest, () => __T.mode === "Lobby" && !__T.net, 6000)));
   check("실행 오류 없음", a.errors.length + b.errors.length === 0, [...a.errors, ...b.errors].join(" | "));
   await a.context().close(); await b.context().close();
 }
@@ -187,6 +208,39 @@ async function skills(browser, port) {
     }
   }
   check("실행 오류 없음", a.errors.length + b.errors.length === 0, [...a.errors, ...b.errors].join(" | "));
+  await a.context().close(); await b.context().close();
+}
+
+// 잡기와 풀기는 호스트가 정하고 양쪽 화면의 체력과 위치가 같아야 한다
+async function throws(browser, port) {
+  console.log("\n== 잡기 (편도 지연 60ms) ==");
+  const a = await openClient(browser, { skin: "Default", delay: 60, port }), b = await openClient(browser, { skin: "FrostKnight", delay: 60, port });
+  await openMM(a); await sleep(300); await openMM(b);
+  await active(a); await active(b);
+  const aHost = await a.evaluate(() => __T.net.host), host = aHost ? a : b, guest = aHost ? b : a;
+  const press = async (p, keys) => { for (const k of keys) await p.keyboard.down(k); await sleep(40); for (const k of keys) await p.keyboard.up(k); };
+  const hps = async () => { const [x, y] = [await state(host), await state(guest)]; return [x.f[0].hp, x.f[1].hp, y.f[1].hp, y.f[0].hp]; }; // 호스트, 게스트 순서로 두 화면
+  const same = h => h[0] === h[2] && h[1] === h[3];
+  const close = async () => { for (const p of [host, guest]) await p.evaluate(() => { __T.f.forEach(f => { f.ult = 0; }); }); await approach(host); await sleep(700); };
+
+  for (const [name, by, to] of [["호스트", host, guest], ["게스트", guest, host]]) {
+    await host.evaluate(() => __T.f.forEach(f => { f.hp = 100; })); await close();
+    await press(by, ["f", "j"]);
+    await settled(hps, h => same(h) && Math.min(...h) < 100);
+    let h = await hps();
+    check(`${name}가 던지면 두 화면의 체력이 같다`, same(h) && Math.min(...h) < 100, h.join("/"));
+    const d = await settledDrift(host, guest); check(`${name}가 던진 뒤 위치가 같다`, d < 25, `차이 ${d.toFixed(1)}px`);
+
+    await host.evaluate(() => __T.f.forEach(f => { f.hp = 100; })); await close();
+    const seen = to.waitForFunction(() => !!__T.f[0].heldBy, null, { timeout: 2500, polling: "raf" }).then(() => press(to, ["f", "j"]), () => null);
+    await press(by, ["f", "j"]); await seen; await sleep(900);
+    h = await hps();
+    check(`${name}에게 잡혀도 같은 키로 풀 수 있다`, h.every(v => v === 100), h.join("/"));
+    const free = await Promise.all([host, guest].map(p => p.evaluate(() => __T.f.every(f => !f.heldBy && !f.holdVic))));
+    check("풀린 뒤 묶인 캐릭터가 없다", free.every(Boolean));
+  }
+  const errs = [...a.errors, ...b.errors];
+  check("실행 오류 없음", errs.length === 0, errs.join(" | "));
   await a.context().close(); await b.context().close();
 }
 
@@ -290,7 +344,7 @@ async function team(browser, port) {
   await host.evaluate(() => { for (const f of __T.f) f.hp = f.team === "B" ? 0 : f.maxHp; });
   const titles = await Promise.all(rest.map(async p => { await until(p, () => /VICTORY|DEFEAT/.test(document.getElementById("cb-title").textContent), 5000); return p.evaluate(() => [document.getElementById("cb-title").textContent, __T.net.flip]); }));
   check("팀에 맞는 승패 표시", titles.every(([x, flip]) => (flip === 1) === /VICTORY/.test(x)), titles.join(" / "));
-  check("모두 로비로 복귀", (await Promise.all(rest.map(p => until(p, () => __T.mode === "Lobby" && !__T.net, 9000)))).every(Boolean));
+  check("모두 로비로 복귀", (await Promise.all(rest.map(p => until(p, () => __T.mode === "Lobby" && !__T.net, 30000)))).every(Boolean));
   const errs = ps.flatMap(p => p.errors);
   check("실행 오류 없음", errs.length === 0, errs.join(" | "));
   for (const p of ps) await p.context().close();
@@ -348,12 +402,32 @@ async function party(browser, port) {
   for (const p of [a, b, c]) await p.context().close();
 }
 
-// 인자로 fast, lag, rooms, skills, team, party 중 하나를 주면 그 시나리오만 실행한다. 기본은 전체를 세 개씩 동시에 실행.
+// 지연이 있어도 게스트와 호스트 모두 약공격을 맞힌 뒤 강공격으로 캔슬해 콤보를 이을 수 있어야 한다
+async function cancels(browser, port) {
+  console.log("\n== 캔슬 (편도 지연 50ms) ==");
+  const a = await openClient(browser, { skin: "Default", delay: 50, port }), b = await openClient(browser, { skin: "Default", delay: 50, port });
+  await openMM(a); await sleep(300); await openMM(b);
+  await active(a); await active(b);
+  const aHost = await a.evaluate(() => __T.net.host), host = aHost ? a : b, guest = aHost ? b : a;
+  for (const [name, by, vic] of [["호스트", host, 1], ["게스트", guest, 0]]) {
+    await approach(by); await sleep(600);
+    await host.evaluate(() => { Math.random = () => 0.5; __T.f.forEach(f => { f.hp = 100; f.ult = 0; }); });
+    await by.keyboard.press("j"); await sleep(70); await by.keyboard.press("k"); await sleep(1100);
+    const [x, y] = [await state(host), await state(guest)], chain = await host.evaluate(i => __T.f[i].chainN, vic);
+    check(`${name}의 약 → 강 캔슬이 한 콤보로 들어간다`, chain === 1 && x.f[vic].hp === 68, `체력 ${x.f[vic].hp}, 연결 ${chain}`);
+    check(`${name}의 캔슬 뒤 두 화면의 체력이 같다`, x.f[0].hp === y.f[1].hp && x.f[1].hp === y.f[0].hp);
+  }
+  const errs = [...a.errors, ...b.errors];
+  check("실행 오류 없음", errs.length === 0, errs.join(" | "));
+  await a.context().close(); await b.context().close();
+}
+
+// 인자로 fast, lag, rooms, skills, team, party, throws, cancels 중 하나를 주면 그 시나리오만 실행한다. 기본은 전체를 세 개씩 동시에 실행.
 (async () => {
   const picked = process.argv[2] ? [process.argv[2]] : Object.keys(PORTS);
   for (const k of picked) PeerServer({ port: PORTS[k], host: "127.0.0.1", path: "/" });
   const browser = await chromium.launch({ args: ["--disable-features=WebRtcHideLocalIpsWithMdns", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
-  const run = { fast: p => fight(browser, 0, p), lag: p => fight(browser, 70, p), rooms: p => rooms(browser, p), skills: p => skills(browser, p), team: p => team(browser, p), party: p => party(browser, p) };
+  const run = { fast: p => fight(browser, 0, p), lag: p => fight(browser, 70, p), rooms: p => rooms(browser, p), skills: p => skills(browser, p), team: p => team(browser, p), party: p => party(browser, p), throws: p => throws(browser, p), cancels: p => cancels(browser, p) };
   const waiting = [...picked];
   const worker = async () => {
     for (let k; (k = waiting.shift());) {

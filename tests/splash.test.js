@@ -31,7 +31,7 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
       const t0 = performance.now(); let prev = "";
       const tick = () => {
         const on = id => document.getElementById(id)?.classList.contains("open");
-        const now = window.SPLASH?.isActive() ? `splash:${SPLASH.scene()}` : on("opening") ? "language" : window.SPLASH ? "game" : "";
+        const now = window.SPLASH?.isActive() ? `splash:${SPLASH.scene()}` : on("opening") ? (getComputedStyle(document.getElementById("op-lang")).display !== "none" ? "language" : "opening") : window.SPLASH ? "game" : "";
         if (now && now !== prev) { prev = now; __log.push([now, Math.round(performance.now() - t0)]); }
         if (window.SPLASH?.isActive() && on("opening")) __log.push(["overlap", 0]);
         requestAnimationFrame(tick);
@@ -67,20 +67,34 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
   check("시작할 때 온라인 대전용 코드를 읽지 않음 (화면이 멈춘다)", await p.evaluate(() => !window.Peer));
   check("오류 없음", !p.errors.length, p.errors.join()); await p.context().close();
 
-  // 다시 켤 때: 로고 뒤 바로 로비
-  p = await open(OLD); await over(p); await p.waitForTimeout(600); await shot(p, "5-lobby");
-  check("두 번째 실행 순서", await names(p) === "splash:team > splash:game > game", await names(p));
+  // 다시 켤 때: 로고 뒤에 오프닝, 끝나면 로비
+  const opening = (page, on) => page.waitForFunction(on => document.getElementById("opening").classList.contains("open") === on, on, { timeout: 9000 }).then(() => true, () => false);
+  p = await open(OLD); await over(p); await opening(p, true); await p.waitForTimeout(600); await shot(p, "5-opening");
+  check("다시 켜도 오프닝이 저장된 언어로 나옴", await p.evaluate(() => OPENING.scene() === "street" && /[가-힣]/.test(document.getElementById("op-text").textContent)));
+  check("건너뛰기 단추에 키 안내", await p.evaluate(() => /건너뛰기 \(Esc\)/.test(document.getElementById("op-skip").textContent)));
+  await p.keyboard.press("Escape"); check("Esc 한 번으로 오프닝을 건너뜀", await opening(p, false));
+  await p.waitForTimeout(600); await shot(p, "6-lobby");
+  check("두 번째 실행 순서", await names(p) === "splash:team > splash:game > opening > game", await names(p));
   check("로비가 보이고 로고 화면이 사라짐", await p.evaluate(() => document.getElementById("lobby-ui").style.display === "flex" && getComputedStyle(document.getElementById("splash")).display === "none"));
   check("로고가 끝나면 로비 음악", await p.waitForFunction(() => AUDIO.getTrack() === "lobby" && AUDIO.isPlaying(), null, { timeout: 5000 }).then(() => true, () => false));
+  await p.reload(); await over(p); await p.waitForTimeout(600);
+  check("켜 둔 채 새로 고치면 오프닝은 다시 나오지 않음", !await p.evaluate(() => document.getElementById("opening").classList.contains("open")));
+  await p.context().close();
+
+  // 게임을 켤 때의 클릭이 로고를 넘기지 않음, 화면이 멈춘 시간은 세지 않음
+  p = await open(OLD); await scene(p, "team"); await p.mouse.click(400, 300); await p.keyboard.press("Enter");
+  check("나오자마자 누른 것은 무시", await p.evaluate(() => SPLASH.scene()) === "team");
+  await p.evaluate(() => { const t = performance.now(); while (performance.now() - t < 3500); });
+  check("화면이 3.5초 멈춰도 팀 로고가 지나가지 않음", await p.evaluate(() => new Promise(r => setTimeout(() => r(SPLASH.scene()), 300))) === "team");
   await p.context().close();
 
   // 넘기기: 클릭과 키는 한 장면씩, 뒤의 게임에는 전달되지 않음
-  p = await open(OLD); await scene(p, "team"); await p.mouse.click(400, 300);
+  p = await open(OLD); await scene(p, "team"); await p.waitForTimeout(800); await p.mouse.click(400, 300);
   check("클릭하면 게임 로고로", await p.evaluate(() => SPLASH.scene()) === "game");
   await p.keyboard.press("KeyP"); check("다른 키는 무시", await p.evaluate(() => SPLASH.isActive()));
-  await p.keyboard.press("Enter"); await p.waitForTimeout(100);
-  check("Enter로 게임 시작", await p.evaluate(() => !SPLASH.isActive()));
-  await p.waitForTimeout(3500); check("넘긴 뒤 다시 나오지 않음", await names(p) === "splash:team > splash:game > game", await names(p));
+  await p.waitForTimeout(800); await p.keyboard.press("Enter"); await p.waitForTimeout(100);
+  check("Enter로 로고 끝내기", await p.evaluate(() => !SPLASH.isActive()));
+  await p.waitForTimeout(1500); await p.click("#op-skip"); await p.waitForTimeout(2000); check("넘긴 뒤 다시 나오지 않음", /^splash:team > splash:game > (game > )?opening > game$/.test(await names(p)), await names(p));
   await p.context().close();
 
   // 음소거와 흔들림 설정
@@ -90,9 +104,9 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
   await p.context().close();
 
   // 그림 로딩이 늦으면 로고 뒤에 로딩 창이 이어짐
-  slow.on = true; p = await open(OLD); await scene(p, "team"); await p.mouse.click(400, 300); await p.mouse.click(400, 300);
+  slow.on = true; p = await open(OLD); await scene(p, "team"); for (let i = 0; i < 2; i++) { await p.waitForTimeout(800); await p.mouse.click(400, 300); }
   check("로딩이 늦으면 로딩 창을 보여 줌", await p.evaluate(() => !SPLASH.isActive() && !document.getElementById("loading-screen").classList.contains("hide")));
-  check("이어서 로비로", await p.waitForSelector("#loading-screen.hide", { state: "attached", timeout: 9000 }).then(() => true, () => false));
+  check("이어서 오프닝으로", await p.waitForSelector("#loading-screen.hide", { state: "attached", timeout: 9000 }).then(() => opening(p, true), () => false));
   slow.on = false; await p.context().close();
 
   // 화면 크기: 로고가 화면 밖으로 나가지 않음

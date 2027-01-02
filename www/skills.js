@@ -4,6 +4,7 @@
 //
 // hits: 순서대로 나가는 타격 목록. 실행은 engine.js의 startSkill()이 맡는다.
 //   at 발동 뒤 시간(초), dmg 배율 적용 전 데미지, range/back 앞/뒤 사거리, kbX/kbY 넉백, fx 연출
+//   at은 선딜(combat-data.js의 startup)이 끝난 뒤부터 센다. 기술에 startup을 적으면 그 값을 쓴다
 //   seek: 앞뒤와 높이에 상관없이 range 안의 가장 가까운 적을 노린다
 //   freeze/slow/burn 상태 이상 지속 시간(초), drain 준 데미지 중 회복하는 비율
 // move: lunge 돌진, blink 가장 가까운 적의 등 뒤로 이동, rise 솟구침, recoil 반동
@@ -108,11 +109,28 @@ window.FIGHTER_SKILLS = (() => {
         ]
       }
     },
+    TideWrestler: {
+      power: 1.23,
+      heavy: {
+        name: L("들배지기", "Hip Lift", "トゥルベジギ", "举腰摔"),
+        desc: L("가드와 패링을 뚫고 상대를 들어 넘깁니다.", "Lifts and throws the foe, even through guard and parry.", "ガードもパリィも破り、相手を持ち上げて投げる。", "无视防御与弹反，将对手举起摔出。"),
+        hits: [{ at: 0, dmg: 21, range: 112, kbX: 200, kbY: 600, fx: "slash", unblock: true }]
+      },
+      ult: {
+        name: L("해일 메치기", "Tidal Slam", "津波投げ", "海啸摔"),
+        desc: L("파도로 상대를 끌어당긴 뒤 바닥에 메칩니다.", "A wave drags the foe in, then slams them down.", "波で相手を引き寄せ、地面に叩きつける。", "用海浪将对手拉近，再狠狠摔下。"),
+        hits: [
+          { at: 0.05, dmg: 8, range: 360, pull: true, kbX: 0, kbY: 120, fx: "wave" },
+          { at: 0.36, dmg: 34, range: 170, back: 60, kbX: 520, kbY: 460, fx: "splash" }
+        ]
+      }
+    },
     MechaBoxer: {
       power: 1.26,
       heavy: {
         name: L("부스터 펀치", "Booster Punch", "ブースターパンチ", "推进重拳"),
         desc: L("로켓으로 돌진하며 강하게 칩니다.", "Rockets forward into a heavy blow.", "ロケットで突進して強打する。", "火箭突进并重击。"),
+        startup: 3, // 돌진하는 동안이 선딜을 대신한다
         move: { type: "lunge", spd: 760, time: 0.12 },
         hits: [{ at: 0.08, dmg: 22, range: 135, back: 40, kbX: 440, kbY: 420, fx: "slash" }]
       },

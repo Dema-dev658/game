@@ -69,23 +69,25 @@ window.REPLAY = (() => {
   // q: 정수로 바꿀 때 곱하는 값, tol: 예측과 이만큼까지 달라도 적지 않는다, pred: 적지 않았을 때 다음 값(s초 뒤)
   const up = (v, s) => (v > 0 ? v + s : 0), down = (v, s) => Math.max(0, v - s);
   const settle = (v, s) => 1 + (v - 1) * Math.pow(0.78, s * 60);
-  const spin = (v, s) => { if (!v) return 0; const n = v + Math.sign(v) * s / 0.4; return Math.abs(n) >= 1 ? 0 : n; };
+  // 0~1 구간의 식은 전에 저장한 리플레이가 쓰므로 바꾸지 않는다. 실제 덤블링 속도와의 차이는 기록에 남는다
+  const spin = (v, s) => { if (!v) return 0; if (Math.abs(v) > 1) return MOTION.flip(v, s); const n = v + Math.sign(v) * s / 0.4; return Math.abs(n) >= 1 ? 0 : n; };
   const FIELDS = [
     { k: "x", q: 2, tol: 0.4 }, { k: "y", q: 2, tol: 0.4 }, { k: "flags", q: 1 }, { k: "state", q: 1 }, { k: "hp", q: 1 }, { k: "ult", q: 1, tol: 0.6 },
     { k: "stateTime", q: 100, tol: 0.03, pred: (v, s) => v + s }, { k: "squashX", q: 50, tol: 0.03, pred: settle, init: 1 }, { k: "squashY", q: 50, tol: 0.03, pred: settle, init: 1 },
-    { k: "dashCd", q: 20, tol: 0.08, pred: down }, { k: "flash", q: 100, tol: 0.03, pred: down }, { k: "spin", q: 100, tol: 0.05, pred: spin },
+    { k: "dashCd", q: 20, tol: 0.08, pred: down }, { k: "flash", q: 100, tol: 0.03, pred: down }, { k: "spin", q: 100, tol: 0.03, pred: spin },
     { k: "downRot", q: 50, tol: 0.03 }, { k: "downT", q: 20, tol: 0.08, pred: up }, { k: "winT", q: 20, tol: 0.08, pred: up }
   ];
   const [X, Y, FLAGS, STATE, HP, ULT, STATE_T, SQ_X, SQ_Y, DASH_CD, FLASH, SPIN, DOWN_ROT, DOWN_T, WIN_T] = FIELDS.map((_, i) => i);
   const START = FIELDS.map(f => f.init || 0);
   const SMOOTH = [X, Y, STATE_T, SQ_X, SQ_Y, DOWN_ROT, DOWN_T, WIN_T, SPIN];
-  const F = { right: 1, guard: 2, parry: 4, down: 8, win: 16, stun: 32, frozen: 64, slow: 128, burn: 256, tele: 512, teleUlt: 1024, enraged: 2048, dash: 4096, lunge: 8192 };
+  const F = { right: 1, guard: 2, parry: 4, down: 8, win: 16, stun: 32, frozen: 64, slow: 128, burn: 256, tele: 512, teleUlt: 1024, enraged: 2048, dash: 4096, lunge: 8192, tone1: 16384, tone2: 32768 };
   const META = ["name", "skinId", "monsterKey", "team", "isPlayer", "isP2Local", "isBoss", "isDummy", "hidden", "scale", "title", "maxHp"];
 
   function flagsOf(a, now) {
     return (a.facing > 0 ? F.right : 0) | (a.guarding ? F.guard : 0) | (a.guarding && now - a.guardStart <= 0.18 ? F.parry : 0) | (a.down ? F.down : 0) |
       (a.winPose ? F.win : 0) | (a.stun > 0 ? F.stun : 0) | (a.frozen > 0 ? F.frozen : 0) | (a.slow > 0 ? F.slow : 0) | (a.burn > 0 ? F.burn : 0) |
-      (a.aiTele > 0 ? F.tele : 0) | (a.aiTele > 0 && a.aiPat === "Ult" ? F.teleUlt : 0) | (a.enraged ? F.enraged : 0) | (a.dashTimer > 0 ? F.dash : 0) | (a.lunge > 0 ? F.lunge : 0);
+      (a.aiTele > 0 || a.windCue ? F.tele : 0) | (a.aiTele > 0 && a.aiPat === "Ult" ? F.teleUlt : 0) | (a.enraged ? F.enraged : 0) | (a.dashTimer > 0 ? F.dash : 0) | (a.lunge > 0 ? F.lunge : 0) |
+      (a.flash > 0 ? (a.flashCol || 0) * F.tone1 : 0);
   }
 
   // ---- 기록 ------------------------------------------------------------------
@@ -159,7 +161,7 @@ window.REPLAY = (() => {
   function readSets() {
     const g = api.gimmick.state();
     return {
-      phase: api.phase, time: api.time, wins: api.wins.join(), combo: api.combo, stage: api.stageId(),
+      phase: api.phase, time: api.time, wins: api.wins.join(), combo: api.combo, comboInfo: api.comboInfo, stage: api.stageId(),
       drops: api.drops.length ? JSON.stringify(api.drops.map(d => [Math.round(d.x), d.kind, d.label, d.color])) : "",
       tele: api.telegraphs.length ? JSON.stringify(api.telegraphs.map(o => [Math.round(o.x), Math.round(o.w), o.dur, o.label, !!o.overhead])) : "",
       gimmick: g ? JSON.stringify([g.n, g.def.id, g.p.d, g.p.s.map(Math.round)]) : ""
@@ -212,7 +214,7 @@ window.REPLAY = (() => {
     if (fresh) openChunk();
     const now = performance.now() / 1000;
     let sig = "";
-    for (const a of api.fighters) sig += `${a.state}${flagsOf(a, now)},${Math.ceil(a.hp)};`;
+    for (const a of api.fighters) sig += `${a.state}${flagsOf(a, now)},${Math.ceil(a.hp)},${Math.round(a.ult)};`;
 
     if (!fresh) {
       const set = readSets();
@@ -221,7 +223,7 @@ window.REPLAY = (() => {
     }
     for (const k of FLASHES) {
       const v = api.flash[k];
-      if (v > (rec.flash[k] || 0) + 0.001) note("flash", k, v, k === "shakeTime" ? api.flash.shakeMag : 0);
+      if (v > (rec.flash[k] || 0) + 0.001) note("flash", k, v, ...(k === "shakeTime" ? [api.flash.shakeMag, ...api.flash.shakeDir] : [0]));
       rec.flash[k] = v;
     }
     const posing = api.fighters.some(a => a.state === "Victory"); // 승리 연출은 재생할 때 다시 만든다
@@ -342,7 +344,9 @@ window.REPLAY = (() => {
     combo(v) {
       document.getElementById("combo-box").style.display = v > 0 ? "block" : "none";
       document.getElementById("combo-num").textContent = String(v);
+      api.showComboInfo(0, 100);
     },
+    comboInfo(v) { if (v) api.showComboInfo(...v.split(",").map(Number)); },
     stage(v) { REPLAY.stage = v; },
     drops(v) { api.drops = v ? JSON.parse(v).map(([x, kind, label, color]) => ({ x, y: 24, bob: 0, kind, label, color })) : []; },
     tele(v) {
@@ -358,8 +362,8 @@ window.REPLAY = (() => {
   };
   function run(e) {
     const a = e.args;
-    if (e.name === "set") SETS[a[0]](a[1]);
-    else if (e.name === "flash") { api.flash[a[0]] = a[1]; if (a[0] === "shakeTime") api.flash.shakeMag = a[2]; }
+    if (e.name === "set") { view.set[a[0]] = a[1]; SETS[a[0]](a[1]); }
+    else if (e.name === "flash") { api.flash[a[0]] = a[1]; if (a[0] === "shakeTime") { api.flash.shakeMag = a[2]; api.flash.shakeDir = [a[3] || 0, a[4] || 0]; } }
     else if (e.name === "add") {
       const o = {};
       a[1].split(",").forEach((k, i) => { o[k] = a[i + 2]; });
@@ -385,7 +389,7 @@ window.REPLAY = (() => {
       squashX: g[SQ_X], squashY: g[SQ_Y], dashCd: g[DASH_CD], flash: g[FLASH], somersault: Math.abs(g[SPIN]), somersaultDir: g[SPIN] < 0 ? -1 : 1,
       downRot: g[DOWN_ROT], downT: g[DOWN_T], winT: g[WIN_T], guarding: !!(f & F.guard), guardStart: f & F.parry ? performance.now() / 1000 : 0,
       down: !!(f & F.down), winPose: !!(f & F.win), stun: f & F.stun ? 0.1 : 0, frozen: f & F.frozen ? 0.1 : 0, slow: f & F.slow ? 0.1 : 0, burn: f & F.burn ? 0.1 : 0,
-      aiTele: f & F.tele ? 0.1 : 0, aiPat: f & F.teleUlt ? "Ult" : null, enraged: !!(f & F.enraged), dashTimer: f & F.dash ? 0.1 : 0, lunge: f & F.lunge ? 0.1 : 0
+      aiTele: f & F.tele ? 0.1 : 0, aiPat: f & F.teleUlt ? "Ult" : null, enraged: !!(f & F.enraged), dashTimer: f & F.dash ? 0.1 : 0, lunge: f & F.lunge ? 0.1 : 0, flashCol: f / F.tone1 & 3
     });
   }
   function applyFrame(dt) {
@@ -420,7 +424,12 @@ window.REPLAY = (() => {
     view.t += 1;
     const next = view.m.chunks[view.i + 1];
     runEvents(run);
-    if (next && next.t <= view.t) { view.i += 1; view.fi = 0; view.ei = 0; runEvents(run); }
+    if (next && next.t <= view.t) {
+      view.i += 1; view.fi = 0; view.ei = 0;
+      // 묶음이 바뀌는 바로 그 틱에 변한 값은 이벤트가 아니라 새 묶음의 첫머리에만 적혀 있다
+      for (const k in next.set) if (next.set[k] !== view.set[k]) { view.set[k] = next.set[k]; SETS[k](next.set[k], next.gimmickT); }
+      runEvents(run);
+    }
     const still = api.flash.hitstop > 0, dt = still ? 0 : (api.flash.slowMo > 0 ? DT * 0.25 : DT);
     applyFrame(DT);
     for (const d of api.drops) d.bob += dt * 4;
@@ -445,10 +454,12 @@ window.REPLAY = (() => {
     api.clearFX();
     Object.assign(view, { i, t, fi: 0, ei: 0, roster: null, snap: true });
     const c = decode(i).c;
+    view.set = Object.assign({}, c.set);
     let gk = [c.set.gimmick, c.t - c.gimmickT * 60];
     for (const k in c.set) if (k !== "gimmick") SETS[k](c.set[k]);
     runEvents(e => {
       if (e.name !== "set") return;
+      view.set[e.args[0]] = e.args[1];
       if (e.args[0] === "gimmick") gk = [e.args[1], e.t]; else SETS[e.args[0]](e.args[1]);
     });
     SETS.gimmick(gk[0], (t - gk[1]) * DT);
@@ -602,9 +613,9 @@ window.REPLAY = (() => {
   // 이펙트, 동작, 소리 함수를 감싸 호출을 기록한다. 이 모듈들에 함수가 늘어도 따로 고칠 것이 없다.
   function wrap(obj, name, fn) { const orig = obj[name]; obj[name] = (...a) => fn(orig, a); }
   function hook() {
-    const passive = ["step", "clear", "slash", "draw", "drawCut", "tint", "koFlash", "count"];
+    const passive = ["step", "clear", "slash", "draw", "drawCut", "tint", "koFlash", "count", "beam", "dimLeft"];
     for (const k of Object.keys(FX)) if (typeof FX[k] === "function" && !passive.includes(k)) wrap(FX, k, (f, a) => { note(`fx.${k}`, ...a); return f(...a); });
-    for (const k of ["attack", "swing", "hurt", "block", "enter"]) wrap(MOTION, k, (f, a) => { const r = f(...a); note(`mo.${k}`, a[0], a[1], a[0].move); return r; });
+    for (const k of ["attack", "release", "swing", "hurt", "block", "enter"]) wrap(MOTION, k, (f, a) => { const r = f(...a); note(`mo.${k}`, a[0], a[1], a[0].move); return r; });
     for (const k of ["sfx", "say"]) wrap(AUDIO, k, (f, a) => { if (mute && !/^(Click|Open|Close)$/.test(a[0])) return undefined; if (!QUIET.test(a[0])) note(k, ...a); return f(...a); });
   }
   function init(engineApi) { api = engineApi; hook(); build(); }

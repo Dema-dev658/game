@@ -150,8 +150,8 @@
     busy = true; setMsg("");
     const ctrls = [...body.querySelectorAll("button, input")].filter(c => !c.disabled);
     ctrls.forEach(c => { c.disabled = true; });
-    try { await fn(); }
-    catch (e) { if (!USER_ERRORS.includes(e.code)) serverDown = true; setMsg(errText(e)); return e; }
+    try { await fn(); serverDown = false; }
+    catch (e) { serverDown = !USER_ERRORS.includes(e.code); setMsg(errText(e)); return e; }
     finally { busy = false; ctrls.forEach(c => { c.disabled = false; }); syncGate(); }
   }
   const submitBtn = text => el("button", { type: "submit", className: "px-btn active acc-wide", textContent: text });

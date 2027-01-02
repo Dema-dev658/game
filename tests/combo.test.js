@@ -1,4 +1,4 @@
-// 콤보 도전 테스트: 45개 과제를 모두 키 입력으로 깨고, 시범과 실패 판정, 저장, 화면을 확인한다.
+// 콤보 도전 테스트: 50개 과제를 모두 키 입력으로 깨고, 시범과 실패 판정, 저장, 화면을 확인한다.
 // 실행: npm i --no-save playwright && npx playwright install chromium && node tests/combo.test.js
 // 옵션: SHOTS=폴더 (화면 저장), ONLY=파이터id,파이터id (none이면 과제 풀이를 건너뜀. 나누어 동시에 돌릴 때 사용), REACT=사람의 반응 시간(ms, 기본 150)
 const fs = require("fs");
@@ -112,6 +112,7 @@ const solve = (page, idx, react) => page.evaluate(([idx, react]) => new Promise(
   // 실패 판정
   await pickFighter(probe, "Default");
   const st = () => probe.evaluate(() => COMBO.debug.state);
+  await sleep(300); // 모드가 시작 위치를 잡은 뒤에 옮긴다
   await probe.evaluate(() => { __T.f[0].x = 40; });
   await probe.keyboard.press("j"); await sleep(250);
   check("첫 타격 인정", (await st()).pos === 1);
@@ -128,6 +129,8 @@ const solve = (page, idx, react) => page.evaluate(([idx, react]) => new Promise(
   check("조작하면 시범이 멈춤", !(await st()).demo);
   check("드롭 아이템 없음", await probe.evaluate(() => __T.drops.length === 0));
   await probe.click(".ct-nav button:last-child");
+  // 시범이 멈추면 다음 프레임에 시작 위치로 되돌아가므로, 그 뒤의 위치와 비교한다
+  await probe.waitForFunction(() => __T.f[0].x === -60, null, { timeout: 5000 }).catch(() => {});
   const x0 = await probe.evaluate(() => __T.f[0].x);
   await probe.keyboard.down("d"); await sleep(300); await probe.keyboard.up("d");
   check("선택 창이 열리면 뒤에서 움직이지 않음", Math.abs(await probe.evaluate(() => __T.f[0].x) - x0) < 1);

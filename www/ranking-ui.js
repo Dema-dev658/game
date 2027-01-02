@@ -47,6 +47,7 @@
   };
   const dict = () => TEXT[I18N ? I18N.getLang() : "ko"] || TEXT.ko;
   const L = (k, ...a) => dict()[k].replace(/\{(\d)\}/g, (_, i) => a[i]);
+  R.tierName = i => dict().tiers[i];
   const tierName = r => dict().tiers[R.tierIndex(r)];
 
   function el(tag, props, ...kids) {
@@ -65,7 +66,7 @@
 
   // ---- Lobby badge ----
   const badge = el("button", { id: "rank-badge", type: "button", onclick: () => { AUDIO.sfx("Click"); open(); } });
-  document.getElementById("lobby-ui").append(badge);
+  (document.getElementById("me-row") || document.getElementById("lobby-ui")).append(badge);
   function drawBadge() {
     const r = R.getLocal(), played = r && r.wins + r.losses > 0;
     badge.replaceChildren(emblem(played ? r.rating : 0), el("span", { textContent: played ? `${tierName(r.rating)} ${r.rating}` : L("rank") }));

@@ -1,6 +1,6 @@
 // 2D ARCADE FIGHT — Fixed-60Hz Standalone 16-Bit Fighting Engine (v2.0 High-Quality)
 (() => {
-  const { FIGHTERS, MONSTERS, STAGES, TITLES } = window.GAME_DATA;
+  const { FIGHTERS, MONSTERS, STAGES, TITLES, SHADOW_SELF } = window.GAME_DATA;
   const store = window.SAVE_STORE;
   const save = store.get();
   const AUDIO = window.AUDIO;
@@ -17,6 +17,7 @@
   const STORY = window.STORY; // 스토리 모드 (story.js)
   const CONTROLS = window.CONTROLS; // 바꿀 수 있는 조작 키 (controls.js)
   const REPLAY = window.REPLAY; // 최근 3경기 리플레이 (replay.js)
+  const STATS = window.MATCH_STATS, OUTRO = window.OUTRO; // 경기 기록(match-stats.js)과 경기 끝 연출(outro.js)
   AUDIO.init(save);
   if (I18N) I18N.setLang(save.lang || I18N.detectLang());
 
@@ -33,27 +34,33 @@
     "assets/fighters/sheet_shadowbrawler.png",
     "assets/fighters/sheet_frostknight.png",
     "assets/fighters/sheet_thundermonk.png",
+    "assets/fighters/sheet_tidewrestler.png",
     "assets/fighters/sheet_mechaboxer.png",
     "assets/fighters/sheet_golem.png",
     "assets/fighters/sheet_goblin.png",
     "assets/fighters/sheet_oni.png",
+    "assets/fighters/sheet_abyss_captain.png",
     "assets/fighters/sheet_monsters_boss.png",
     "assets/fighters/sheet_hidden_boss.png",
     "assets/story/sheet_kid.png",
+    "assets/story/sheet_elder.png",
     "assets/ui/menu_icon_sheet_alpha.png",
     "assets/ui/arcade_icon_sheet_alpha.png",
+    SHADOW_SELF.sheet, SHADOW_SELF.ext,
     ...FIGHTERS.filter(f => f.ext).map(f => f.ext)
   ];
 
   // World Constants
   const STAGE_MIN_X = -520, STAGE_MAX_X = 520, GROUND_Y = 0;
+  const LOBBY = window.LOBBY;
+  const edgeX = () => (mode === "Lobby" ? LOBBY.EDGE : STAGE_MAX_X); // 마을은 경기장보다 넓다
   const GRAVITY = 2100, JUMP_VEL = 760, MOVE_SPD = 350, DASH_SPD = 840;
 
   let mode = "Lobby"; // Lobby | Tutorial | Story | AI | 1v1 | 2v2 | Wave
   let phase = "Active"; // Active | Countdown | KO | Over
   let waveNum = 1, roundTimer = 99, timerAcc = 0;
   let p1Wins = 0, p2Wins = 0;
-  let camX = 0, camZoom = 1, shakeTime = 0, shakeMag = 0, hitstop = 0, slowMo = 0, chromaFlash = 0, superFlash = 0;
+  let camX = 0, camDist = 300, camZoom = 1, shakeTime = 0, shakeDur = 0, shakeMag = 0, shakeX = 0, shakeY = 0, hitstop = 0, slowMo = 0, chromaFlash = 0, superFlash = 0;
   let lightningFlash = 0, lightningCd = 5.5;
   let bannerTimer = 0, comboCount = 0, comboTimer = 0;
   let dummyComboHits = 0, dummyComboDmg = 0, dummyBestHits = 0, dummyBestDmg = 0, dummyHideTimer = 0;
@@ -61,7 +68,7 @@
 
   let fighters = [];
   let particles = [];
-  let popups = [];
+  let popups = [], popupSide = 1;
   let telegraphs = [];
   let drops = [];
   let afterimages = [];
@@ -69,24 +76,24 @@
   let ringFX = [];
   let starbursts = [];
   let beams = [];
-  let skillQueue = []; // 여러 번 때리는 스킬의 남은 타격
   let weather = [];
   let clouds = [];
   let csActive = false, csLines = [], csPos = 0, csChar = 0, csCb = null;
-  let tutActive = false, tutStep = 0, tutHits = 0, tutMoved = false, tutJumped = false;
+  let tutActive = false, tutStep = 0, tutHits = 0, tutMoved = false, tutJumped = false, tutFar = false;
   let pendingTimers = [];
   let paused = false, deckH = 80, updateChecked = false;
   const PAUSABLE_MODES = ["Tutorial", "Story", "AI", "1v1", "2v2", "Wave", "Combo"];
   let winFocus = null, matchEndFn = null, quoteShownAt = 0; // Victory pose + quote
   let stageOverride = null; // Hidden boss arena and story stages (does not touch the saved stage)
   const HIDDEN_WAVE = 15;
+  let newBest = false; // 이번 웨이브 도전에서 최고 기록을 넘었는지 (아웃트로의 칭호)
   let net = null; // 온라인 대전 중에만 존재 (아래 "Online Versus" 참고)
 
   const GIMMICK = window.STAGE_GIMMICKS.create({
     mode: () => (mode === "Story" && STORY.inHub() ? "Lobby" : REPLAY.view || mode), phase: () => phase, fighters: () => fighters, net: () => (REPLAY.on ? REPLAY.guest : net), stage: () => getStage().id,
     difficulty: () => save.aiDifficulty, send: m => NET.send(m), rtt: seat => NET.getRtt(seat),
-    sfx: n => AUDIO.sfx(n), popup: (x, y, text, col) => addPopup(x, y, text, col, true), jump: a => doJump(a),
-    shake: (time, mag) => { if (save.screenShake !== false && shakeTime < time) { shakeTime = time; shakeMag = mag; } },
+    hurt: (a, dmg) => STATS.hurt(a, dmg), sfx: n => AUDIO.sfx(n), popup: (x, y, text, col) => addPopup(x, y, text, col, true), jump: a => doJump(a),
+    shake: (time, mag) => { if (shakeTime < time) shake(mag, 0, 0, time); },
     lightning: v => { if (save.hitFlash !== false) lightningFlash = Math.max(lightningFlash, v); },
     labelScale: w => { const k = Math.min(1, (canvas.width - 24) / (w * viewZoom)); return [k, k]; }
   });
@@ -114,7 +121,7 @@
   }
 
   function getFighterDef(id) {
-    return FIGHTERS.find(f => f.id === id) || FIGHTERS[0];
+    return FIGHTERS.find(f => f.id === id) || (id === SHADOW_SELF.id ? SHADOW_SELF : FIGHTERS[0]);
   }
   function getStage() {
     return STAGES.find(s => s.id === (REPLAY.stage || stageOverride || (net ? net.stage : save.selectedStage))) || STAGES[0];
@@ -124,8 +131,26 @@
     REPLAY.note("banner", title, sub, dur);
     document.getElementById("cb-title").textContent = tx(title);
     document.getElementById("cb-sub").textContent = tx(sub);
-    document.getElementById("center-banner").style.display = "block";
+    const box = document.getElementById("center-banner"), isSuper = title === "SUPER ART!";
+    measureHud(); superOn = isSuper;
+    box.classList.toggle("super", isSuper);
+    box.style.top = box.style.height = "";
+    if (isSuper) { const b = superBand(); box.style.top = `${b.y / canvas.height * 100}%`; box.style.height = `${b.h / canvas.height * 100}%`; }
+    box.style.display = "block";
     bannerTimer = dur;
+  }
+  // 체력 바 아래 끝. 화면 크기나 모드에 따라 달라서 잰 값을 쓴다
+  let hudEnd = 0, superOn = false;
+  function measureHud() { hudEnd = document.getElementById("top-center").getBoundingClientRect().bottom || 0; }
+  // 데미지 숫자가 올라갈 수 있는 끝: 체력 바, SUPER ART 띠가 떠 있으면 그 아래
+  function popupLimit() {
+    if (!superOn || bannerTimer <= 0) return hudEnd;
+    const b = superBand(); return b.y + b.h;
+  }
+  // SUPER ART 띠: 체력 바 바로 아래에서 화면 위쪽 1/4까지
+  function superBand() {
+    const B = VISUAL.banner, y = Math.max(hudEnd + B.gap, canvas.height * 0.06);
+    return { y, h: Math.max(B.min, canvas.height * B.bottom - y) };
   }
 
   function renderRoundOrbs() {
@@ -166,10 +191,14 @@
       stun: 0, flash: 0, frozen: 0, slow: 0, burn: 0, burnAcc: 0,
       state: "Idle", stateTime: 0, comboStep: 0, comboReset: 0, atkCd: 0,
       squashX: 1, squashY: 1, breath: Math.random() * 6,
-      aiCd: 0.7, aiTele: 0, aiPat: null, bossCount: 0,
+      aiCd: 0.7, aiTele: 0, aiPat: null, 
       aiGuard: 0, aiBack: 0, aiChain: 0, aiReact: false, aiSaw: false, aiPunish: false,
+      grabT: 0, holdT: 0, holdVic: null, heldBy: null, aiTech: 0, lightAt: 0,
       mx: 0, bufKind: null, bufT: 0, lunge: 0, lungeAtk: null, gpGuard: false,
       hidden: !!opts.hidden, enraged: false, chargeT: 0, blinkX: 0, patIdx: 0,
+      pow: opts.pow || 1, poise: 0, leapT: 0, leapV: 0, zones: null, again: false, aiHits: 0, aiRead: false,
+      flashCol: 0, kbT: 0, lastAct: null, contact: false, chainN: 0, // 마지막 공격의 종류, 그 공격이 맞았는지, 지금 맞고 있는 콤보의 공격 수
+      swing: null, windCue: false, blockLock: 0, guardWait: 0, // 진행 중인 공격, AI의 공격 예고, 막은 뒤 굳은 시간
       winPose: false, winT: 0, down: false, downT: 0, downRot: 0, downHits: 0,
       scale: opts.scale || (opts.isBoss ? 1.38 : 1.0),
       title: opts.title || ""
@@ -183,9 +212,9 @@
   const DOWN_FIT = {
     Default: [1.82, 0.46, 0.44, 0.35, 0.2], InkRonin: [1.29, 0.46, 0.34, 0.27, 0.17], CyberNinja: [1.08, 0.46, 0.36, 0.32, 0.26],
     ShadowBrawler: [1.33, 0.46, 0.38, 0.31, 0.22], FrostKnight: [1.82, 0.46, 0.44, 0.4, 0.23], CrimsonStriker: [1.15, 0.46, 0.39, 0.33, 0.28],
-    ThunderMonk: [1.26, 0.46, 0.38, 0.33, 0.23], MechaBoxer: [1.29, 0.46, 0.39, 0.32, 0.25], GoldenChamp: [1.12, 0.46, 0.38, 0.34, 0.26],
+    ThunderMonk: [1.26, 0.46, 0.38, 0.33, 0.23], TideWrestler: [1.26, 0.46, 0.38, 0.33, 0.23], MechaBoxer: [1.29, 0.46, 0.39, 0.32, 0.25], GoldenChamp: [1.12, 0.46, 0.38, 0.34, 0.26],
     EnemyMelee: [1.26, 0.46, 0.39, 0.33, 0.3], EnemyRusher: [1.26, 0.46, 0.38, 0.31, 0.2], EnemyBoss: [1.29, 0.46, 0.37, 0.31, 0.25],
-    HiddenBoss: [1.82, 0.46, 0.38, 0.34, 0.25]
+    AbyssCaptain: [1.29, 0.46, 0.37, 0.31, 0.25], HiddenBoss: [1.82, 0.46, 0.38, 0.34, 0.25]
   };
   const downFit = a => DOWN_FIT[a.monsterKey || a.skinId] || DOWN_FIT.Default;
   // Lying bodies are drawn a little flatter so they rest on the floor
@@ -261,6 +290,10 @@
   }
 
   function getSpriteRect(actor) {
+    if (actor.npc && !actor.monsterKey) { // 마을 사람은 싸움 자세 대신 편히 선다
+      const r = LOBBY.standing(actor.npc === "elder" ? "elder" : actor.skinId);
+      if (r) return { img: r.img, sx: r.sx, sy: r.sy, sw: r.cell, sh: r.cell };
+    }
     const vp = actor.state === "Victory" ? victoryPose(actor) : null;
     if (vp) {
       const vd = actor.monsterKey ? MONSTERS[actor.monsterKey] : getFighterDef(actor.skinId);
@@ -286,7 +319,8 @@
       return { img, sx: mf.base[0] * 256, sy: mf.base[1] * 256, sw: 256, sh: 256 };
     }
     let col = 0, row = 0;
-    if (actor.state === "Idle") { col = Math.floor(actor.stateTime * 3.5) % 2; row = 0; }
+    if (actor.state === "Windup") { col = 1; row = 1; }
+    else if (actor.state === "Idle") { col = Math.floor(actor.stateTime * 3.5) % 2; row = 0; }
     else if (actor.state === "Walk") { const seq = [2, 0, 3]; col = seq[Math.floor(actor.stateTime * 9) % 3]; row = 0; }
     else if (actor.state === "Jump") { col = 0; row = 1; }
     else if (actor.state === "Attack" || actor.state === "Ultimate") { col = actor.stateTime < 0.08 ? 1 : 2; row = 1; }
@@ -309,7 +343,21 @@
 
   function addPopup(x, y, text, color = "#ECF4E4", big = false) {
     if (save.showDamage === false) return;
-    popups.push({ x: x + (Math.random() - 0.5) * 28, y: y + 120, vy: 92, text: tx(text), color, life: 0.78, max: 0.78, big });
+    const P = VISUAL.popup, body = tx(text), size = P.size[big ? 1 : 0] * 12, w = body.length * size * 0.56 + 8, h = size + 2;
+    const side = popupSide = -popupSide; // 연속으로 맞으면 좌우로 번갈아 흩어진다
+    let px = x + side * P.jitterX * (0.35 + Math.random() * 0.65);
+    // 체력 바에 가리지 않는 높이까지만 올린다
+    const top = Math.max(60, (view.oy - popupLimit() - 8) / view.zoom - P.rise - h);
+    let py = Math.min(y + 120 + (Math.random() * 2 - 1) * P.jitterY, top);
+    const hits = (qx, qy) => popups.some(p => p.w && p.life > p.max * P.fade && Math.abs(p.x - qx) < (p.w + w) / 2 && Math.abs(p.y - qy) < (p.h + h) / 2);
+    // 아직 떠 있는 숫자와 겹치면 위아래로 반 줄씩, 좌우로 글자 폭만큼 옮기며 가까운 빈자리를 찾는다
+    const baseX = px, baseY = py;
+    for (let i = 1; i <= 36 && hits(px, py); i++) {
+      const row = Math.floor(i / 3), q = baseY + h * 0.5 * Math.ceil(row / 2) * (row % 2 ? 1 : -1);
+      if (q > top) continue;
+      py = q; px = baseX + [0, -side, side][i % 3] * w * 0.9;
+    }
+    popups.push({ x: px, y: py, vy: P.rise / P.life, text: body, color, life: P.life, max: P.life, big, w, h });
   }
 
   function spawnDrop() {
@@ -325,6 +373,7 @@
 
   function awardCoins(amount) {
     save.coins += amount;
+    STATS.earn(amount);
     store.save();
     AUDIO.sfx("Coin");
     updateHUDText();
@@ -371,15 +420,68 @@
     if (a.wallT > 0 || Math.abs(a.vx) < 200 || a.vx * a.x <= 0 || (a.x > STAGE_MIN_X && a.x < STAGE_MAX_X)) return;
     a.wallT = 0.6; FX.wall(a); AUDIO.sfx("WallHit");
     a.squashX = 0.72; a.squashY = 1.16;
-    if (save.screenShake !== false) { shakeTime = Math.max(shakeTime, 0.18); shakeMag = Math.max(shakeMag, 9); }
+    shake(9, Math.sign(a.vx), 0);
+  }
+
+  // 카메라 흔들림. (dx, dy)는 맞은 쪽이 날아가는 방향이고, 없으면 사방으로 떨린다. 더 센 흔들림이 남아 있으면 그대로 둔다
+  const shakeLeft = () => (shakeTime > 0 && shakeDur > 0 ? shakeMag * Math.pow(shakeTime / shakeDur, COMBAT.SHAKE.curve) : 0);
+  function shake(mag, dx = 0, dy = 0, time = COMBAT.sec(COMBAT.shakeFrames(mag))) {
+    if (save.screenShake === false || mag < shakeLeft()) return;
+    const len = Math.hypot(dx, dy) || 1;
+    shakeTime = shakeDur = time; shakeMag = mag; shakeX = dx / len; shakeY = dy / len;
+  }
+  function shakeOffset() {
+    const amp = save.screenShake === false ? 0 : shakeLeft();
+    if (!amp) return [0, 0];
+    const t = (shakeDur - shakeTime) * COMBAT.SHAKE.hz * Math.PI * 2, main = Math.cos(t), side = Math.sin(t * 1.7 + 1);
+    if (!shakeX && !shakeY) return [main * amp * 0.7, side * amp * 0.7];
+    const n = COMBAT.SHAKE.noise;
+    return [(shakeX * main - shakeY * side * n) * amp, -(shakeY * main + shakeX * side * n) * amp];
+  }
+
+  // 맞거나 막아서 굳은 동안에는 공격, 점프, 대시를 할 수 없다
+  // 맞은 결과에 따라 몸이 번쩍이는 색의 번호. 0은 흰색(정타, 기믹)
+  const FLASH = { hit: 0, guard: 1, counter: 2, crit: 3 };
+  const FLASH_COLORS = ["#FFFFFF", COMBAT.COLORS.guard, COMBAT.COLORS.counter, COMBAT.COLORS.crit];
+  const isLocked = a => a.stun > 0 || a.blockLock > 0;
+  // 공격의 후딜이 남았으면 맞힌 공격에서 이어지는 행동(COMBAT.CANCEL)만 할 수 있다
+  const canCancel = (a, act) => a.contact && !!a.lastAct && COMBAT.CANCEL[a.lastAct].includes(act);
+  const isReady = (a, act) => !isLocked(a) && (a.atkCd <= 0 || canCancel(a, act));
+
+  // 아직 할 수 없는 행동은 잠깐 기억해 두었다가(COMBAT.BUFFER) 할 수 있게 되는 순간 한다. 마지막에 누른 것 하나만 기억한다
+  function remember(a, kind) {
+    a.bufKind = kind;
+    a.bufT = COMBAT.sec(COMBAT.BUFFER) + (net && !net.host ? Math.min(0.2, NET.getRtt() / 1000) : 0); // 게스트는 맞았다는 소식이 늦게 온다
+  }
+  function tryMove(a, kind) {
+    if (!a || paused || phase !== "Active" || a.hp <= 0 || a.heldBy) return;
+    const ready = isReady(a, kind) && !a.holdVic && a.grabT <= 0 && (kind === "jump" ? a.jumpsUsed < 2 : a.dashCd <= 0);
+    if (!ready) { remember(a, kind); return; }
+    a.bufKind = null; a.bufT = 0;
+    if (kind === "jump") doJump(a); else doDash(a);
+  }
+  function stepBuffer(a, dt) {
+    if (a.guardWait) { // 굳었거나 공격하는 동안 누른 가드는 키를 누르고 있으면 풀리는 순간 올라간다
+      if (!guardKey(a)) a.guardWait = 0;
+      else if (!isLocked(a) && a.atkCd <= 0) { const at = a.guardWait; startGuard(a); if (a.guarding) { a.guardStart = at; a.guardWait = 0; } }
+    }
+    if (a.bufT <= 0) return;
+    a.bufT -= dt;
+    const k = a.bufKind;
+    if (k === "jump" || k === "dash") { const left = a.bufT; tryMove(a, k); if (a.bufKind) a.bufT = left; }
+    else if (k === "throw") { if (!isLocked(a) && a.atkCd <= 0 && a.y <= 4) { a.bufT = 0; performThrow(a); } }
+    else if (isReady(a, k)) tryAttack(a, k);
   }
 
   // Human attack input: turns toward an enemy behind you and buffers early presses
   function tryAttack(a, kind) {
     if (!a || paused || phase !== "Active" || a.hp <= 0) return;
     if (mode === "Story" && a.isPlayer && STORY.press(kind)) return;
+    if (a.isPlayer && LOBBY.press(kind)) return;
+    if (a.heldBy) { if (kind === "light" && guardKey(a)) breakThrow(a.heldBy, a, true); return; }
+    if (kind === "light" && guardKey(a) && a.y <= 4) { if (isLocked(a) || a.atkCd > 0) remember(a, "throw"); else performThrow(a); return; }
     if (kind === "ult" && a.ult < 100) return;
-    if (a.stun > 0 || a.atkCd > 0) { a.bufKind = kind; a.bufT = 0.18; return; }
+    if (!isReady(a, kind)) { remember(a, kind); return; }
     a.bufKind = null; a.bufT = 0;
     if (a.mx === 0) {
       const near = fighters.filter(f => f !== a && f.hp > 0 && f.team !== a.team && Math.abs(f.x - a.x) <= 130);
@@ -388,80 +490,132 @@
     performAttack(a, kind);
   }
 
+  // 콤보 숫자 아래에 이번 콤보의 데미지 합계와, 방금 맞힌 공격에 적용된 보정 비율을 보여 준다
+  let comboDmg = 0, comboScaleNow = 100;
+  function showComboInfo(dmg, scale) {
+    const el = document.getElementById("combo-info");
+    el.textContent = dmg ? `${t("comboDmg")} ${dmg}${scale < 100 ? ` · ${t("comboScale")} ${scale}%` : ""}` : "";
+    el.classList.toggle("scaled", scale < 100);
+  }
+
   // Combat Execution
-  function performAttack(atk, kind) {
-    if (phase !== "Active" || atk.hp <= 0 || atk.stun > 0 || atk.atkCd > 0) return;
+  // quick: 돌진이나 순간이동 끝에 이어지는 공격. 선딜이 짧다
+  function performAttack(atk, kind, quick = false) {
+    if (phase !== "Active" || atk.hp <= 0 || !isReady(atk, kind) || atk.holdVic || atk.grabT > 0) return;
     if (kind === "ult" && atk.ult < 100) return;
     netSendAct(atk, kind);
     COMBO.press(kind, atk);
 
     const now = performance.now() / 1000;
-    atk.guarding = false;
-    atk.state = kind === "ult" ? "Ultimate" : "Attack";
+    atk.guarding = false; atk.lastAct = kind; atk.contact = false; atk.aiLinked = false;
+    atk.state = kind === "ult" ? "Ultimate" : "Windup"; // 필살기는 기를 모으는 자세가 따로 있다
     atk.stateTime = 0;
-    atk.squashX = 1.18; atk.squashY = 0.88;
-    const inDash = atk.dashTimer > 0;
-
-    const def = atk.monsterKey ? MONSTERS[atk.monsterKey] : getFighterDef(atk.skinId);
-    const vfxCol = def ? def.vfx : "#EEB25C";
+    atk.squashX = 0.94; atk.squashY = 1.05;
+    const vfxCol = vfxOf(atk);
     const skills = atk.monsterKey ? null : SKILLS.get(atk.skinId);
     const skill = kind === "ult" ? (skills || SKILLS.get("Default")).ult : (kind === "heavy" && skills ? skills.heavy : null);
 
-    let hit = null;
     if (kind === "light") {
+      atk.lightAt = now;
       if (now > atk.comboReset) atk.comboStep = 0;
       atk.comboStep = (atk.comboStep % 3) + 1;
       atk.comboReset = now + 0.9;
-      atk.atkCd = 0.23;
-      hit = { dmg: 9 + atk.comboStep * 3, range: 108, kbX: 240, kbY: 90, hitSt: 0.045, sh: 5 };
-      if (atk.comboStep === 3) Object.assign(hit, { kbX: 470, kbY: 210, sh: 10, hitSt: 0.062 });
       AUDIO.sfx("Whoosh");
     } else if (kind === "heavy") {
-      atk.atkCd = 0.50;
-      if (!skill) hit = { dmg: 20, range: 118, kbX: 300, kbY: 480 };
       AUDIO.sfx("WhooshHeavy");
       if (atk.isPlayer && tutActive && tutStep === 2) nextTutorialStep();
     } else if (kind === "ult") {
       atk.ult = 0;
-      atk.atkCd = Math.max(0.68, skill.hits[skill.hits.length - 1].at + 0.3);
       chromaFlash = 0.20; superFlash = 0.26;
       AUDIO.sfx("SuperFlash");
       AUDIO.sfx("Ultimate");
-      showBanner("SUPER ART!", `${tx(atk.name)} · ${SKILLS.text(skill.name)}`, 0.85);
+      showBanner("SUPER ART!", `${tx(atk.name)} · ${SKILLS.text(skill.name)}`, VISUAL.banner.seconds);
     }
 
-    spawnParticles(atk.x + atk.facing * 58, atk.y + 72, vfxCol, kind === "ult" ? 26 : 10, kind === "ult" ? 380 : 290);
-    slashFX.push({
-      x: atk.x + atk.facing * 86, y: atk.y + 74, dir: atk.facing,
-      r: kind === "ult" ? 96 : (kind === "heavy" ? 68 : 44 + atk.comboStep * 5),
-      color: vfxCol, life: 0.17, max: 0.17
-    });
-    if (kind === "ult" || kind === "heavy" || atk.comboStep === 3) {
-      ringFX.push({ x: atk.x + atk.facing * 62, y: atk.y + 72, r: 16, maxR: kind === "ult" ? 185 : 100, color: vfxCol, life: 0.24, max: 0.24 });
-    }
-
-    const ms = MOTION.styleOf(atk);
+    const mv = COMBAT.move(kind, atk.comboStep);
+    const startup = quick ? Math.min(COMBAT.QUICK_STARTUP, mv.startup) : (skill && skill.startup) || mv.startup;
+    const hits = skill ? skill.hits : [{ at: 0, dmg: mv.dmg, kbX: mv.knockback[0], kbY: mv.knockback[1] }];
+    atk.atkCd = COMBAT.sec(COMBAT.total(mv, skill ? hits[hits.length - 1].at : 0) + startup - mv.startup);
+    // startup + 1번째 틱에 판정이 시작된다. 그 전까지는 맞으면 끊긴다
+    atk.swing = {
+      kind, mv, skill, vfxCol, startup, chain: new Map(), t: 0, live: false, from: COMBAT.sec(startup + 1), inDash: atk.dashTimer > 0 || quick,
+      hits: hits.map(h => ({ h, begun: false, until: h.at + COMBAT.sec(mv.active), hit: new Set() }))
+    };
+    atk.windCue = !atk.isPlayer && !atk.isP2Local && !atk.isRemote;
+    if (kind === "ult") atk.invuln = Math.max(atk.invuln, COMBAT.sec(startup + 1)); // 필살기는 선딜 동안 맞지 않는다
     MOTION.attack(atk, kind);
-    Object.assign(slashFX[slashFX.length - 1], { form: ms.form, el: ms.el, up: kind === "heavy" || atk.comboStep === 2 });
-    if (inDash && kind !== "ult") FX.dash(atk);
-    if (ms.form === "heavy" && kind !== "light") FX.smash(atk.x + atk.facing * 78, ms.el);
+
     if (kind === "ult") {
+      const ms = MOTION.styleOf(atk), def = atk.monsterKey ? MONSTERS[atk.monsterKey] : getFighterDef(atk.skinId);
       const def8 = def && def.type === "8frame";
       FX.ult(atk, ms.el, def ? images[def.sheet] : null, def8 ? [0, 0] : [def ? def.col || 0 : 0, 0], atk.name, vfxCol);
       AUDIO.sfx("Charge");
     } else if (kind === "heavy" && atk.move === "heavy") AUDIO.sfx("Uppercut");
-    else if (atk.move === "finish" && ms.form === "fist") AUDIO.sfx("Kick");
+    else if (atk.move === "finish" && MOTION.styleOf(atk).form === "fist") AUDIO.sfx("Kick");
     else if (atk.move === "dash") AUDIO.sfx("Slide");
+  }
 
-    if (skill) startSkill(atk, kind, skill, vfxCol);
-    else strike(atk, kind, hit, vfxCol);
+  const vfxOf = a => { const def = a.monsterKey ? MONSTERS[a.monsterKey] : getFighterDef(a.skinId); return def ? def.vfx : "#EEB25C"; };
+  const inWindup = a => !!a.swing && !a.swing.live;
+  function cancelSwing(a) { a.swing = null; a.windCue = false; }
+
+  // 선딜이 끝나고 판정이 나오는 순간: 팔을 뻗는 그림, 궤적, 기술의 이동
+  function releaseSwing(atk, sw) {
+    const { kind, vfxCol } = sw, step = atk.comboStep, ms = MOTION.styleOf(atk);
+    sw.live = true; atk.windCue = false;
+    atk.state = kind === "ult" ? "Ultimate" : "Attack"; atk.stateTime = 0;
+    atk.squashX = 1.18; atk.squashY = 0.88;
+    if (kind !== "ult") MOTION.release(atk);
+    spawnParticles(atk.x + atk.facing * 58, atk.y + 72, vfxCol, kind === "ult" ? 14 : 4, kind === "ult" ? 380 : 290);
+    slashFX.push({
+      x: atk.x + atk.facing * 86, y: atk.y + 74, dir: atk.facing,
+      r: kind === "ult" ? 96 : (kind === "heavy" ? 68 : 44 + step * 5),
+      color: vfxCol, life: 0.17, max: 0.17, form: ms.form, el: ms.el, up: kind === "heavy" || step === 2
+    });
+    if (kind === "ult" && sw.hits[0].h.fx !== "beam") { // 빔은 총구에 충격파 고리가 따로 있다
+      ringFX.push({ x: atk.x + atk.facing * 62, y: atk.y + 72, r: 16, maxR: 185, color: vfxCol, life: 0.24, max: 0.24 });
+    }
+    if (sw.inDash && kind !== "ult") FX.dash(atk);
+    if (ms.form === "heavy" && kind !== "light") FX.smash(atk.x + atk.facing * 78, ms.el);
+    if (sw.skill) startSkillMove(atk, kind, sw.skill, vfxCol);
+  }
+
+  // 모두의 판정을 먼저 모은 뒤 한꺼번에 적용한다. 같은 틱에 서로 때리면 둘 다 맞고, 1P라서 먼저 맞히는 일이 없다
+  function stepSwings(dt) {
+    const landed = [];
+    for (const a of fighters) {
+      const sw = a.swing;
+      if (!sw) continue;
+      if (phase !== "Active" || a.hp <= 0 || a.stun > 0 || a.heldBy) { cancelSwing(a); continue; } // 맞거나 쓰러지면 끊긴다
+      sw.t += dt;
+      if (!sw.live) { if (sw.t < sw.from) continue; releaseSwing(a, sw); }
+      const t = sw.t - sw.from;
+      let left = false;
+      for (const s of sw.hits) {
+        if (t < s.h.at) { left = true; continue; }
+        if (!s.begun) { s.begun = true; beginHit(a, sw, s); }
+        else if (t > s.until) continue;
+        left = true;
+        if (net && !net.host) continue; // 온라인 판정은 호스트만 하고, 게스트는 결과를 받아 재생한다
+        for (const vic of findVictims(a, sw, s)) {
+          s.hit.add(vic);
+          if (!sw.chain.has(vic)) { vic.chainN = vic.stun > 0 ? vic.chainN + 1 : 0; sw.chain.set(vic, vic.chainN); }
+          landed.push([a, vic, hitOptions(a, vic, sw, s.h)]);
+        }
+      }
+      if (!left) cancelSwing(a);
+    }
+    // 서로 동시에 때린 것은 카운터가 아니다. 보스는 카운터를 내지도 당하지도 않는다
+    const open = landed.filter(([a, vic]) => !a.isBoss && isOpen(vic) && !landed.some(l => l[0] === vic && l[1] === a));
+    for (const l of open) makeCounter(l[2]);
+    for (const [a, vic, o] of landed) if (vic.hp > 0) resolveHit(a, vic, o);
   }
 
   // 파이터별 데미지 배율은 사람이 조작할 때만 적용한다. AI는 적과 아군 모두 난이도의 배율을 쓰고,
   // 온라인의 AI와 패턴이 정해진 히든 보스는 배율이 없다.
   function damagePower(a) {
     if (!a.monsterKey && (a.isPlayer || a.isP2Local || a.isRemote)) return SKILLS.get(a.skinId).power;
-    return net || a.hidden ? 1 : aiLevel().dmg;
+    return net || a.hidden ? 1 : (a.monsterKey && !a.isBoss ? aiLevel().mob : aiLevel().dmg) * a.pow;
   }
   function passiveOf(a) {
     return (!a.monsterKey && SKILLS.get(a.skinId).passive) || {};
@@ -477,7 +631,7 @@
     return best;
   }
 
-  function startSkill(atk, kind, skill, vfxCol) {
+  function startSkillMove(atk, kind, skill, vfxCol) {
     const mv = skill.move;
     if (mv && mv.type === "lunge") {
       atk.dashTimer = mv.time; atk.vx = atk.facing * mv.spd;
@@ -502,26 +656,6 @@
         if (net && atk.isPlayer) { net.warpSeq = net.actSeq; net.hist.clear(); }
       }
     }
-    for (const h of skill.hits) {
-      if (h.at <= 0) strike(atk, kind, h, vfxCol);
-      else skillQueue.push({ t: h.at, atk, kind, h, vfxCol });
-    }
-  }
-
-  function stepSkillQueue(dt) {
-    if (skillQueue.length === 0) return;
-    const due = [];
-    skillQueue = skillQueue.filter(q => {
-      if (phase !== "Active" || q.atk.hp <= 0 || q.atk.stun > 0) return false; // 맞거나 쓰러지면 끊긴다
-      q.t -= dt;
-      if (q.t <= 0) due.push(q);
-      return q.t > 0;
-    });
-    for (const q of due) {
-      q.atk.state = q.kind === "ult" ? "Ultimate" : "Attack"; q.atk.stateTime = 0.08;
-      AUDIO.sfx("WhooshHeavy");
-      strike(q.atk, q.kind, q.h, q.vfxCol);
-    }
   }
 
   const FX_SOUND = { beam: "Beam", pillar: "Flame", bolt: "Bolt", ice: "Ice", slash: "Slash", cross: "Slash" };
@@ -533,33 +667,48 @@
     else if (h.fx === "bolt") {
       beams.push({ x: seekFoe ? seekFoe.x : x + f * 160, y: 0, dir: f, color, life: 0.24, max: 0.24, kind: "bolt", seed: Math.random() * 100 });
       lightningFlash = Math.max(lightningFlash, 0.12);
+    } else if (h.fx === "wave") beams.push({ x: x + f * (h.range + 30), y: 0, dir: -f, len: h.range, color, life: 0.42, max: 0.42, kind: "wave" });
+    else if (h.fx === "splash") {
+      beams.push({ x: x + f * 70, y: 0, dir: f, color, life: 0.5, max: 0.5, kind: "splash" });
+      spawnParticles(x + f * 70, 20, color, 26, 480); spawnParticles(x + f * 70, 20, "#FFFFFF", 12, 380);
     } else if (h.fx === "ice") beams.push({ x: x + f * 40, y: 0, dir: f, len: h.range, color, life: 0.70, max: 0.70, kind: "ice" });
     else if (h.fx === "slash" || h.fx === "cross") {
       slashFX.push({ x: x + f * 95, y: y + (Math.random() - 0.5) * 40, dir: f, r: h.fx === "cross" ? 108 : 78, color, life: 0.22, max: 0.22, cross: h.fx === "cross", ...MOTION.styleOf(atk) });
     }
   }
 
-  function strike(atk, kind, h, vfxCol) {
-    const seekFoe = h.seek ? nearestFoe(atk, h.range) : null;
-    if (kind === "ult") MOTION.swing(atk);
-    if (h.fx) strikeFx(atk, h, seekFoe, vfxCol);
+  // 타격 하나가 시작되는 순간의 연출
+  function beginHit(atk, sw, s) {
+    const h = s.h;
+    if (h.at > 0) { atk.state = sw.kind === "ult" ? "Ultimate" : "Attack"; atk.stateTime = 0.08; AUDIO.sfx("WhooshHeavy"); }
+    s.foe = h.seek ? nearestFoe(atk, h.range) : null;
+    if (sw.kind === "ult") MOTION.swing(atk);
+    if (h.fx) strikeFx(atk, h, s.foe, sw.vfxCol);
+  }
 
-    if (net && !net.host) return; // 온라인 판정은 호스트만 하고, 게스트는 결과를 받아 재생한다
-    const back = h.back || 26;
-    for (const vic of fighters) {
-      if (vic === atk || vic.hp <= 0) continue;
-      if (vic.team === atk.team && !vic.isDummy) continue;
-      const dx = (vic.x - atk.x) * atk.facing;
-      if (h.seek ? vic !== seekFoe : (dx < -back || dx > h.range || Math.abs(vic.y - atk.y) > 130)) continue;
-      if (vic.invuln > 0) continue;
+  function findVictims(atk, sw, s) {
+    const box = s.h.seek ? null : COMBAT.hitbox(atk, sw.mv, s.h);
+    return fighters.filter(vic => vic !== atk && vic.hp > 0 && vic.invuln <= 0 && !s.hit.has(vic) && (vic.team !== atk.team || vic.isDummy) &&
+      (box ? COMBAT.overlap(box, COMBAT.hurtbox(vic)) : vic === s.foe));
+  }
 
-      const o = {
-        dmg: Math.round(h.dmg * damagePower(atk)), kbX: h.kbX, kbY: h.kbY, breaksGuard: kind !== "light",
-        hitSt: h.hitSt || (kind === "ult" ? (h.dmg < 20 ? 0.05 : 0.095) : 0.068), sh: h.sh || (kind === "ult" ? 18 : 12), kind, vfxCol
-      };
-      for (const k of ["freeze", "slow", "burn", "drain"]) if (h[k]) o[k] = h[k];
-      resolveHit(atk, vic, o);
-    }
+  function hitOptions(atk, vic, sw, h) {
+    const { kind, mv } = sw, n = sw.chain.get(vic);
+    const o = {
+      dmg: Math.max(1, Math.round(h.dmg * damagePower(atk) * COMBAT.comboScale(n))), kbX: h.kbX, kbY: h.kbY, breaksGuard: kind !== "light",
+      hitSt: COMBAT.sec(mv.hitstopMulti && h.dmg < 20 ? mv.hitstopMulti : mv.hitstop), sh: mv.shake, kind, vfxCol: sw.vfxCol,
+      stun: COMBAT.sec(COMBAT.comboStun(mv.hitstun, n)), lock: COMBAT.sec(mv.blockstun), n
+    };
+    if (h.pull) o.kbX = Math.round((72 - (vic.x - atk.x) * atk.facing) * 9.6); // 바로 앞까지 끌어온다
+    for (const k of ["freeze", "slow", "burn", "drain", "unblock"]) if (h[k]) o[k] = h[k];
+    return o;
+  }
+
+  // 카운터: 상대가 공격을 꺼내는 중이거나, 아무도 맞히지 못한 공격의 빈틈에 있을 때
+  const isOpen = v => !v.isBoss && !v.hidden && !v.isDummy && v.stun <= 0 && v.atkCd > 0 && !!v.lastAct && !v.contact && !v.guarding;
+  function makeCounter(o) {
+    const c = COMBAT.COUNTER;
+    o.counter = true; o.dmg = Math.round(o.dmg * c.dmg); o.stun += c.hitstun / COMBAT.FPS;
   }
 
   function clearStatus(f) { f.frozen = 0; f.slow = 0; f.burn = 0; f.burnAcc = 0; }
@@ -575,9 +724,12 @@
       a.burnAcc -= 0.5;
       // 화상만으로는 쓰러지지 않는다. 온라인에서는 호스트의 체력이 기준이다.
       if (!net || net.host) a.hp = Math.max(1, a.hp - 2);
+      STATS.hurt(a, 2);
       addPopup(a.x, a.y + 60, "-2", "#FF8A38", false);
     }
   }
+
+  const BOSS_POISE = 1.9; // 보스가 휘청인 뒤 강공격을 버티는 시간(초)
 
   function resolveHit(atk, vic, o) {
     const now = performance.now() / 1000;
@@ -587,25 +739,28 @@
       o.roll = {
         guard: vic.guarding,
         parry: now - vic.guardStart <= 0.18 && now >= vic.parryCd,
-        crit: !(vic.guarding && o.kind === "ult") && Math.random() < (passiveOf(atk).crit || 0.18)
+        crit: o.kind !== "throw" && !(vic.guarding && o.kind === "ult") && Math.random() < (passiveOf(atk).crit || 0.18)
       };
+      if (net) o.hp = vic.hp; // 게스트가 맞기 직전의 체력을 똑같이 두고 계산해 KO와 기록이 어긋나지 않게 한다
       if (net) NET.send({ k: "hit", a: atk.seat, v: vic.seat, f: atk.facing, o });
     }
 
-    if (vic.guarding && o.kind !== "ult") {
+    if (vic.guarding && o.kind !== "ult" && !o.unblock) {
       if (o.roll.parry) {
         // PERFECT PARRY!
         vic.parryCd = now + 0.55;
         vic.ult = Math.min(100, vic.ult + 28);
-        atk.stun = 0.80; atk.state = "Hurt"; atk.stateTime = 0;
+        atk.stun = COMBAT.sec(COMBAT.PARRY.stun); atk.state = "Hurt"; atk.stateTime = 0;
+        cancelSwing(atk); atk.aiTele = 0; atk.aiPat = null; atk.aiChain = 0; atk.again = false;
         atk.vx = -atk.facing * 340;
-        hitstop = 0.085; shakeTime = 0.22; shakeMag = 13; chromaFlash = 0.14;
+        hitstop = COMBAT.sec(COMBAT.PARRY.hitstop); shake(COMBAT.PARRY.shake, -atk.facing); chromaFlash = 0.14;
         AUDIO.sfx("Parry");
         spawnStarburst(hitX, hitY, "#A8F4FF", 78, 8);
         FX.parry(hitX, hitY); MOTION.hurt(atk, true);
         ringFX.push({ x: hitX, y: hitY, r: 14, maxR: 135, color: "#A8F4FF", life: 0.25, max: 0.25 });
         spawnParticles(hitX, hitY, "#A8F4FF", 18, 360);
         addPopup(hitX, hitY, "PARRY!", "#A8F4FF", true);
+        STATS.parry(vic);
         if (vic.isPlayer) {
           save.stats.parries += 1;
           DAILY.parry();
@@ -615,44 +770,55 @@
         return;
       }
       if (o.breaksGuard) {
-        vic.guarding = false; vic.stun = 0.85;
+        vic.guarding = false; vic.stun = COMBAT.sec(COMBAT.GUARD_BREAK_STUN);
         AUDIO.sfx("GuardBreak");
         FX.shatter(hitX, hitY);
         spawnStarburst(hitX, hitY, "#EEB25C", 64, 6);
         addPopup(hitX, hitY, "GUARD BREAK!", "#EEB25C", true);
       } else {
-        const reduced = Math.max(1, Math.round(o.dmg * 0.25));
+        const reduced = Math.max(1, Math.round(o.dmg * COMBAT.CHIP));
+        vic.blockLock = o.lock || 0;
         vic.hp = Math.max(0, vic.hp - reduced);
+        STATS.guard(atk, vic, reduced);
         vic.vx = atk.facing * o.kbX * 0.35;
-        vic.flash = 0.09;
+        vic.flash = 0.12; vic.flashCol = FLASH.guard;
+        hitstop = Math.max(hitstop, COMBAT.sec(COMBAT.GUARD.hitstop)); shake(COMBAT.GUARD.shake, atk.facing);
         AUDIO.sfx("Guard");
         FX.guard(vic.x + vic.facing * 34, hitY, vic.facing); MOTION.block(vic);
-        spawnParticles(hitX, hitY, "#A8F4FF", 6, 180);
-        addPopup(hitX, hitY, `-${reduced}`, "#A8ACA6", false);
+        addPopup(hitX, hitY, `-${reduced}`, COMBAT.COLORS.guard, false);
         return;
       }
     }
 
     // Hidden boss has super armor: only a parry can stagger it
     const armor = vic.hidden ? { stun: vic.stun, state: vic.state, stateTime: vic.stateTime, vx: vic.vx, vy: vic.vy } : null;
-    const isCrit = o.roll.crit;
-    const finalDmg = Math.max(1, Math.round((isCrit ? Math.round(o.dmg * 1.45) : o.dmg) * (passiveOf(vic).guard || 1)));
+    const isCrit = o.roll.crit, tone = o.counter ? "counter" : (isCrit ? "crit" : "hit"), toneCol = COMBAT.COLORS[tone];
+    if (o.n !== undefined) vic.chainN = o.n; // 온라인 게스트도 공중 콤보를 똑같이 계산한다
+    const finalDmg = Math.max(1, Math.round((isCrit ? Math.round(o.dmg * COMBAT.CRIT.mult) : o.dmg) * (passiveOf(vic).guard || 1)));
     COMBO.hit(o.kind, atk, vic);
     vic.hp = Math.max(0, vic.hp - finalDmg);
+    STATS.hit(atk, vic, finalDmg, o.kind, isCrit);
+    if (atk.lastAct === o.kind) atk.contact = true; // 맞았으니 후딜을 캔슬할 수 있다
     AUDIO.sfx(o.kind === "light" ? "PunchLight" : "PunchHeavy");
-    vic.flash = 0.13;
+    vic.flash = 0.13; vic.flashCol = FLASH[tone];
     // Bosses always shrug off light hits, golems do while winding up; heavies still interrupt golems
-    const armored = o.kind === "light" && vic.hp > 0 && (vic.isBoss || (vic.monsterKey === "EnemyMelee" && vic.aiTele > 0));
-    if (!armored) {
-      vic.vx = atk.facing * o.kbX * (isCrit ? 1.18 : 1);
+    const armored = o.kind === "light" && vic.hp > 0 && (vic.isBoss || (vic.monsterKey === "EnemyMelee" && (vic.aiTele > 0 || inWindup(vic))));
+    // 보스는 기술을 준비하는 동안과 한 번 휘청인 직후에는 강공격으로 끊기지 않는다 (패링과 필살기에는 휘청인다)
+    const held = o.kind === "heavy" && !o.freeze && vic.isBoss && !vic.hidden && vic.hp > 0 && (vic.aiTele > 0 || inWindup(vic) || vic.leapT > 0 || vic.poise > 0);
+    if (!armored && !held) {
+      if (vic.isBoss) { vic.poise = BOSS_POISE; vic.leapT = 0; }
+      vic.vx = atk.facing * o.kbX * (isCrit ? 1.18 : 1); vic.kbT = COMBAT.KNOCKBACK.burst;
       // Air-juggle boost if opponent is already airborne!
-      if (vic.y > 16) vic.vy = Math.max(vic.vy, 340);
+      if (vic.y > 16) vic.vy = Math.max(vic.vy, COMBAT.juggleLift(vic.chainN));
       if (o.kbY > 0) vic.vy = Math.max(vic.vy, vic.isBoss ? o.kbY * 0.4 : o.kbY);
-      vic.stun = o.freeze || (o.kind === "heavy" || o.kind === "ult" ? 0.38 : 0.22);
+      vic.stun = o.freeze || o.stun || COMBAT.sec(COMBAT.MOVES[o.kind === "heavy" ? "heavy" : "light1"].hitstun);
+      cancelSwing(vic); vic.blockLock = 0;
+      vic.atkCd = Math.min(vic.atkCd, vic.stun); // 끊긴 공격의 후딜은 남지 않는다
+      if (o.kind === "throw") vic.invuln = 0.55; // 던져진 뒤에는 잠깐 추가 공격을 받지 않는다
       vic.frozen = o.freeze || 0;
       vic.state = "Hurt"; vic.stateTime = 0;
       vic.lunge = 0; vic.lungeAtk = null;
-      if (!vic.isBoss) { vic.aiTele = 0; vic.aiPat = null; vic.aiChain = 0; vic.aiReact = true; }
+      if (!vic.isBoss) { vic.aiTele = 0; vic.aiPat = null; vic.aiChain = 0; vic.aiReact = true; vic.aiHits += 1; }
     }
     if (!vic.hidden) vic.slow = Math.max(vic.slow, o.slow || 0);
     if (o.burn) vic.burn = Math.max(vic.burn, o.burn);
@@ -662,8 +828,9 @@
     }
     vic.squashX = 1.28; vic.squashY = 0.74;
     if (armor && vic.hp > 0) { Object.assign(vic, armor); vic.frozen = 0; vic.squashX = 1.08; vic.squashY = 0.94; }
-    if (!armor && !armored) MOTION.hurt(vic, isCrit || o.kind !== "light");
-    FX.hit(hitX, hitY, atk.facing, elOf(atk), { kind: o.kind, crit: isCrit });
+    if (!armor && !armored && !held) MOTION.hurt(vic, isCrit || o.kind !== "light");
+    FX.hit(hitX, hitY, atk.facing, elOf(atk), { kind: o.kind, crit: isCrit, counter: !!o.counter });
+    if (o.counter) pushAfterimage(vic, VISUAL.counter.colors[2]);
     camZoom = Math.max(camZoom, isCrit || o.kind === "ult" ? 1.09 : 1.04);
 
     if (o.kind !== "ult") {
@@ -672,21 +839,21 @@
     }
 
     if (isCrit) AUDIO.sfx("Crit");
-    hitstop = isCrit ? Math.max(o.hitSt, 0.078) : o.hitSt;
-    shakeTime = save.screenShake === false ? 0 : (isCrit ? 0.24 : 0.16);
-    shakeMag = save.screenShake === false ? 0 : (isCrit ? o.sh + 6 : o.sh);
-    if (save.hitFlash !== false && (isCrit || o.kind === "heavy" || o.kind === "ult")) chromaFlash = 0.12;
-    spawnStarburst(hitX, hitY, isCrit ? "#EEB25C" : o.vfxCol, isCrit || o.kind === "ult" ? 70 : (o.kind === "heavy" ? 42 : 30), isCrit ? 10 : 6);
-    ringFX.push({ x: hitX, y: hitY, r: 10, maxR: isCrit || o.kind === "ult" ? 130 : 56, color: isCrit ? "#EEB25C" : o.vfxCol, life: 0.22, max: 0.22 });
-    spawnParticles(hitX, hitY, isCrit ? "#EEB25C" : o.vfxCol, isCrit || o.kind === "ult" ? 24 : 13, 380);
-    addPopup(hitX, hitY, isCrit ? `CRIT -${finalDmg}!` : `-${finalDmg}`, isCrit ? "#EEB25C" : (o.kind === "heavy" ? "#EEB25C" : (o.kind === "ult" ? o.vfxCol : "#ECF4E4")), isCrit || o.kind !== "light");
+    const extra = k => (isCrit ? COMBAT.CRIT[k] : 0) + (o.counter ? COMBAT.COUNTER[k] : 0);
+    hitstop = Math.max(hitstop, Math.min(COMBAT.sec(COMBAT.HITSTOP_MAX), o.hitSt + extra("hitstop") / COMBAT.FPS));
+    shake(o.sh + extra("shake"), atk.facing * Math.max(60, Math.abs(o.kbX)), o.kbY);
+    if (save.hitFlash !== false && !o.counter && (isCrit || o.kind === "heavy" || o.kind === "ult")) chromaFlash = 0.12;
+    addPopup(hitX, hitY, isCrit ? `CRIT -${finalDmg}!` : `-${finalDmg}`, toneCol, isCrit || o.counter || o.kind !== "light");
+    if (o.counter) addPopup(hitX, hitY + 34, "COUNTER!", toneCol, true);
 
     if (atk.isPlayer) {
+      if (tutActive && tutStep === 4 && o.kind === "throw") nextTutorialStep();
       if (tutActive && tutStep === 1 && vic.isDummy) {
         tutHits += 1;
         updateTutorialUI();
         if (tutHits >= 3) nextTutorialStep();
       }
+      comboDmg = (comboCount ? comboDmg : 0) + finalDmg; comboScaleNow = Math.round(COMBAT.comboScale(o.n || 0) * 100);
       comboCount += 1; comboTimer = 2.1;
       const rank = { 5: "GOOD!", 10: "GREAT!!", 15: "AMAZING!!", 20: "UNSTOPPABLE!!!" }[comboCount];
       if (rank) { addPopup(atk.x, atk.y + 78, rank, "#FFD978", true); FX.burst(atk.x, atk.y + 90, "gold", 14, 360); }
@@ -699,7 +866,7 @@
       const cb = document.getElementById("combo-box");
       cb.style.display = "block";
       const comboEl = document.getElementById("combo-num");
-      comboEl.textContent = String(comboCount);
+      comboEl.textContent = String(comboCount); showComboInfo(comboDmg, comboScaleNow);
       if (comboEl.animate) comboEl.animate([{ transform: "scale(1.7)" }, { transform: "scale(1)" }], 140);
 
       if (vic.isDummy) {
@@ -714,20 +881,118 @@
 
     if (vic.hp <= 0 && !vic.isDummy) {
       DAILY.ko(!!atk.isPlayer, o.kind, vic.isBoss);
-      slowMo = 0.65; shakeTime = 0.34; shakeMag = 18; chromaFlash = 0.22;
+      slowMo = 0.65; shake(20, atk.facing * 520, 380); chromaFlash = 0.22;
       vic.vy = Math.max(vic.vy, 380);
       vic.vx = atk.facing * 520;
       AUDIO.sfx("KO");
-      spawnStarburst(vic.x, vic.y + 70, "#EEB25C", 110, 12);
       FX.finish(vic.x, vic.y + 70, elOf(atk));
-      spawnParticles(vic.x, vic.y + 70, "#EEB25C", 28, 460);
     }
   }
 
+  // ---- 잡기 ----------------------------------------------------------------
+  // 가드를 누른 채 평타. 가드와 패링을 뚫지만 닿기까지 시간이 걸려 공격, 점프, 대시에는 진다.
+  // 잡힌 쪽은 던져지기 전에 같은 키를 누르면 풀 수 있다. 온라인에서는 호스트가 잡기와 풀기를 정한다.
+  const GRAB = { start: COMBAT.sec(COMBAT.THROW.startup), range: COMBAT.THROW.range, hold: COMBAT.sec(COMBAT.THROW.hold), dmg: COMBAT.THROW.dmg, whiff: COMBAT.sec(COMBAT.THROW.whiff), rest: COMBAT.sec(COMBAT.THROW.recovery) };
+  const guardKey = a => (a.isPlayer ? held("p1", "guard") || touchActs.guard : !!a.isP2Local && held("p2", "guard")) || a.gpGuard;
+
+  function performThrow(a) {
+    if (paused || phase !== "Active" || a.hp <= 0 || isLocked(a) || a.atkCd > 0 || a.y > 4 || a.holdVic || a.grabT > 0) return;
+    netSendAct(a, "throw");
+    cancelSwing(a);
+    a.lastAct = "throw"; a.contact = false;
+    a.guarding = false; a.bufT = 0; a.lunge = 0; a.dashTimer = 0;
+    a.state = "Attack"; a.stateTime = 0; a.atkCd = GRAB.whiff; a.grabT = GRAB.start;
+    a.squashX = 1.12; a.squashY = 0.92;
+    AUDIO.sfx("Whoosh");
+    MOTION.attack(a, "throw");
+  }
+  function throwTarget(a) {
+    let best = null, bestD = GRAB.range;
+    for (const f of fighters) {
+      if (f === a || f.hp <= 0 || (f.team === a.team && !f.isDummy) || f.isBoss || f.hidden) continue;
+      if (f.stun > 0 || f.invuln > 0 || f.y > 16 || f.heldBy || f.holdVic) continue;
+      const dx = (f.x - a.x) * a.facing;
+      if (dx > -20 && dx <= bestD) { bestD = dx; best = f; }
+    }
+    return best;
+  }
+  function startHold(a, v) {
+    const human = v.isPlayer || v.isP2Local || v.isRemote;
+    a.grabT = 0; a.holdVic = v; v.heldBy = a; v.grabT = 0; cancelSwing(v); v.blockLock = 0;
+    a.holdT = GRAB.hold + (net && (v.isRemote || (v.isPlayer && !net.host)) ? Math.min(0.2, NET.getRtt() / 1000) : 0);
+    a.vx = v.vx = 0;
+    v.guarding = false; v.aiGuard = 0; v.aiTele = 0; v.aiPat = null; v.lunge = 0; v.lungeAtk = null; v.dashTimer = 0; v.bufT = 0;
+    v.aiTech = !human && !v.monsterKey && Math.random() < aiLevel().tech ? 0.05 + Math.random() * 0.15 : 0;
+    MOTION.hurt(v, true);
+    AUDIO.sfx("Guard");
+    spawnParticles((a.x + v.x) / 2, 80, "#ECF4E4", 8, 200);
+    if (v.isPlayer || v.isP2Local) addPopup(v.x, 70, CONTROLS.fill(tx(v.isPlayer ? "{guard}+{light} 풀기!" : "{2guard}+{2light} 풀기!")), "#FFD978", true);
+    if (net && net.host) NET.send({ k: "grab", a: a.seat, v: v.seat, f: a.facing * net.flip });
+  }
+  function releaseHold(a) {
+    if (a.holdVic) a.holdVic.heldBy = null;
+    a.holdVic = null; a.holdT = 0;
+  }
+  function breakThrow(a, v, asked) {
+    if (a.holdVic !== v) return;
+    if (asked && net && !net.host) { netSendAct(v, "tech"); return; }
+    if (net && net.host) NET.send({ k: "tech", a: a.seat, v: v.seat });
+    releaseHold(a);
+    const dir = v.x >= a.x ? 1 : -1;
+    for (const [f, s] of [[a, -dir], [v, dir]]) { f.vx = s * 520; f.stun = 0.2; f.state = "Hurt"; f.stateTime = 0; f.atkCd = 0; MOTION.hurt(f, false); }
+    AUDIO.sfx("Parry");
+    const x = (a.x + v.x) / 2;
+    spawnStarburst(x, 78, "#A8F4FF", 50, 7);
+    ringFX.push({ x, y: 78, r: 12, maxR: 96, color: "#A8F4FF", life: 0.22, max: 0.22 });
+    addPopup(x, 90, tx("잡기 풀기!"), "#A8F4FF", true);
+  }
+  function finishThrow(a, v) {
+    const mx = a.isRemote ? a.rem.mx : (a.isPlayer || a.isP2Local ? a.mx : 0);
+    releaseHold(a);
+    if (mx * a.facing < 0) { a.facing *= -1; if (a.rem) a.rem.facing = a.facing; } // 반대쪽을 누르고 있으면 뒤로 던진다
+    v.stun = 0; v.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x + a.facing * 44));
+    a.state = "Attack"; a.stateTime = 0; a.atkCd = GRAB.rest;
+    MOTION.attack(a, "toss");
+    const def = a.monsterKey ? MONSTERS[a.monsterKey] : getFighterDef(a.skinId);
+    resolveHit(a, v, { dmg: Math.round(GRAB.dmg * damagePower(a)), kbX: COMBAT.THROW.knockback[0], kbY: COMBAT.THROW.knockback[1], hitSt: COMBAT.sec(COMBAT.THROW.hitstop), sh: COMBAT.THROW.shake, stun: COMBAT.sec(COMBAT.THROW.hitstun), kind: "throw", vfxCol: def ? def.vfx : "#EEB25C" });
+  }
+  function stepThrows(dt) {
+    for (const a of fighters) {
+      if (a.grabT > 0) {
+        if (a.stun > 0 || a.hp <= 0 || phase !== "Active") { a.grabT = 0; continue; }
+        a.grabT -= dt;
+        if (a.grabT > 0 || (net && !net.host)) continue;
+        a.grabT = 0;
+        const v = throwTarget(a);
+        if (!v) continue;
+        const both = v.grabT > 0; // 서로 잡으면 둘 다 풀린다
+        startHold(a, v);
+        if (both) breakThrow(a, v);
+      }
+      const v = a.holdVic;
+      if (!v) continue;
+      if (phase !== "Active" || a.hp <= 0 || v.hp <= 0 || a.stun > 0 || !fighters.includes(v)) { releaseHold(a); continue; }
+      a.holdT -= dt;
+      if (v.aiTech > 0 && (v.aiTech -= dt) <= 0) { breakThrow(a, v); continue; }
+      if (a.holdT <= 0) {
+        if (!net || net.host) { finishThrow(a, v); continue; }
+        if (a.holdT < -0.8) { releaseHold(a); continue; } // 호스트의 결과를 기다린다
+      }
+      a.state = "Attack"; a.stateTime = 0.05; a.atkCd = Math.max(a.atkCd, 0.1); a.vx = 0;
+      v.state = "Hurt"; v.stun = Math.max(v.stun, 0.1); v.vx = 0; v.vy = 0; v.y = 0;
+      v.facing = -a.facing;
+      v.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x + a.facing * 54));
+    }
+  }
+
+  // 점프나 대시로 캔슬하면 남은 판정과 후딜을 버린다
+  function dropSwing(a) { cancelSwing(a); a.atkCd = 0; a.contact = false; }
+
   function doJump(a) {
-    if (paused || phase !== "Active" || a.hp <= 0 || a.stun > 0 || a.jumpsUsed >= 2) return;
+    if (paused || phase !== "Active" || a.hp <= 0 || !isReady(a, "jump") || a.holdVic || a.grabT > 0 || a.jumpsUsed >= 2) return;
     netSendAct(a, "jump");
     COMBO.jump(a);
+    dropSwing(a);
     if (tutActive && tutStep === 0 && a.isPlayer) {
       tutJumped = true;
       updateTutorialUI();
@@ -735,8 +1000,7 @@
     }
     a.jumpsUsed += 1;
     a.vy = a.jumpsUsed === 1 ? JUMP_VEL : JUMP_VEL * 0.94;
-    a.somersault = 0.001;
-    a.somersaultDir = a.facing;
+    MOTION.jump(a);
     a.squashX = 0.82; a.squashY = 1.24;
     a.state = "Jump"; a.stateTime = 0;
     AUDIO.sfx("Jump");
@@ -745,11 +1009,12 @@
   }
 
   function doDash(a) {
-    if (paused || phase !== "Active" || a.hp <= 0 || a.stun > 0 || a.dashCd > 0) return;
+    if (paused || phase !== "Active" || a.hp <= 0 || !isReady(a, "dash") || a.dashCd > 0 || a.holdVic || a.grabT > 0) return;
     netSendAct(a, "dash");
     COMBO.dash(a);
+    dropSwing(a);
     if (tutActive && tutStep === 2 && a.isPlayer) nextTutorialStep();
-    a.dashTimer = 0.16; a.invuln = 0.16; a.dashCd = 0.85;
+    a.dashTimer = 0.16; a.invuln = 0.16; a.dashCd = 0.85; a.somersault = 0;
     a.vx = a.facing * DASH_SPD;
     a.squashX = 1.25; a.squashY = 0.82;
     AUDIO.sfx("Dash");
@@ -758,10 +1023,14 @@
   }
 
   function startGuard(a) {
-    if (!a || paused || phase !== "Active" || a.hp <= 0 || a.stun > 0) return;
+    if (!a || paused || phase !== "Active" || a.hp <= 0 || a.holdVic || a.grabT > 0) return;
     if (!a.guarding) {
+      const now = performance.now() / 1000;
+      // 두 키를 함께 눌렀는데 평타가 한발 먼저 들어온 경우도 잡기로 본다
+      if ((a.isPlayer || a.isP2Local) && now - a.lightAt < 0.07 && a.y <= 4 && a.stun <= 0 && !a.contact) { a.lightAt = 0; a.atkCd = 0; performThrow(a); return; }
+      if (isLocked(a) || a.atkCd > 0) { a.guardWait = a.guardWait || now; return; } // 후딜이 끝나면 올라간다 (stepBuffer)
       a.guarding = true;
-      a.guardStart = performance.now() / 1000;
+      a.guardStart = a.rem && a.rem.held ? now - 1 : now; // 미리 누르고 있던 가드로는 패링이 되지 않는다
       if (a.isPlayer && tutActive && tutStep === 3) nextTutorialStep();
     }
   }
@@ -814,6 +1083,7 @@
 
   // Mode Setup
   function clearArena() {
+    OUTRO.stop();
     REPLAY.end();
     clearMatchTimers();
     setPaused(false);
@@ -822,8 +1092,8 @@
     GIMMICK.reset();
     hideWinQuote();
     fighters = []; particles = []; popups = []; telegraphs = []; drops = [];
-    afterimages = []; slashFX = []; ringFX = []; starbursts = []; beams = []; skillQueue = []; FX.clear();
-    comboCount = 0; slowMo = 0; hitstop = 0; shakeTime = 0; chromaFlash = 0; superFlash = 0; camZoom = 1;
+    afterimages = []; slashFX = []; ringFX = []; starbursts = []; beams = []; FX.clear();
+    comboCount = 0; comboTimer = 0; slowMo = 0; hitstop = 0; shakeTime = 0; chromaFlash = 0; superFlash = 0; camZoom = 1;
     document.getElementById("combo-box").style.display = "none";
     document.getElementById("vs-overlay").classList.remove("open");
     document.getElementById("cutscene-overlay").classList.remove("open");
@@ -832,6 +1102,7 @@
 
   function snapCamera() {
     const p1 = fighters.find(f => f.isPlayer);
+    if (p1 && mode === "Lobby") { LOBBY.view(canvas.width, canvas.height, deckH); camX = LOBBY.focus(p1); return; }
     const other = fighters.find(f => !f.isPlayer && f.hp > 0);
     if (p1 && other) camX = (p1.x + other.x) * 0.5;
     else if (p1) camX = p1.x * 0.65;
@@ -853,24 +1124,21 @@
       ["btn-k", "btn-sh"].forEach(id => document.getElementById(id)?.classList.add("tut-hl"));
     } else if (tutStep === 3) {
       document.getElementById("btn-f")?.classList.add("tut-hl");
+    } else if (tutStep === 4) {
+      ["btn-f", "btn-j"].forEach(id => document.getElementById(id)?.classList.add("tut-hl"));
     }
   }
 
   // Retro Story Cutscene Engine
   function drawActorPortrait(cv, skinId, monsterKey, flip) {
-    const c = cv.getContext("2d"); c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height);
-    let img = null, sx = 0, sy = 0;
-    if (monsterKey && MONSTERS[monsterKey]) {
-      const m = MONSTERS[monsterKey]; img = images[m.sheet]; sx = m.col * 256; sy = 0;
-    } else {
-      const def = getFighterDef(skinId === "PLAYER" ? save.equippedSkin : skinId);
-      img = images[def.sheet]; sx = def.type === "duo" ? def.col * 256 : 0; sy = 0;
-    }
-    if (!img || !img.complete || img.naturalWidth === 0) return;
-    c.save();
-    if (flip) { c.translate(cv.width, 0); c.scale(-1, 1); }
-    c.drawImage(img, sx, sy, 256, 256, 0, 0, cv.width, cv.height);
-    c.restore();
+    LOBBY.bust(cv, actorImage(skinId, monsterKey), monsterKey || skinId, flip);
+  }
+  // 대화하는 사람의 그림 칸. 파이터는 편히 선 자세, 몬스터는 기본 자세
+  function actorImage(skinId, monsterKey) {
+    if (skinId === "elder") return LOBBY.standing("elder");
+    if (!monsterKey || !MONSTERS[monsterKey]) return LOBBY.standing(skinId === "PLAYER" || !skinId ? save.equippedSkin : skinId);
+    const m = MONSTERS[monsterKey];
+    return { img: images[m.sheet], sx: m.col * 256, sy: 0, cell: 256 };
   }
 
   // Face close-up next to a health bar; redrawn only when the fighter changes
@@ -884,13 +1152,14 @@
     faceKeys[id] = key;
     const c = document.getElementById(id).getContext("2d");
     c.imageSmoothingEnabled = false;
-    c.clearRect(0, 0, 52, 52);
-    c.drawImage(img, (def.type === "8frame" ? 0 : def.col || 0) * 256 + 76, key === "EnemyRusher" ? 92 : 14, 104, 104, 0, 0, 52, 52);
+    const cs = c.canvas.width;
+    c.clearRect(0, 0, cs, cs);
+    c.drawImage(img, (def.type === "8frame" ? 0 : def.col || 0) * 256 + 76, key === "EnemyRusher" ? 92 : 14, 104, 104, 0, 0, cs, cs);
   }
 
   function playCutscene(chapterTitle, lines, onDone) {
     csActive = true;
-    csLines = lines.map(l => ({ ...l, speaker: tx(l.speaker), text: tx(l.text) }));
+    csLines = lines.map(l => ({ ...l, elder: l.elder || l.speaker === "마을 장로", speaker: tx(l.speaker), text: tx(l.text) }));
     csPos = 0; csChar = 0; csCb = onDone;
     phase = "Countdown";
     document.getElementById("cs-chap").textContent = tx(chapterTitle);
@@ -903,7 +1172,7 @@
     const firstLeft = lines.find(l => l.side === "left");
     const firstRight = lines.find(l => l.side === "right");
     if (firstLeft) drawActorPortrait(lCv, firstLeft.skin || "PLAYER", firstLeft.monster, false);
-    if (firstRight) drawActorPortrait(rCv, firstRight.skin, firstRight.monster, true);
+    if (firstRight) drawActorPortrait(rCv, firstRight.elder || firstRight.speaker === "마을 장로" ? "elder" : firstRight.skin, firstRight.monster, true);
 
     document.getElementById("cutscene-overlay").classList.add("open");
     renderCutsceneLine();
@@ -913,13 +1182,14 @@
     const line = csLines[csPos]; if (!line) return finishCutscene();
     document.getElementById("cs-speaker").textContent = line.speaker;
     document.getElementById("cs-text").textContent = "";
+    document.getElementById("cs-next-hint").textContent = t(STORY.inHub() ? "hubNext" : "tutNext");
     csChar = 0;
     const lCv = document.getElementById("cs-left-cv"), rCv = document.getElementById("cs-right-cv");
     if (line.side === "left") {
       drawActorPortrait(lCv, line.skin || "PLAYER", line.monster, false);
       lCv.className = "cs-active"; rCv.className = "cs-dim";
     } else {
-      drawActorPortrait(rCv, line.skin, line.monster, true);
+      drawActorPortrait(rCv, line.elder ? "elder" : line.skin, line.monster, true);
       rCv.className = "cs-active"; lCv.className = "cs-dim";
     }
   }
@@ -961,7 +1231,9 @@
     scheduleMatch(() => { ov.classList.remove("open"); if (cb) cb(); }, 1350);
   }
 
-  function startLobby() {
+  // keep === true 면 서 있던 자리와 연습 상태를 그대로 둔다 (저장 데이터를 새로 불러왔을 때)
+  function startLobby(keep) {
+    const was = keep === true && mode === "Lobby" && fighters.find(f => f.isPlayer);
     leaveOnline();
     COMBO.leave();
     STORY.leave();
@@ -970,8 +1242,9 @@
     document.getElementById("tutorial-box").classList.remove("open");
     mode = "Lobby"; phase = "Active"; clearArena();
     const tDef = TITLES.find(t => t.id === save.equippedTitle);
-    fighters.push(makeActor({ name: "1P", isPlayer: true, team: "A", skinId: save.equippedSkin, x: -120, facing: 1, title: tDef ? tDef.name : "" }));
-    fighters.push(makeActor({ name: "목인 샌드백", isDummy: true, team: "B", monsterKey: "TrainingDummy", x: 180, facing: -1, maxHp: 500 }));
+    fighters.push(makeActor({ name: "1P", isPlayer: true, team: "A", skinId: save.equippedSkin, x: was ? was.x : -120, facing: was ? was.facing : 1, scale: LOBBY.scale, title: tDef ? tDef.name : "" }));
+    fighters.push(makeActor({ name: "목인 샌드백", isDummy: true, team: "B", monsterKey: "TrainingDummy", x: 180, facing: -1, scale: LOBBY.scale, maxHp: 500 }));
+    LOBBY.enter(!!was);
     snapCamera();
     document.getElementById("lobby-ui").style.display = "flex";
     document.getElementById("top-center").style.display = "none";
@@ -983,7 +1256,7 @@
     if (!updateChecked) { updateChecked = true; setTimeout(checkForUpdates, 1200); }
   }
 
-  // First-Launch Story Intro + 4-Step Interactive Tutorial
+  // First-Launch Story Intro + 5-Step Interactive Tutorial
   function updateTutorialUI() {
     const titleEl = document.getElementById("tut-step-title");
     const msgEl = document.getElementById("tut-msg");
@@ -994,7 +1267,7 @@
       progEl.textContent = `${(tutMoved ? 1 : 0) + (tutJumped ? 1 : 0)} / 2`;
     } else if (tutStep === 1) {
       titleEl.textContent = t("tut2Title");
-      msgEl.textContent = t("tut2Msg");
+      msgEl.textContent = t(tutFar ? "tut2Far" : "tut2Msg");
       progEl.textContent = `${Math.min(3, tutHits)} / 3`;
     } else if (tutStep === 2) {
       titleEl.textContent = t("tut3Title");
@@ -1004,15 +1277,28 @@
       titleEl.textContent = t("tut4Title");
       msgEl.textContent = t("tut4Msg");
       progEl.textContent = "0 / 1";
+    } else if (tutStep === 4) {
+      titleEl.textContent = t("tut5Title");
+      msgEl.textContent = t("tut5Msg");
+      progEl.textContent = "0 / 1";
     }
     syncTutorialHighlights();
+  }
+
+  // 평타가 닿지 않는 거리에서는 먼저 다가가라고 알려 준다 (맞힐 때마다 샌드백이 조금씩 밀려난다)
+  function stepTutorialHint() {
+    if (!tutActive || tutStep !== 1) return;
+    const p = fighters.find(f => f.isPlayer), d = fighters.find(f => f.isDummy);
+    const gap = p && d ? Math.abs(d.x - p.x) - COMBAT.HURTBOX.half : 0;
+    const far = gap > COMBAT.MOVES.light1.hitbox.front - (tutFar ? 12 : 0);
+    if (far !== tutFar) { tutFar = far; updateTutorialUI(); }
   }
 
   function nextTutorialStep() {
     if (!tutActive) return;
     AUDIO.sfx("Coin");
     tutStep += 1;
-    if (tutStep >= 4) {
+    if (tutStep >= 5) {
       tutActive = false;
       clearTutorialHighlights();
       document.getElementById("tutorial-box").classList.remove("open");
@@ -1024,11 +1310,11 @@
       AUDIO.sfx("Victory");
       playCutscene("TUTORIAL CLEAR!", window.GAME_DATA.TUTORIAL_OUTRO, () => {
         startLobby();
-        showBanner("WELCOME!", "왼쪽의 스토리 모드에서 이야기를 이어 가세요!", 2.0);
+        showBanner("WELCOME!", "마을 장로에게 말을 걸어 이야기를 시작하세요!", 2.0);
       });
     } else {
       updateTutorialUI();
-      showBanner("NICE!", tx("다음 단계 ({0}/4)", tutStep + 1), 0.9);
+      showBanner("NICE!", tx("다음 단계 ({0}/5)", tutStep + 1), 0.9);
     }
   }
 
@@ -1053,7 +1339,7 @@
         fighters.push(makeActor({ name: "목인 샌드백", isDummy: true, team: "B", monsterKey: "TrainingDummy", x: 140, facing: -1, maxHp: 500 }));
       }
       snapCamera();
-      tutActive = true; tutStep = 0; tutHits = 0; tutMoved = false; tutJumped = false;
+      tutActive = true; tutStep = 0; tutHits = 0; tutMoved = false; tutJumped = false; tutFar = false;
       phase = "Active";
       document.getElementById("tutorial-box").classList.add("open");
       updateTutorialUI();
@@ -1097,8 +1383,9 @@
     document.getElementById("train-stats").style.display = "none";
     document.getElementById("top-center").style.display = "flex";
     document.getElementById("btn-lobby").style.display = "flex";
+    document.getElementById("btn-pause").classList.toggle("off", !PAUSABLE_MODES.includes(m)); // 온라인 대전은 멈출 수 없다
 
-    mode = m; p1Wins = 0; p2Wins = 0; waveNum = 1; roundTimer = 99; timerAcc = 0; dropTimer = 12;
+    mode = m; newBest = false; p1Wins = 0; p2Wins = 0; waveNum = 1; roundTimer = 99; timerAcc = 0; dropTimer = 12;
     document.getElementById("timer-val").textContent = m === "Story" || m === "Wave" ? "∞" : "99";
     document.getElementById("p1-name").textContent = net ? net.roster[net.seat].name : "1P";
     const tDef = TITLES.find(t => t.id === save.equippedTitle);
@@ -1139,7 +1426,9 @@
       // AI or Local 1v1
       clearArena(); phase = "Countdown";
       document.getElementById("p2-wrap").style.display = "block";
-      const oppSkin = FIGHTERS[(Math.floor(Math.random() * FIGHTERS.length))].id;
+      const pool = FIGHTERS.filter(f => f.id !== lastFoe);
+      const oppSkin = rematchSkin || pool[Math.floor(Math.random() * pool.length)].id;
+      lastFoe = oppSkin; // "새 상대와"를 골랐을 때 같은 파이터가 또 나오지 않게 한다
       const oppName = m === "1v1" ? "2P" : "AI 도전자";
       fighters.push(makeActor({ name: "1P", isPlayer: true, team: "A", skinId: save.equippedSkin, x: -220, facing: 1, title: myTitle }));
       fighters.push(makeActor({ name: oppName, isP2Local: m === "1v1", team: "B", skinId: oppSkin, x: 220, facing: -1 }));
@@ -1151,22 +1440,24 @@
     }
     updateHUDText();
     REPLAY.begin();
+    STATS.begin();
   }
 
   function spawnWave(w) {
     fighters = fighters.filter(f => f.isPlayer);
     if (w % HIDDEN_WAVE === 0) { startHiddenBoss(w); return; }
+    const pow = Math.min(1.25, 0.72 + w * 0.06); // 처음은 가볍게, 뒤로 갈수록 아프게
     const melee = Math.min(4, 1 + Math.floor((w + 1) / 3));
     const rusher = Math.min(3, Math.floor(w / 2) + 1);
     for (let i = 0; i < melee; i++) {
-      fighters.push(makeActor({ name: "강철 골렘", team: "B", monsterKey: "EnemyMelee", x: (i % 2 === 0 ? 1 : -1) * (280 + i * 55), facing: -1, maxHp: 55 + w * 10 }));
+      fighters.push(makeActor({ name: "강철 골렘", team: "B", monsterKey: "EnemyMelee", x: (i % 2 === 0 ? 1 : -1) * (280 + i * 55), facing: -1, maxHp: 48 + w * 10, pow }));
     }
     for (let i = 0; i < rusher; i++) {
-      fighters.push(makeActor({ name: "고블린 돌진병", team: "B", monsterKey: "EnemyRusher", x: (i % 2 === 0 ? -1 : 1) * (320 + i * 45), facing: 1, maxHp: 40 + w * 8 }));
+      fighters.push(makeActor({ name: "고블린 돌진병", team: "B", monsterKey: "EnemyRusher", x: (i % 2 === 0 ? -1 : 1) * (320 + i * 45), facing: 1, maxHp: 34 + w * 8, pow }));
     }
     if (w % 3 === 0) {
       AUDIO.say("Boss");
-      fighters.push(makeActor({ name: "화염 오니 보스", isBoss: true, team: "B", monsterKey: "EnemyBoss", x: 340, facing: -1, maxHp: 210 + w * 40 }));
+      fighters.push(makeActor({ name: "화염 오니 보스", isBoss: true, team: "B", monsterKey: "EnemyBoss", x: 340, facing: -1, maxHp: 220 + w * 42, pow }));
     }
   }
 
@@ -1225,7 +1516,10 @@
   function updateHUDText() {
     const def = getFighterDef(mode === "Story" ? STORY.heroSkin() : save.equippedSkin);
     const mKo = mode === "Lobby" ? t("modeLobby") : (mode === "Tutorial" ? t("modeTutorial") : (mode === "Story" ? STORY.tag() : (mode === "Wave" ? `${t("modeWaveTag")}${waveNum}` : (mode === "2v2" ? t("mode2v2Tag") : (mode === "Online" ? t(net && net.team ? "mode2v2Tag" : "modeOnlineTag") : t("mode1v1Tag"))))));
-    document.getElementById("mode-tag").textContent = `${mKo} · ${tx(def.name)}`;
+    const nameTag = document.createElement("span");
+    nameTag.className = "mt-name"; nameTag.textContent = ` · ${tx(def.name)}`; // 작은 화면에서는 숨긴다
+    document.getElementById("mode-tag").replaceChildren(mKo, nameTag);
+    if (mode === "Lobby") document.getElementById("mode-tag").textContent = tx(def.name);
     if (mode === "Combo") document.getElementById("mode-tag").textContent = COMBO.tag();
     if (REPLAY.on) document.getElementById("mode-tag").textContent = REPLAY.tag();
     document.getElementById("coin-tag").textContent = `${save.coins} C`;
@@ -1236,11 +1530,11 @@
   window.GAME_UI = {
     refresh() {
       const me = fighters.find(f => f.isPlayer);
-      if (mode === "Lobby" && me) startLobby();
+      if (mode === "Lobby" && me) startLobby(true);
       else updateHUDText();
     },
     earn: awardCoins,
-    welcome() { showBanner("WELCOME!", "왼쪽의 스토리 모드에서 이야기를 이어 가세요!", 2.0); }
+    welcome() { showBanner("WELCOME!", "마을 장로에게 말을 걸어 이야기를 시작하세요!", 2.0); }
   };
 
   // Input Handling (Keyboard + Gamepad + Touch Arcade Deck)
@@ -1254,7 +1548,7 @@
     if (e.repeat) return;
     keys[e.code] = true;
     if (csActive) {
-      if (e.code === "Space" || e.code === "Enter" || CONTROLS.is(e.code, "light")) advanceCutscene();
+      if ((e.code === "Space" && !STORY.inHub()) || e.code === "Enter" || CONTROLS.is(e.code, "light")) advanceCutscene(); // 마을에서는 점프 키로 대화하지 않는다
       if (e.code === "Escape") finishCutscene();
       return;
     }
@@ -1275,24 +1569,31 @@
     if (isFrozen()) { if (e.code === "Escape") closeSettings(); return; }
     const act1 = CONTROLS.action("p1", e.code, !p2), act2 = p2 && CONTROLS.action("p2", e.code);
     // 포커스가 남은 버튼이 조작 키(Space, Enter)로 눌리지 않게 한다
-    if ((act1 || act2) && mode !== "Lobby" && !/^(INPUT|SELECT)$/.test(e.target.tagName)) e.preventDefault();
-    if (e.code === "KeyB" && !act1 && mode === "Lobby") { openShop("Shop"); return; }
-    if (e.code === "Escape") { closeShop(); closeSettings(); stopMatchmaking(); document.getElementById("play-panel").classList.remove("open"); return; }
+    if ((act1 || act2) && (mode !== "Lobby" || !LOBBY.busy() || e.target.closest?.(".npc")) && !/^(INPUT|SELECT)$/.test(e.target.tagName)) e.preventDefault();
+    if (e.code === "KeyB" && !act1 && mode === "Lobby" && !LOBBY.busy()) { openShop("Shop"); return; }
+    if (e.code === "Escape") {
+      const uiOpened = LOBBY.busy();
+      closeShop(); closeSettings(); stopMatchmaking();
+      document.getElementById("play-panel").classList.remove("open");
+      if (mode === "Lobby" && LOBBY.training() && !uiOpened) startLobby(); // 혼자 연습에서 마을로 돌아간다
+      return;
+    }
+    if (LOBBY.keydown(e, act1)) return;
     if (p1) {
       if (act1 === "light") { tryAttack(p1, "light"); pulseBtn("btn-j"); }
       if (act1 === "heavy") { tryAttack(p1, "heavy"); pulseBtn("btn-k"); }
       if (act1 === "ult") { tryAttack(p1, "ult"); pulseBtn("btn-e"); }
-      if (act1 === "jump") { doJump(p1); pulseBtn("btn-sp"); }
-      if (act1 === "dash") { doDash(p1); pulseBtn("btn-sh"); }
+      if (act1 === "jump") { tryMove(p1, "jump"); pulseBtn("btn-sp"); }
+      if (act1 === "dash") { tryMove(p1, "dash"); pulseBtn("btn-sh"); }
       if (act1 === "guard") { startGuard(p1); document.getElementById("btn-f").classList.add("pressed"); }
     }
     if (p2) {
       if (act2 === "light") tryAttack(p2, "light");
       if (act2 === "heavy") tryAttack(p2, "heavy");
       if (act2 === "ult") tryAttack(p2, "ult");
-      if (act2 === "jump") doJump(p2);
+      if (act2 === "jump") tryMove(p2, "jump");
       if (act2 === "guard") startGuard(p2);
-      if (act2 === "dash") doDash(p2);
+      if (act2 === "dash") tryMove(p2, "dash");
     }
   });
   window.addEventListener("keyup", e => {
@@ -1325,6 +1626,10 @@
   document.getElementById("pause-resume").onclick = () => { AUDIO.sfx("Click"); setPaused(false); };
   document.getElementById("pause-settings").onclick = () => openSettings();
   document.getElementById("pause-lobby").onclick = () => { AUDIO.sfx("Click"); startLobby(); };
+  QUIT.init({
+    hold() { releaseInputs(); if (paused || !canPause()) return false; setPaused(true); return true; },
+    resume() { setPaused(false); }
+  });
   document.addEventListener("visibilitychange", () => {
     AUDIO.setHidden(document.hidden);
     if (document.hidden && canPause()) setPaused(true);
@@ -1349,8 +1654,8 @@
       else if (act === "light") tryAttack(p1, "light");
       else if (act === "heavy") tryAttack(p1, "heavy");
       else if (act === "ult") tryAttack(p1, "ult");
-      else if (act === "dash") doDash(p1);
-      else if (act === "jump") doJump(p1);
+      else if (act === "dash") tryMove(p1, "dash");
+      else if (act === "jump") tryMove(p1, "jump");
     };
     const up = () => {
       const p1 = fighters.find(f => f.isPlayer);
@@ -1377,8 +1682,8 @@
     if (tap(pad.light)) tryAttack(a, "light");
     if (tap(pad.heavy)) tryAttack(a, "heavy");
     if (tap(pad.ult)) tryAttack(a, "ult");
-    if (tap(pad.jump)) doJump(a);
-    if (tap(pad.dash)) doDash(a);
+    if (tap(pad.jump)) tryMove(a, "jump");
+    if (tap(pad.dash)) tryMove(a, "dash");
     if (down(pad.guard)) { startGuard(a); a.gpGuard = true; }
     else if (a.gpGuard) {
       a.gpGuard = false;
@@ -1406,9 +1711,9 @@
     document.getElementById("vs-overlay").classList.remove("open");
     roundTimer = 99; timerAcc = 0;
     document.getElementById("timer-val").textContent = "99";
-    winFocus = null; skillQueue = [];
+    winFocus = null;
     GIMMICK.reset();
-    for (const f of fighters) { clearStatus(f); MOTION.enter(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.guarding = false; f.lunge = 0; f.lungeAtk = null; f.bufT = 0; f.aiTele = 0; f.aiGuard = 0; f.aiChain = 0; f.aiPunish = false; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.homeX; f.facing = f.team === "A" ? 1 : -1; }
+    for (const f of fighters) { clearStatus(f); cancelSwing(f); f.blockLock = 0; f.contact = false; f.lastAct = null; f.guardWait = 0; MOTION.enter(f); f.winPose = false; f.state = "Idle"; f.hp = f.maxHp; f.stun = 0; f.guarding = false; f.lunge = 0; f.lungeAtk = null; f.bufT = 0; f.grabT = 0; f.holdVic = f.heldBy = null; f.aiTele = 0; f.aiGuard = 0; f.aiChain = 0; f.aiPunish = false; f.y = 0; f.vx = 0; f.vy = 0; f.x = f.homeX; f.facing = f.team === "A" ? 1 : -1; }
     if (net) net.hist.clear();
     snapCamera();
     phase = "Active"; AUDIO.sfx("Fight"); AUDIO.say("Fight"); showBanner(`ROUND ${p1Wins + p2Wins + 1}`, "FIGHT!", 1.1);
@@ -1418,7 +1723,7 @@
   function resolveRoundEnd(aWon, timeOver = false) {
     phase = "Over";
     AUDIO.say(timeOver ? "TimeOver" : "KO");
-    if (net && net.host) NET.send({ k: "end", win: aWon === null ? null : (aWon ? "A" : "B"), timeOver });
+    if (net && net.host) NET.send({ k: "end", win: aWon === null ? null : (aWon ? "A" : "B"), timeOver, st: fighters.map(f => [f.seat, STATS.of(f)]) });
     const bestOf3 = mode === "AI" || mode === "1v1" || (mode === "Online" && !net.team);
     if ((bestOf3 || aWon === null) && p1Wins < 2 && p2Wins < 2) {
       if (aWon === true) p1Wins += 1; else if (aWon === false) p2Wins += 1;
@@ -1446,23 +1751,154 @@
       awardCoins(15); AUDIO.sfx(mode === "1v1" ? "Victory" : "Defeat");
       showBanner(timeOver ? "TIME OVER · DEFEAT" : "DEFEAT", "참가 보상 +15 C", 2.4);
     }
-    startVictory(aWon ? "A" : "B");
+    startVictory(aWon ? "A" : "B", false);
     REPLAY.finish(aWon ? "win" : "lose");
-    endMatch(startLobby, 5200);
+    endMatch(() => playOutro({ outcome: aWon ? "win" : "lose", score: bestOf3 ? [p1Wins, p2Wins] : null, timeOver }), 2000);
   }
+
+  // ---- 경기 끝 승리 아웃트로 ------------------------------------------------
+  // 데이터는 STATS.result가 만들고 연출은 OUTRO가 한다. 여기서는 둘을 잇고 단추가 할 일을 정한다.
+  let rematchSkin = null, lastFoe = "";
+  function playOutro(x) {
+    const rank = window.RANKING && net && window.RANKING.getLocal(), me = fighters.find(f => f.isPlayer);
+    const result = STATS.result({ mode, stage: getStage().id, wave: waveNum, fighters, tier: rank && rank.wins + rank.losses > 0 ? { i: window.RANKING.tierIndex(rank.rating), rating: rank.rating } : null, ...x });
+    if (net) for (const p of [result.mvp, ...result.others]) if (!p.me && !p.ai) p.tag = "online";
+    REPLAY.end(); // 연출은 리플레이에 담지 않는다
+    releaseInputs();
+    const match = net && net.match, foe = fighters.find(f => f !== me && f.team !== me.team), m = mode;
+    const again = net ? match.room || !net.team || net.roster.every(p => !p.ai) : m === "AI" || m === "1v1";
+    const buttons = [{ id: "next", sub: net ? t("otNextOnline") : m === "Wave" ? t("otNextWave") : m === "2v2" ? "" : t("otNextFoe") }, { id: "exit" }];
+    if (match && match.room) buttons.shift(); // 친구 방에서는 새 상대를 찾지 않는다
+    if (again) buttons.unshift({ id: "again", sub: net ? "" : t("otAgainSame") });
+    const go = {
+      again: () => { rematchSkin = foe.skinId; startMode(m); rematchSkin = null; },
+      next: () => { if (!net) { startMode(m); return; } const size = net.team ? 4 : 2; startLobby(); openMatchmaking(size); },
+      exit: startLobby
+    };
+    OUTRO.play(result, { buttons, done: startLobby, pick(id) { if (id === "again" && net) voteRematch(); else OUTRO.leave(go[id]); } });
+    if (net && again) showVotes();
+  }
+
+  // 온라인 재대결: 사람이 모두 누르면 호스트가 같은 자리로 다시 시작시킨다
+  const humans = () => net.roster.filter(p => !p.ai).length;
+  function showVotes() {
+    if (!net || !net.finished) return;
+    const n = net.votes, all = humans();
+    if (net.gone) { OUTRO.button("again", { sub: t("otGone"), disabled: true, hold: 0 }); return; }
+    if (net.voted) OUTRO.button("again", { sub: `${t("otWaiting")} ${n}/${all}`, disabled: true, hold: 20 });
+    else OUTRO.button("again", { sub: n ? `${t("otAsked")} ${n}/${all}` : `0/${all}`, hold: n ? 12 : undefined, call: n > 0 });
+  }
+  function voteRematch() {
+    if (net.voted || net.gone) return;
+    net.voted = true;
+    if (net.host) countVote(net.seat); else { NET.send({ k: "again" }); net.votes += 1; showVotes(); }
+  }
+  function countVote(seat) {
+    net.voters.add(seat);
+    net.votes = net.voters.size;
+    if (net.votes < humans()) { NET.send({ k: "votes", n: net.votes }); showVotes(); return; }
+    NET.send({ k: "regame" });
+    startOnline(net.match);
+  }
+  function rematchOff() { // 한 명이라도 나가면 재대결은 할 수 없다
+    if (net.gone) return;
+    net.gone = true;
+    if (net.host) NET.send({ k: "votesoff" });
+    showVotes();
+  }
+
+  const outroDef = p => (p.monster ? MONSTERS[p.monster] : getFighterDef(p.skin));
+  OUTRO.init({
+    stage: id => STAGES.find(s => s.id === id) || STAGES[0], stageArt: id => stageArt[id], color: p => outroDef(p).vfx,
+    fx: p => { const pose = LINES.POSES[p.monster || p.skin] || LINES.POSES.MONSTER; return pose.fx; },
+    shake: () => save.screenShake !== false, flash: () => save.hitFlash !== false,
+    tierName: i => (window.RANKING && window.RANKING.tierName ? window.RANKING.tierName(i) : ""), tierColor: i => window.RANKING.TIERS[i].color,
+    // pose: ready 겨누기, strike 내지르기, pose 승리 자세, down 진 자세, rest 숨 고르기. life는 계속 흐르는 시간, since는 승리 자세를 잡은 뒤의 시간
+    art(p, pose, life, since) {
+      const def = outroDef(p), ext = def.ext && images[def.ext];
+      const cell = (c, r) => ({ img: images[def.sheet], sx: (def.type === "8frame" ? c : def.col) * 256, sy: r * 256, sw: 256, sh: 256 });
+      const extra = i => (ext && ext.complete && ext.naturalWidth ? { img: ext, sx: (i % 4) * 320, sy: (i >> 2) * 320, sw: 320, sh: 320 } : null);
+      if (pose === "down") return extra(MOTION.EXT.crouch) || cell(3, 1);
+      if (pose === "rest") return cell(Math.floor(life * 2.2) % 2, 0);
+      if (pose === "ready") return cell(1, 1);
+      if (pose === "strike") return cell(2, 1);
+      const proud = extra(MOTION.EXT.taunt);
+      if (proud) return proud;
+      const a = { skinId: p.skin, monsterKey: p.monster, state: "Victory", winT: since, facing: 1 }, v = victoryPose(a);
+      return Object.assign(getSpriteRect(a), { y: v.y, rot: v.rot });
+    }
+  });
+  // 시험용: 마을에서 F8을 누르면 가짜 결과로 연출을 본다. 누를 때마다 1:1 승리, 2:2 승리, 2:2 패배, 웨이브 순서로 바뀐다
+  let demoNo = 0;
+  function demoOutro(name) {
+    if (mode !== "Lobby" || OUTRO.isOpen()) return;
+    releaseInputs();
+    const key = name || STATS.DEMOS[demoNo++ % STATS.DEMOS.length], r = STATS.demo(key);
+    OUTRO.play(r, {
+      buttons: [...(key === "wave" ? [] : [{ id: "again", sub: r.mode === "2v2" ? "0/4" : t("otAgainSame") }]), { id: "next", sub: t("otDemo") }, { id: "exit" }], done: OUTRO.stop,
+      pick: id => OUTRO.leave(() => { OUTRO.stop(); if (id === "again") demoOutro(key); else if (id === "next") demoOutro(); })
+    });
+  }
+  window.demoOutro = demoOutro;
+  window.addEventListener("keydown", e => { if (e.code === "F8" && !e.repeat && !CONTROLS.used("F8") && !LOBBY.busy()) { e.preventDefault(); demoOutro(); } });
+
+  // ---- 판정 표시 (혼자 연습과 콤보 도전에서만) ---------------------------------
+  // 파랑 피격 박스, 노랑 선딜(곧 나올 공격 박스), 빨강 지금 맞는 공격 박스. 1P 머리 위에는 마지막 공격의 프레임을 적는다
+  const canShowBoxes = () => !!save.showBoxes && !net && !REPLAY.on && (mode === "Combo" || (mode === "Lobby" && LOBBY.training()));
+  let lastSwing = null;
+  function drawBoxes() {
+    const rect = ([x0, x1, y0, y1], color, fill) => {
+      ctx.strokeStyle = color; ctx.fillStyle = fill; ctx.lineWidth = 2;
+      ctx.fillRect(x0 - camX, -y1, x1 - x0, y1 - y0); ctx.strokeRect(x0 - camX, -y1, x1 - x0, y1 - y0);
+    };
+    for (const a of fighters) {
+      if (a.hp <= 0) continue;
+      rect(COMBAT.hurtbox(a), "#5FC8FF", a.invuln > 0 ? "rgba(255,255,255,0.25)" : "rgba(95,200,255,0.16)");
+      const sw = a.swing;
+      if (!sw) continue;
+      if (a.isPlayer) lastSwing = sw;
+      const t = sw.t - sw.from, s = sw.live ? sw.hits.find(q => q.begun && t <= q.until) : sw.hits[0];
+      if (s && !s.h.seek) rect(COMBAT.hitbox(a, sw.mv, s.h), sw.live ? "#FF4A4A" : "#FFD34A", sw.live ? "rgba(255,74,74,0.34)" : "rgba(255,211,74,0.14)");
+    }
+    const me = fighters.find(f => f.isPlayer);
+    if (!me || !lastSwing) return;
+    const { mv, startup, hits, kind } = lastSwing, last = Math.round(hits[hits.length - 1].h.at * COMBAT.FPS);
+    const rest = COMBAT.total(mv, last / COMBAT.FPS) - mv.startup - last - mv.active, sign = n => (n > 0 ? `+${n}` : String(n));
+    const gain = stun => stun - mv.active - rest;
+    if (me.atkCd > 0 && me.contact && COMBAT.CANCEL[me.lastAct].length) {
+      ctx.font = I18N.cf(17); ctx.textAlign = "center"; ctx.fillStyle = "#7CF29A"; ctx.fillText(t("boxCancel"), me.x - camX, -me.y - 278);
+    }
+    const text = t("boxInfo").replace("{0}", startup).replace("{1}", mv.active).replace("{2}", rest).replace("{3}", sign(gain(mv.hitstun)))
+      .replace("{4}", kind === "light" ? sign(gain(mv.blockstun)) : "GUARD BREAK");
+    ctx.font = I18N.cf(15); ctx.textAlign = "center";
+    const x = me.x - camX, y = -me.y - 250, w = ctx.measureText(text).width + 20;
+    ctx.fillStyle = "rgba(18,13,24,0.82)"; ctx.fillRect(x - w / 2, y - 18, w, 26);
+    ctx.fillStyle = "#ECF4E4"; ctx.fillText(text, x, y);
+  }
+  window.addEventListener("keydown", e => {
+    if (e.code !== "F7" || e.repeat || CONTROLS.used("F7") || !(mode === "Combo" || (mode === "Lobby" && LOBBY.training()))) return;
+    e.preventDefault(); save.showBoxes = !save.showBoxes; store.save(); AUDIO.sfx("Click");
+  });
 
   // Fixed-Timestep 60Hz Update
   function step(dt) {
     if (superFlash > 0) superFlash = Math.max(0, superFlash - dt);
-    if (hitstop > 0) { hitstop -= dt; FX.step(dt, dt * 0.35); return; } // 멈춘 순간에도 파편은 천천히 퍼진다
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
+    if (hitstop > 0) { // 멈춘 순간에도 파편은 천천히 퍼지고, 섬광과 흔들림은 잦아든다
+      hitstop -= dt; FX.step(dt, dt * 0.35);
+      if (!REPLAY.on) for (const a of fighters) {
+        a.flash = Math.max(0, a.flash - dt);
+        a.guardStart += dt; a.parryCd += dt; a.comboReset += dt; // 시계로 재는 시간도 함께 멈춘다
+      }
+      return;
+    }
     const simDt = slowMo > 0 ? dt * 0.25 : dt;
     FX.step(dt, simDt);
     if (slowMo > 0) slowMo = Math.max(0, slowMo - dt);
-    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (chromaFlash > 0) chromaFlash = Math.max(0, chromaFlash - dt);
 
     // Distant rooftop lightning flash
-    if (getStage().weather === "rain") {
+    if (getStage().weather === "rain" && mode !== "Lobby") {
       lightningCd -= dt;
       if (lightningCd <= 0 && !REPLAY.on) { lightningFlash = 0.22; lightningCd = 5 + Math.random() * 7; }
       if (lightningFlash > 0) lightningFlash = Math.max(0, lightningFlash - dt);
@@ -1480,6 +1916,7 @@
       bannerTimer -= dt;
       if (bannerTimer <= 0) document.getElementById("center-banner").style.display = "none";
     }
+    STATS.tick(dt);
     if (comboTimer > 0) {
       comboTimer -= dt;
       if (comboTimer <= 0) { comboCount = 0; document.getElementById("combo-box").style.display = "none"; }
@@ -1518,10 +1955,12 @@
 
     if (net) netTick();
 
-    stepSkillQueue(simDt);
+    stepSwings(simDt);
+    stepThrows(simDt);
     GIMMICK.step(simDt);
     COMBO.tick(simDt);
     STORY.tick(simDt);
+    LOBBY.tick(simDt);
 
     // Update Actors
     const p1 = fighters.find(f => f.isPlayer);
@@ -1531,6 +1970,8 @@
       a.dashCd = Math.max(0, a.dashCd - simDt);
       a.invuln = Math.max(0, a.invuln - simDt);
       a.stun = Math.max(0, a.stun - simDt);
+      a.blockLock = Math.max(0, a.blockLock - simDt);
+      a.poise = Math.max(0, a.poise - simDt);
       a.flash = Math.max(0, a.flash - simDt);
       stepStatus(a, simDt);
       a.squashX += (1 - a.squashX) * 0.22;
@@ -1550,12 +1991,9 @@
           ? (held("p1", "right") || touchActs.right ? 1 : 0) - (held("p1", "left") || touchActs.left ? 1 : 0)
           : (held("p2", "right") ? 1 : 0) - (held("p2", "left") ? 1 : 0);
         const gpX = pollGamepad(a, a.isPlayer ? 0 : 1); if (gpX !== 0) mx = gpX;
-        if (a.isPlayer) mx = COMBO.steer(mx);
+        if (a.isPlayer) mx = LOBBY.steer(COMBO.steer(mx));
         a.mx = mx;
-        if (a.bufT > 0) {
-          a.bufT -= simDt;
-          if (a.stun <= 0 && a.atkCd <= 0) tryAttack(a, a.bufKind);
-        }
+        stepBuffer(a, simDt);
       }
 
       if (a.lunge > 0 && a.stun <= 0) {
@@ -1563,11 +2001,14 @@
         if (Math.random() < 0.6) pushAfterimage(a);
         if (a.lungeAtk) {
           const touching = fighters.some(f => f.team !== a.team && f.hp > 0 && (f.x - a.x) * a.facing > 0 && Math.abs(f.x - a.x) < 80);
-          if (touching || a.lunge <= 0) { const k = a.lungeAtk; a.lungeAtk = null; a.lunge = 0; a.vx *= 0.3; performAttack(a, k); }
+          if (touching || a.lunge <= 0) { const k = a.lungeAtk; a.lungeAtk = null; a.lunge = 0; a.vx *= 0.3; performAttack(a, k, true); }
         }
       } else if (a.dashTimer > 0) {
         a.dashTimer -= simDt;
         if (Math.random() < 0.72) pushAfterimage(a);
+      } else if (a.grabT > 0 || a.holdVic) {
+        a.vx = a.grabT > 0 ? a.facing * 170 : 0;
+        if (a.isPlayer && net) net.mx = a.mx;
       } else if (a.stun <= 0 && phase === "Active") {
         if (a.isPlayer) {
           const mx = a.mx;
@@ -1578,7 +2019,7 @@
           else {
             a.vx = mx * MOVE_SPD * swingSlow(a);
             if (mx !== 0) {
-              a.facing = mx > 0 ? 1 : -1;
+              if (!a.swing) a.facing = mx > 0 ? 1 : -1; // 공격이 나가는 동안에는 돌아서지 않는다
               if (tutActive && tutStep === 0 && !tutMoved) {
                 tutMoved = true;
                 updateTutorialUI();
@@ -1590,28 +2031,29 @@
           if (a.guarding) a.vx *= 0.7;
           else {
             a.vx = a.mx * MOVE_SPD * swingSlow(a);
-            if (a.mx !== 0) a.facing = a.mx > 0 ? 1 : -1;
+            if (a.mx !== 0 && !a.swing) a.facing = a.mx > 0 ? 1 : -1;
           }
         } else if (a.isRemote) {
           stepRemote(a);
-        } else if (!a.isDummy && !a.npc && !GIMMICK.steerAI(a)) {
+        } else if (!a.isDummy && !a.npc && (a.leapT > 0 || !GIMMICK.steerAI(a))) {
+          const facing = a.facing, swing = a.swing;
           updateAI(a, simDt);
+          if (swing && a.swing === swing) a.facing = facing;
         }
         if (a.slow > 0) a.vx *= 0.55;
       } else {
         a.aiCd -= simDt;
-        a.vx *= 0.84;
+        const K = COMBAT.KNOCKBACK, ticks = simDt * COMBAT.FPS;
+        a.vx *= Math.pow(a.kbT > 0 ? K.burstDrag : (a.y > 4 ? K.air : K.ground), ticks);
+        a.kbT = Math.max(0, a.kbT - ticks);
       }
 
       // Gravity & 360° Somersault
-      a.vy -= GRAVITY * simDt;
-      a.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x + (a.vx + GIMMICK.drift(a)) * simDt));
+      a.vy -= GRAVITY * (a.stun > 0 && a.y > 0 && a.state === "Hurt" ? COMBAT.juggleGravity(a.chainN) : 1) * simDt;
+      a.x = Math.max(-edgeX(), Math.min(edgeX(), a.x + (a.vx + GIMMICK.drift(a)) * simDt));
       a.y += a.vy * simDt;
 
-      if (a.somersault > 0) {
-        a.somersault += simDt / 0.40;
-        if (a.somersault >= 1) a.somersault = 0;
-      }
+      a.somersault = MOTION.flip(a.somersault, simDt);
 
       if (a.y <= GROUND_Y) {
         if (a.jumpsUsed > 0) {
@@ -1637,6 +2079,7 @@
         spawnVictoryFX(a, victoryPose(a).fx);
       } else if (a.winPose && a.y <= 4 && slowMo <= 0) { a.state = "Victory"; a.stateTime = 0; a.winT = 0; a.stun = 0; a.somersault = 0; }
       else if (a.stun > 0) a.state = "Hurt";
+      else if (inWindup(a)) { /* keep */ }
       else if ((a.state === "Attack" || a.state === "Ultimate") && a.stateTime < 0.28) { /* keep */ }
       else if (a.y > 4) a.state = "Jump";
       else if (Math.abs(a.vx) > 25) { if (a.state !== "Walk") { a.state = "Walk"; a.stateTime = 0; } }
@@ -1648,8 +2091,9 @@
       MOTION.step(a, simDt, phase === "Active" && !calm, motionEvent);
     }
 
-    separateBodies();
+    if (mode !== "Lobby" || LOBBY.training()) separateBodies(); // 마을에서는 샌드백 앞을 지나다닐 수 있다
     faceDuelOpponent();
+    stepTutorialHint();
 
     // Power-Up Drop Collection
     for (let i = drops.length - 1; i >= 0; i--) {
@@ -1686,6 +2130,7 @@
       const p = particles[i]; p.x += p.vx * simDt; p.y += p.vy * simDt; p.vy -= 520 * simDt; p.life -= simDt;
       if (p.life <= 0) particles.splice(i, 1);
     }
+    if (particles.length > VISUAL.maxParticles) particles.splice(0, particles.length - VISUAL.maxParticles);
     for (let i = popups.length - 1; i >= 0; i--) {
       const p = popups[i]; p.y += p.vy * simDt; p.life -= simDt;
       if (p.life <= 0) popups.splice(i, 1);
@@ -1737,15 +2182,16 @@
           phase = "Over";
           AUDIO.sfx("Defeat"); AUDIO.say("KO"); AUDIO.say("YouLose");
           showBanner("GAME OVER", tx("도달 WAVE {0}", waveNum), 2.4);
-          startVictory("B");
+          startVictory("B", false);
           REPLAY.finish("lose");
-          endMatch(startLobby, 4800);
+          endMatch(() => playOutro({ outcome: "end", record: newBest }), 2300);
         } else if (aliveB.length === 0) {
           const reward = waveNum * 25;
           const beatHidden = waveNum % HIDDEN_WAVE === 0;
           if (!beatHidden) awardCoins(reward);
           if (waveNum > save.stats.bestWave) {
             save.stats.bestWave = waveNum;
+            newBest = true;
             store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); });
             store.save();
           }
@@ -1753,7 +2199,7 @@
           else nextWave(`+${reward} C`);
         }
       } else if ((aliveA.length === 0 || aliveB.length === 0) && (!net || net.host)) {
-        resolveRoundEnd(aliveA.length > 0, false);
+        resolveRoundEnd(aliveA.length || aliveB.length ? aliveA.length > 0 : null, false); // 함께 쓰러지면 무승부로 다시 한다
       }
     }
 
@@ -1762,20 +2208,28 @@
   function stepView(p1) {
     // Dynamic 2-Fighter Auto-Camera & HUD Bars
     if (p1) {
-      let focusX = p1.x * 0.65;
+      const C = VISUAL.camera, maxZoom = canvas.height < 480 ? C.shortMax : C.max;
+      let focusX = p1.x * 0.65, smooth = C.smooth;
       let targetZoom = 1.0;
       const viewMode = REPLAY.view || mode, teamFight = viewMode === "2v2" || mode === "Story" || (net && net.team);
       const foe = (teamFight && nearestFoe(p1, 1e9)) || fighters.find(f => f !== p1 && f.hp > 0);
       if (foe && !foe.npc && (viewMode !== "Wave" || foe.hidden)) {
         focusX = (p1.x + foe.x) * 0.5;
         const dist = Math.abs(p1.x - foe.x);
-        targetZoom = dist < 240 ? 1.06 : (dist > 540 ? 0.90 : 1.0);
+        // 거리가 조금 흔들리는 동안에는 줌을 바꾸지 않는다
+        if (Math.abs(dist - camDist) > C.deadzone) camDist = dist + Math.sign(camDist - dist) * C.deadzone;
+        const u = Math.max(0, Math.min(1, (camDist - C.near) / (C.far - C.near)));
+        targetZoom = maxZoom + (C.min - maxZoom) * u * u * (3 - 2 * u);
+        // 좁은 휴대폰에서는 두 파이터가 함께 보일 때까지 더 줄인다
+        const fit = Math.max(C.floor, canvas.width / ((dist + C.margin * 2) * screenScale(canvas.width, canvas.height)));
+        if (fit < targetZoom) { targetZoom = fit; if (camZoom > fit) smooth = 0.15; }
       }
       if (winFocus) { focusX = winFocus.x; targetZoom = canvas.height < 480 ? 1.0 : 1.22; }
       if (slowMo > 0) targetZoom = 1.18;
       if (superFlash > 0) targetZoom = 1.12;
-      camX += (focusX - camX) * 0.12;
-      camZoom += (targetZoom - camZoom) * 0.12;
+      if (mode === "Lobby") camX += (LOBBY.focus(p1) - camX) * 0.06;
+      else camX += (focusX - camX) * 0.12;
+      camZoom += (targetZoom - camZoom) * smooth;
 
       const ultPct = Math.round(p1.ult);
       document.getElementById("ult-fill").style.width = `${ultPct}%`;
@@ -1793,6 +2247,7 @@
       document.getElementById("p1-hp").classList.toggle("low", p1.hp > 0 && p1.hp / p1.maxHp <= 0.25);
 
       drawFace("p1-face", p1);
+      if (mode === "Lobby") drawFace("me-face", p1);
 
       const opp = fighters.find(f => f.team === "B" && !f.isDummy && f.hp > 0) || fighters.find(f => f.team === "B" && !f.isDummy);
       if (opp) {
@@ -1810,22 +2265,23 @@
     }
   }
 
-  // Attacking on the ground costs some walk speed so swings don't slide
+  // 공격이 끝날 때까지는 천천히 걷는다. 헛친 공격의 빈틈을 걸어서 빠져나가지 못하게 한다
   function swingSlow(a) {
-    return a.y <= 4 && (a.state === "Attack" || a.state === "Ultimate") && a.stateTime < 0.18 ? 0.45 : 1;
+    return a.y <= 4 && a.atkCd > 0 ? 0.45 : 1;
   }
 
-  // Soft body collision: fighters no longer stand inside each other
+  // 걷거나 밀려나는 동안에는 서로 지나갈 수 있고, 둘 다 멈춰 겹쳐 있을 때만 살며시 벌어진다
+  const passing = a => Math.abs(a.vx) > 40 || a.y > 4;
   function separateBodies() {
     for (let i = 0; i < fighters.length; i++) {
       for (let j = i + 1; j < fighters.length; j++) {
         const a = fighters[i], b = fighters[j];
         if (a.hp <= 0 || b.hp <= 0 || a.isDummy || b.isDummy || a.npc || b.npc) continue;
-        if (a.dashTimer > 0 || b.dashTimer > 0 || Math.abs(a.y - b.y) > 60) continue;
+        if (a.dashTimer > 0 || b.dashTimer > 0 || a.holdVic || b.holdVic || passing(a) || passing(b)) continue;
         const minD = (a.team === b.team ? 56 : 48) * Math.max(a.scale, b.scale);
         const dx = b.x - a.x, overlap = minD - Math.abs(dx);
         if (overlap <= 0) continue;
-        const dir = dx >= 0 ? 1 : -1, push = Math.min(overlap * 0.5, 5);
+        const dir = dx >= 0 ? 1 : -1, push = Math.min(overlap * 0.5, 2);
         const wa = a.isBoss ? 0 : (b.isBoss ? 2 : 1), wb = b.isBoss ? 0 : (a.isBoss ? 2 : 1);
         a.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, a.x - dir * push * wa));
         b.x = Math.max(STAGE_MIN_X, Math.min(STAGE_MAX_X, b.x + dir * push * wb));
@@ -1839,19 +2295,35 @@
     fighters.forEach((a, i) => {
       const foe = fighters[1 - i];
       if (!(a.isPlayer || a.isP2Local) || a.hp <= 0 || foe.hp <= 0) return;
-      if (a.mx !== 0 || a.y > 4 || a.stun > 0 || a.dashTimer > 0 || a.lunge > 0 || a.state === "Attack" || a.state === "Ultimate") return;
+      if (a.mx !== 0 || a.y > 4 || a.stun > 0 || a.dashTimer > 0 || a.lunge > 0 || a.swing || a.state === "Attack" || a.state === "Ultimate") return;
       if (Math.abs(foe.x - a.x) > 8) a.facing = foe.x > a.x ? 1 : -1;
     });
   }
 
   // mult 이동 속도와 보스 주기, cd 공격 간격(작을수록 자주), dmg AI의 데미지 배율, react/counter 맞은 직후 막거나 되받아칠 확률,
-  // punish 상대가 굳었거나 계속 막고 있을 때 바로 알맞게 공격할 확률
+  // punish 상대가 굳었거나 계속 막고 있을 때 바로 알맞게 공격할 확률, grab 막고 있는 상대를 강공격 대신 잡을 확률, tech 잡기를 풀 확률
+  // rush 대시로 파고들어 치는 빈도(초당), anti 뛰어드는 상대를 올려칠 확률, finish 연타를 강공격으로 끝낼 확률, link 연타 간격(초, 앞 공격의 후딜보다 짧으면 후딜이 끝나자마자 이어진다),
+  // whiff 빗나간 강공격을 벌할 확률, cancel 맞힌 공격을 더 센 공격으로 캔슬할 확률, boss 보스의 공격 주기, warn 보스 경고 시간(초), mob 골렘과 고블린의 데미지 배율
   const AI_LEVELS = {
-    easy:   { mult: 0.84, cd: 1.10, dmg: 1.0,  tele: 0.30, guard: 0.10, heavy: 0.15, chain: 0.2,  dash: 0.4, react: 0.24, counter: 0.14, punish: 0.15, jump: 0.15, ultTele: 0.46, parry: 0,    crowd: 1 },
-    normal: { mult: 1.06, cd: 0.66, dmg: 1.12, tele: 0.22, guard: 0.20, heavy: 0.22, chain: 0.6,  dash: 1.0, react: 0.50, counter: 0.30, punish: 0.5,  jump: 0.30, ultTele: 0.34, parry: 0.1,  crowd: 2 },
-    hard:   { mult: 1.28, cd: 0.56, dmg: 1.16, tele: 0.16, guard: 0.26, heavy: 0.28, chain: 0.85, dash: 1.8, react: 0.62, counter: 0.32, punish: 0.85, jump: 0.45, ultTele: 0.26, parry: 0.35, crowd: 3 }
+    easy:   { mult: 0.90, cd: 1.00, dmg: 1.0,  tele: 0.28, guard: 0.12, heavy: 0.16, chain: 0.3,  dash: 0.5, react: 0.28, counter: 0.16, punish: 0.25, jump: 0.15, ultTele: 0.44, parry: 0,    grab: 0.08, tech: 0.10, crowd: 1, rush: 0.15, anti: 0.1,  finish: 0.1,  link: 0.27, whiff: 0.1,  boss: 0.85, warn: 0.68, mob: 0.95, cancel: 0 },
+    normal: { mult: 1.12, cd: 0.52, dmg: 1.18, tele: 0.17, guard: 0.20, heavy: 0.24, chain: 0.75, dash: 1.4, react: 0.46, counter: 0.46, punish: 0.6,  jump: 0.30, ultTele: 0.32, parry: 0.22, grab: 0.35, tech: 0.30, crowd: 2, rush: 0.8,  anti: 0.4,  finish: 0.35, link: 0.23, whiff: 0.2, boss: 0.90, warn: 0.64, mob: 0.92, cancel: 0.06 },
+    hard:   { mult: 1.30, cd: 0.38, dmg: 1.28, tele: 0.12, guard: 0.26, heavy: 0.28, chain: 0.9,  dash: 2.2, react: 0.50, counter: 0.48, punish: 0.95,  jump: 0.45, ultTele: 0.25, parry: 0.45, grab: 0.45, tech: 0.55, crowd: 3, rush: 1.6,  anti: 0.75, finish: 0.6,  link: 0.23, whiff: 0.8,  boss: 1.25, warn: 0.51, mob: 1.1, cancel: 0.5 }
   };
+  // AI는 선딜만큼 먼저 움직인다. 예고부터 맞기까지의 시간(tele, warn)이 난이도 표의 값과 같게 유지된다
+  const AI_LEAD = { Light: COMBAT.sec(COMBAT.MOVES.light1.startup), Heavy: COMBAT.sec(COMBAT.MOVES.heavy.startup), Slam: COMBAT.sec(COMBAT.MOVES.heavy.startup), Ult: COMBAT.sec(COMBAT.MOVES.ult.startup) };
+  const aiLead = pat => AI_LEAD[pat] || 0;
   const aiLevel = () => AI_LEVELS[save.aiDifficulty] || AI_LEVELS.normal;
+
+  // 스토리는 뒤로 갈수록 상대의 체력과 데미지가 오른다 (주인공도 동료가 늘면 체력이 오른다).
+  // [임무마다 오르는 체력, 데미지, 보스 체력 배율, 일식 마왕 체력 배율]
+  const STORY_RAMP = { easy: [0.015, 0, 1.05, 1], normal: [0.02, 0.008, 1.2, 1.12], hard: [0.022, 0.01, 1.3, 1.2] };
+  function storyFoe(o) {
+    if (o.team !== "B") return o;
+    const [hp, pow, boss, last] = STORY_RAMP[save.aiDifficulty] || STORY_RAMP.normal, max = o.maxHp || 100;
+    if (o.hidden) return { ...o, maxHp: Math.round(max * last) };
+    const n = Math.min(14, (save.story && save.story.q) || 0);
+    return { ...o, maxHp: Math.round(max * (1 + hp * n) * (o.isBoss ? boss : 1)), pow: 1 + pow * n };
+  }
 
   // Hidden Boss AI: every attack is telegraphed and locks its direction when the warning appears.
   // Phase 1: Slam / Charge / Blink. Phase 2 (50% HP): adds an arena-wide Nova to jump over and a Super.
@@ -1864,7 +2336,7 @@
       a.enraged = true;
       a.aiTele = 0; a.aiPat = null; a.chargeT = 0; a.aiCd = 1.1; a.patIdx = 0; a.invuln = 1.0; a.vx = 0;
       telegraphs = [];
-      superFlash = 0.30; shakeTime = save.screenShake === false ? 0 : 0.4; shakeMag = 14;
+      superFlash = 0.30; shake(16, 0, 0, 0.4);
       AUDIO.sfx("BossRoar");
       ringFX.push({ x: a.x, y: 90, r: 20, maxR: 320, color: "#B67CFF", life: 0.5, max: 0.5 });
       spawnParticles(a.x, 100, "#B67CFF", 34, 460);
@@ -1876,13 +2348,14 @@
       a.chargeT -= dt;
       a.vx = a.facing * 900;
       pushAfterimage(a);
-      if (Math.abs(foe.x - a.x) < 84 && foe.y <= 60) { a.chargeT = 0; a.vx = 0; performAttack(a, "heavy"); }
+      if (Math.abs(foe.x - a.x) < 84 && foe.y <= 60) { a.chargeT = 0; a.vx = 0; performAttack(a, "heavy", true); }
       return;
     }
 
     if (a.aiTele > 0) {
       a.vx = 0; a.aiTele -= dt;
-      if (a.aiTele > 0) return;
+      if (a.aiTele > aiLead(a.aiPat)) return;
+      a.aiTele = 0;
       const pat = a.aiPat; a.aiPat = null;
       if (pat === "Slam") performAttack(a, "heavy");
       else if (pat === "Ult") performAttack(a, "ult");
@@ -1892,11 +2365,11 @@
         spawnParticles(a.x, 90, "#B67CFF", 20, 320);
         pushAfterimage(a);
         a.x = a.blinkX; a.facing = foe.x >= a.x ? 1 : -1; a.invuln = 0.12;
-        performAttack(a, "heavy");
+        performAttack(a, "heavy", true);
       } else if (pat === "Nova") {
         AUDIO.sfx("Explosion");
         a.state = "Ultimate"; a.stateTime = 0;
-        shakeTime = save.screenShake === false ? 0 : 0.35; shakeMag = 15;
+        shake(17, 0, 0, 0.35);
         for (let i = -5; i <= 5; i++) ringFX.push({ x: i * 100, y: 12, r: 8, maxR: 88, color: "#B67CFF", life: 0.32, max: 0.32 });
         for (const vic of fighters) {
           if (vic.team === a.team || vic.hp <= 0 || vic.invuln > 0 || vic.y > 46) continue;
@@ -1929,6 +2402,129 @@
     AUDIO.sfx("BossWarn");
   }
 
+  const CHAIN_REACH = 420;
+  // 화염 오니: 내려치기, 돌진, 뛰어올라 덮치기. 체력이 절반 아래면 불기둥과 필살기가 더해지고 내려치기를 두 번 한다.
+  // 심연의 선장: 닻 내려치기, 멀리서 끌어당기는 닻 사슬(점프로 피함), 돌진. 체력이 절반 아래면 파도와 포격을 부른다.
+  const BOSSES = {
+    EnemyBoss: {
+      color: "#FF6A2A", rage: "onRage", speed: 185, dash: 640, zoneFx: "pillar", burn: 1.5,
+      cycle: ["Slam", "Charge", "Leap"], rageCycle: ["Flame", "Slam", "Leap", "Charge"]
+    },
+    AbyssCaptain: {
+      color: "#4FE0D0", rage: "acRage", speed: 175, dash: 640, zoneFx: "splash", burn: 0,
+      cycle: ["Slam", "Chain", "Charge"], rageCycle: ["Wave", "Chain", "Cannon", "Slam", "Charge"]
+    }
+  };
+  const BOSS_REACH = { Slam: 112, Chain: CHAIN_REACH - 30, Charge: 270, Leap: 430, Ult: 230, Flame: 9999, Cannon: 9999, Wave: 9999 };
+  const LEAP_TIME = 0.5, ZONE_W = 104;
+  const clampX = x => Math.max(STAGE_MIN_X + 20, Math.min(STAGE_MAX_X - 20, x));
+
+  // 바닥의 표시된 자리를 한꺼번에 때린다. 벗어나거나 막거나 뛰어넘어 피한다.
+  function bossBlast(a, def, xs, w, dmg, maxY) {
+    for (const vic of fighters) {
+      if (vic.team === a.team || vic.hp <= 0 || vic.invuln > 0 || vic.y > maxY) continue;
+      const hit = xs.find(x => Math.abs(vic.x - x) <= w / 2);
+      if (hit === undefined) continue;
+      resolveHit(a, vic, { dmg: Math.round(dmg * damagePower(a)), kbX: 260, kbY: 360, breaksGuard: false, hitSt: 0.06, sh: 12, kind: "heavy", vfxCol: def.color, burn: def.burn });
+    }
+  }
+  function bossRelease(a, def, pat, foe) {
+    if (pat === "Slam") performAttack(a, "heavy");
+    else if (pat === "Ult") performAttack(a, "ult");
+    else if (pat === "Charge") { a.vx = a.facing * def.dash; a.lunge = 0.22; a.lungeAtk = "heavy"; AUDIO.sfx("Dash"); }
+    else if (pat === "Leap") { a.leapT = LEAP_TIME; a.vy = GRAVITY * LEAP_TIME / 2; a.leapV = (a.blinkX - a.x) / LEAP_TIME; AUDIO.sfx("Jump"); }
+    else if (pat === "Wave") { a.state = "Ultimate"; a.stateTime = 0; if (!GIMMICK.state()) GIMMICK.start(); }
+    else if (pat === "Chain") {
+      a.state = "Attack"; a.stateTime = 0; a.move = "heavy"; MOTION.swing(a);
+      AUDIO.sfx("Clash");
+      beams.push({ x: a.x + a.facing * 50, y: 40, dir: a.facing, len: CHAIN_REACH - 50, color: "#4FE0D0", life: 0.34, max: 0.34, kind: "chain" });
+      for (const vic of fighters) {
+        const dx = (vic.x - a.x) * a.facing;
+        if (vic.team === a.team || vic.hp <= 0 || vic.invuln > 0 || vic.y > 46 || dx < -26 || dx > CHAIN_REACH) continue;
+        resolveHit(a, vic, { dmg: Math.round(15 * damagePower(a)), kbX: Math.round((78 - dx) * 9.6), kbY: 120, breaksGuard: false, hitSt: 0.06, sh: 10, kind: "heavy", vfxCol: "#4FE0D0" });
+      }
+      a.aiCd = Math.min(a.aiCd, 0.3);
+    } else if (a.zones) { // Flame, Cannon
+      a.state = "Ultimate"; a.stateTime = 0;
+      AUDIO.sfx("Explosion");
+      shake(13, 0, 1, 0.25);
+      for (const x of a.zones) {
+        beams.push({ x, y: 0, dir: 1, color: def.color, life: 0.42, max: 0.42, kind: def.zoneFx, n: 2 });
+        spawnParticles(x, 20, def.color, 8, 320);
+      }
+      bossBlast(a, def, a.zones, ZONE_W, 18, 90);
+      a.zones = null;
+    }
+  }
+  function bossWarn(a, foe, pat, dur) {
+    const dir = a.facing, mark = (x, w, label) => telegraphs.push({ x, w, label: label ? LINES.ui("tg" + pat) : "", overhead: true, t: 0, dur });
+    a.vx = 0; a.aiPat = pat; a.aiTele = dur;
+    if (pat === "Leap") { // 경고는 내려앉는 순간까지 이어진다
+      a.blinkX = clampX(foe.x); a.aiTele = dur * 0.7; dur = a.aiTele + LEAP_TIME;
+      mark(a.blinkX, 200, true);
+    } else if (pat === "Flame" || pat === "Cannon") {
+      // 상대가 선 자리와 그 양옆. 사이의 틈이나 바깥으로 피할 수 있다
+      const gap = ZONE_W + 74;
+      a.zones = [0, -1, 1].map(i => foe.x + i * gap).filter(x => Math.abs(x) <= STAGE_MAX_X + ZONE_W / 2);
+      a.zones.forEach((x, i) => mark(x, ZONE_W, i === 0));
+    } else {
+      const [off, w] = { Slam: [50, 150], Chain: [CHAIN_REACH / 2, CHAIN_REACH], Charge: [130, 270], Ult: [125, 300], Wave: [0, 130] }[pat];
+      mark(a.x + dir * off, w, true);
+    }
+    AUDIO.sfx("BossWarn");
+  }
+  function updateBoss(a, def, foe, dist, dt) {
+    const lv = aiLevel(), pace = lv.boss * (a.enraged ? 1.15 : 1);
+    const dir = foe.x >= a.x ? 1 : -1;
+    if (a.leapT > 0) {
+      a.leapT -= dt; a.vx = a.leapV; a.facing = a.leapV >= 0 ? 1 : -1;
+      pushAfterimage(a);
+      if (a.leapT > 0) return;
+      a.y = 0; a.vy = 0; a.vx = 0; a.state = "Attack"; a.stateTime = 0; a.squashX = 1.25; a.squashY = 0.78;
+      AUDIO.sfx("BodyFall"); AUDIO.sfx("Explosion");
+      shake(15, 0, 1, 0.28);
+      ringFX.push({ x: a.x, y: 12, r: 14, maxR: 150, color: def.color, life: 0.3, max: 0.3 });
+      spawnParticles(a.x, 8, def.color, 22, 380);
+      bossBlast(a, def, [a.x], 200, 20, 46);
+      return;
+    }
+    if (!a.enraged && a.hp <= a.maxHp * 0.5) {
+      a.enraged = true; a.aiTele = 0; a.aiPat = null; a.again = false; a.zones = null; a.aiCd = 0.7; a.patIdx = 0; a.invuln = 0.8; a.vx = 0;
+      telegraphs = [];
+      shake(14, 0, 0, 0.35);
+      AUDIO.sfx("BossRoar");
+      ringFX.push({ x: a.x, y: 90, r: 20, maxR: 300, color: def.color, life: 0.5, max: 0.5 });
+      spawnParticles(a.x, 100, def.color, 30, 440);
+      showBanner("PHASE 2", LINES.ui(def.rage), 1.9);
+      return;
+    }
+    if (a.aiTele > 0) {
+      a.vx = 0; a.aiTele -= dt;
+      if (a.aiTele > aiLead(a.aiPat)) return;
+      a.aiTele = 0;
+      const pat = a.aiPat; a.aiPat = null;
+      bossRelease(a, def, pat, foe);
+      // 화가 나면 내려치기를 이어서 한 번 더 한다. 패링당하면 이어지지 않는다
+      if (pat === "Slam" && a.enraged && !a.again && a.stun <= 0) a.again = true;
+      else a.again = false;
+      return;
+    }
+    a.facing = dir;
+    if (a.again) {
+      if (a.atkCd > 0) { a.vx = dist > 96 ? dir * def.speed : 0; return; }
+      bossWarn(a, foe, "Slam", lv.warn * 0.8);
+      return;
+    }
+    a.aiCd -= dt;
+    const cycle = a.enraged ? def.rageCycle : def.cycle;
+    const next = a.enraged && a.monsterKey === "EnemyBoss" && a.ult >= 100 ? "Ult" : cycle[a.patIdx % cycle.length];
+    a.vx = dist > 96 ? dir * def.speed * pace : 0;
+    if (a.aiCd > 0 || a.atkCd > 0 || dist > BOSS_REACH[next]) return;
+    if (next !== "Ult") a.patIdx += 1;
+    a.aiCd = 0.8 / pace;
+    bossWarn(a, foe, next, lv.warn * ({ Chain: 1.2, Flame: 1.35, Cannon: 1.35, Ult: 1.3 }[next] || 1));
+  }
+
   function updateAI(a, dt) {
     let best = null, bestD = 1e9;
     for (const f of fighters) {
@@ -1937,9 +2533,17 @@
       if (d < bestD) { bestD = d; best = f; }
     }
     if (!best) { a.vx = 0; a.guarding = false; return; }
+    if (inWindup(a)) { a.vx = 0; a.aiCd -= dt; if (a.aiTele > 0) a.aiTele -= dt; return; } // 선딜 동안에는 따라가거나 돌아서지 않는다
     if (a.hidden) { updateHiddenBoss(a, best, bestD, dt); return; }
+    if (a.isBoss && BOSSES[a.monsterKey]) { updateBoss(a, BOSSES[a.monsterKey], best, bestD, dt); return; }
     const lv = aiLevel();
     const isFighter = !a.monsterKey;
+    // 맞힌 공격을 한 번만 보고 더 센 공격으로 이을지 정한다
+    if (isFighter && a.contact && a.atkCd > 0 && !a.aiLinked) {
+      a.aiLinked = true;
+      const next = a.ult >= 100 && canCancel(a, "ult") ? "ult" : (canCancel(a, "heavy") ? "heavy" : null);
+      if (next && Math.random() < lv.cancel) { a.aiTele = 0; a.aiPat = null; a.aiChain = 0; performAttack(a, next); return; }
+    }
 
     if (a.aiGuard > 0) {
       a.aiGuard = a.guarding ? a.aiGuard - dt : 0;
@@ -1951,32 +2555,40 @@
     if (a.aiReact) {
       a.aiReact = false;
       const roll = isFighter ? Math.random() : 1;
-      if (roll < lv.react) {
+      // 연달아 맞을수록 더 잘 막는다
+      const block = Math.min(0.75, lv.react * (1 + (a.aiHits - 1) * 0.2));
+      if (roll < block) {
+        a.aiHits = 0;
         a.guarding = true; a.aiGuard = 0.35 + Math.random() * 0.3; a.aiCd = 0;
         a.guardStart = performance.now() / 1000 - (Math.random() < lv.parry ? 0 : 1);
         return;
       }
-      if (roll < lv.react + lv.counter && bestD < 110) { a.facing = best.x >= a.x ? 1 : -1; performAttack(a, "light"); a.aiCd = 0.3; return; }
+      if (roll < block + lv.counter && bestD < 110) { a.facing = best.x >= a.x ? 1 : -1; performAttack(a, "light"); a.aiCd = 0.3; return; }
     }
-    // A boss commits to the direction its floor warning shows
-    if (!(a.isBoss && a.aiTele > 0)) a.facing = best.x >= a.x ? 1 : -1;
+    a.facing = best.x >= a.x ? 1 : -1;
 
     if (a.aiTele > 0) {
       a.vx = 0; a.aiTele -= dt;
-      if (a.aiTele <= 0) {
+      if (a.aiTele <= aiLead(a.aiPat || "Light")) {
+        a.aiTele = 0;
         const pat = a.aiPat;
         a.aiPat = null;
-        if (pat === "Charge") { a.vx = a.facing * 520; a.lunge = 0.16; a.lungeAtk = "heavy"; }
+        if (pat === "Pounce") { a.vx = a.facing * 680; a.lunge = 0.24; a.lungeAtk = "light"; AUDIO.sfx("Dash"); }
         else if (pat === "Ult") performAttack(a, "ult");
+        else if (pat === "Throw") performThrow(a);
         else {
-          performAttack(a, pat === "Slam" || pat === "Heavy" ? "heavy" : "light");
-          if (a.aiChain > 0 && bestD < 130) { a.aiChain -= 1; a.aiTele = 0.25; }
+          performAttack(a, pat === "Heavy" ? "heavy" : "light");
+          if (a.aiChain > 0 && bestD < 130 && a.stun <= 0) {
+            a.aiChain -= 1;
+            if (isFighter && a.aiChain === 0 && Math.random() < lv.finish) a.aiPat = "Heavy";
+            a.aiTele = Math.max(isFighter ? lv.link : 0.25, a.atkCd + 0.01) + aiLead(a.aiPat || "Light"); // 앞 공격의 후딜이 끝나자마자 이어진다
+          } else if (a.monsterKey === "EnemyRusher") a.aiBack = 0.22; // 치고 빠진다
         }
       }
       return;
     }
 
-    const spdBase = a.monsterKey === "EnemyRusher" ? 275 : (a.isBoss ? 180 : 225);
+    const spdBase = a.monsterKey === "EnemyRusher" ? 275 : 225;
     const spd = spdBase * lv.mult;
     if (a.aiBack > 0) { a.aiBack -= dt; a.vx = -a.facing * spd * 0.9; return; }
 
@@ -1985,15 +2597,25 @@
       return;
     }
 
-    const chargeNext = a.isBoss && a.bossCount % 2 === 1 && bestD < 190;
-    if (a.isBoss && bestD > 94) a.aiCd -= dt;
-    if (bestD > 94 && !(chargeNext && a.aiCd <= 0)) {
+    const crowded = (max = lv.crowd) => fighters.filter(f => f !== a && f.team === a.team && !f.isPlayer && f.hp > 0 && (f.aiTele > 0 || f.lunge > 0 || f.swing || f.state === "Attack")).length >= max;
+    if (isFighter && best.y > 40 && bestD < 120 && a.y <= 4 && a.atkCd <= 0) { // 뛰어드는 상대는 한 번만 보고 올려칠지 정한다
+      if (!a.aiRead) { a.aiRead = true; if (best.vy < 0 && Math.random() < lv.anti) { a.vx = 0; performAttack(a, "heavy"); a.aiCd = 0.4; return; } }
+    } else if (best.y <= 4) a.aiRead = false;
+    if (a.monsterKey === "EnemyRusher" && bestD > 94) { // 고블린은 멀리서 덮친다
+      a.aiCd -= dt;
+      if (a.aiCd <= 0 && bestD > 130 && bestD < 230 && !crowded(1)) {
+        a.vx = 0; a.aiPat = "Pounce"; a.aiTele = lv.tele + 0.18; a.aiCd = (1.5 + Math.random() * 0.8) * lv.cd + 2.0;
+        return;
+      }
+    }
+    if (bestD > 94) {
       // Wait behind an ally instead of walking into its back
       const queued = fighters.some(f => f !== a && f.hp > 0 && f.team === a.team && !f.isPlayer &&
         (f.x - a.x) * a.facing > 0 && Math.abs(f.x - a.x) < 62 && Math.abs(f.x - best.x) < bestD);
       a.vx = queued ? 0 : a.facing * spd;
       if (isFighter && !queued) {
-        if (bestD > 280 && Math.random() < lv.dash * dt) doDash(a);
+        if (bestD > 190 && bestD < 280 && a.dashCd <= 0 && Math.random() < lv.rush * dt) { doDash(a); a.aiCd = Math.min(a.aiCd, 0.04); }
+        else if (bestD > 280 && Math.random() < lv.dash * dt) doDash(a);
         else if (bestD < 260 && a.y <= 4 && Math.random() < lv.jump * dt) doJump(a);
       }
       return;
@@ -2002,26 +2624,17 @@
     a.vx = 0;
     if (bestD <= 94) a.aiCd -= dt;
     // An opening (a stunned foe, or one that keeps blocking) is noticed once, then punished without waiting
-    const opening = isFighter && (best.stun > 0.12 || (best.guarding && performance.now() / 1000 - best.guardStart > 0.35));
+    const missed = best.atkCd > 0.2 && best.state === "Attack" && a.stun <= 0 && Math.random() < lv.whiff;
+    const opening = isFighter && (best.stun > 0.12 || missed || (best.guarding && performance.now() / 1000 - best.guardStart > 0.35));
     if (!opening) a.aiSaw = false;
     else if (!a.aiSaw) { a.aiSaw = true; if (Math.random() < lv.punish) { a.aiPunish = true; a.aiCd = Math.min(a.aiCd, 0.08); } }
-    if (a.aiCd > 0) return;
-    if (a.isBoss) {
-      a.bossCount += 1;
-      const charge = a.bossCount % 2 === 0;
-      a.aiPat = charge ? "Charge" : "Slam"; a.aiTele = 0.60; a.aiCd = 1.9 * lv.cd;
-      // The strip covers the area the attack really reaches
-      telegraphs.push({ x: a.x + a.facing * (charge ? 90 : 48), w: charge ? 220 : 140, label: charge ? "! 돌진" : "! 강타", overhead: true, t: 0, dur: 0.60 });
-      AUDIO.sfx("BossWarn");
-      return;
-    }
+    if (a.aiCd > 0 || a.atkCd > 0) return;
     // Only a few enemies may swing at once, so groups stay readable
-    const busy = fighters.filter(f => f !== a && f.team === a.team && !f.isPlayer && f.hp > 0 && (f.aiTele > 0 || f.state === "Attack")).length;
-    if (busy >= lv.crowd) { a.aiCd = 0.12; return; }
+    if (crowded()) { a.aiCd = 0.12; return; }
 
     if (isFighter && a.aiPunish) {
       a.aiPunish = false;
-      a.aiPat = best.guarding ? "Heavy" : "Light"; // a heavy breaks the guard
+      a.aiPat = best.guarding ? (Math.random() < lv.grab ? "Throw" : "Heavy") : "Light"; // a heavy or a throw beats the guard
       a.aiChain = a.aiPat === "Light" ? 1 : 0;
     } else if (isFighter) {
       const roll = Math.random();
@@ -2035,21 +2648,52 @@
       a.aiChain = a.aiPat === "Light" && Math.random() < lv.chain ? 1 + Math.floor(Math.random() * 2) : 0;
     }
     a.aiTele = lv.tele;
-    a.aiCd = (1.05 + Math.random() * 0.5) * lv.cd;
+    // 골렘은 가끔 가드를 부수는 강공격을 한다. 대신 준비가 길어 피하거나 끊을 수 있다
+    if (a.monsterKey === "EnemyMelee" && Math.random() < 0.22) { a.aiPat = "Heavy"; a.aiTele = lv.tele + 0.24; }
+    a.aiCd = (1.05 + Math.random() * 0.5) * (isFighter ? lv.cd : lv.cd * 0.6 + 0.4);
   }
 
   // Painted stage backdrops. The bottom edge of the picture sits on the back edge of the floor.
   const stageArt = {};
   const stageArtUrl = id => `assets/stages/${id}.png`;
   for (const s of STAGES) { stageArt[s.id] = new Image(); stageArt[s.id].src = stageArtUrl(s.id); }
+  // 스토리에서만 쓰는 그림: 등대가 꺼진 항구(7장), 검은 해가 뜬 마을(8장), 아침이 온 마을
+  for (const id of ["MoonlitHarborDark", "MidnightStreetDark", "MidnightStreetDawn"]) { stageArt[id] = new Image(); stageArt[id].src = stageArtUrl(id); }
 
-  function drawStageArt(st, viewW, viewH) {
-    const img = stageArt[st.id];
+  // 화면의 픽셀 칸에 맞춘 위치. 카메라가 조금씩 움직일 때 그림이 떨리지 않는다
+  const view = { ox: 0, oy: 0, zoom: 1 };
+  const screenScale = (W, H) => W < 760 ? Math.max(0.68, W / 820) : Math.max(1, Math.min(W / 1280, H / 720));
+  const snapX = x => (Math.round(x * view.zoom + view.ox) - view.ox) / view.zoom;
+  const snapY = y => (Math.round(y * view.zoom + view.oy) - view.oy) / view.zoom;
+
+// 데미지 숫자: 화면 좌표에서 정수 배율로 찍는다. 화면 밖이나 체력 바 뒤로 나가지 않게 한다
+  function drawPopups(W, respScale) {
+    if (!popups.length) return;
+    const P = VISUAL.popup, limit = popupLimit();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.textAlign = "center"; ctx.lineJoin = "round";
+    for (const pp of popups) {
+      const left = Math.max(0, pp.life / pp.max), shrink = 1 - (1 - P.shrink) * (1 - left), cell = Math.max(2, Math.round(P.size[pp.big ? 1 : 0] * respScale));
+      const spr = PIXEL.textSprite(pp.text, pp.color), size = cell * 12 * (spr ? 1 : 0.85);
+      if (!spr) ctx.font = I18N.hud(size);
+      const w = (spr ? spr.width * cell : ctx.measureText(pp.text).width + 8) * shrink, h = (spr ? spr.height * cell : size) * shrink;
+      const x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, view.ox + (pp.x - camX) * view.zoom)), y = Math.max(limit + 4 + h, view.oy - pp.y * view.zoom);
+      ctx.globalAlpha = Math.min(1, left / P.fade);
+      if (spr) { ctx.drawImage(spr, Math.round(x - w / 2), Math.round(y - h), Math.round(w), Math.round(h)); continue; }
+      ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.scale(shrink, shrink);
+      ctx.lineWidth = Math.max(4, cell * 2); ctx.strokeStyle = P.outline; ctx.strokeText(pp.text, 0, cell); ctx.strokeText(pp.text, 0, 0);
+      ctx.fillStyle = pp.color; ctx.fillText(pp.text, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+    function drawStageArt(st, viewW, viewH) {
+    const img = stageArt[mode === "Story" ? STORY.artOf(st.id) : st.id];
     if (!img || !img.complete || img.naturalWidth === 0) return false;
     const PARALLAX = 0.25;
     const k = Math.max((viewW + STAGE_MAX_X * 2 * PARALLAX + 40) / img.naturalWidth, (viewH + 40) / img.naturalHeight);
     const w = img.naturalWidth * k, h = img.naturalHeight * k;
-    ctx.drawImage(img, Math.round(-w / 2 - camX * PARALLAX), Math.round(-h), Math.ceil(w), Math.ceil(h));
+    ctx.drawImage(PIXEL.toneImage(img, st.id), snapX(-w / 2 - camX * PARALLAX), snapY(-h), Math.ceil(w), Math.ceil(h));
     return true;
   }
 
@@ -2085,7 +2729,8 @@
   }
 
   // 번개, 불기둥, 얼음 송곳 (원점은 바닥)
-  function drawSkillColumn(bm, alpha) {
+  const SOLID_BEAMS = new Set(["chain", "wave", "splash", "ice"]); // 빛이 아니라 물체라서 가산 합성을 쓰지 않는다
+  function drawSkillColumn(ctx, bm, alpha) {
     if (bm.kind === "bolt") {
       for (const [w, col] of [[16, bm.color], [6, "#FFFFFF"]]) {
         ctx.strokeStyle = col; ctx.lineWidth = w * alpha + 1; ctx.lineJoin = "miter";
@@ -2102,6 +2747,28 @@
           const ww = w * alpha * (1 - y / (h * k) * 0.6);
           ctx.fillRect(-ww * 0.5 + Math.sin(y * 0.09 + bm.life * 40) * 9, -y - 14, ww, 15);
         }
+      }
+    } else if (bm.kind === "chain") { // 선장의 닻과 사슬
+      const k = Math.sin(Math.min(1, (1 - alpha) * 1.1) * Math.PI), end = bm.len * Math.max(0.15, k);
+      for (let x = 0; x < end; x += 18) { ctx.fillStyle = (x / 18) % 2 ? "#5E6B78" : "#A9B8C4"; ctx.fillRect(x, -5, 14, 9); }
+      ctx.fillStyle = "#3C4752"; ctx.fillRect(end - 6, -9, 46, 17); ctx.fillRect(end + 26, -38, 14, 74);
+      ctx.fillStyle = bm.color; ctx.fillRect(end + 10, -46, 24, 12); ctx.fillRect(end + 10, 32, 24, 12);
+    } else if (bm.kind === "wave") { // 바닥을 따라 밀려오는 물마루
+      const k = 1 - alpha, head = bm.len * Math.min(1, k * 1.25);
+      for (let i = 0; i < 9; i++) {
+        const bx = head - i * 26, h = (92 - i * 8) * Math.min(1, alpha * 3);
+        if (bx < -20) continue;
+        ctx.fillStyle = bm.color; ctx.globalAlpha *= 0.85; ctx.fillRect(Math.round(bx), -h, 28, h); ctx.globalAlpha /= 0.85;
+        ctx.fillStyle = "#BFF6EE"; ctx.fillRect(Math.round(bx), -h, 28, 8);
+      }
+      ctx.fillStyle = "#FFFFFF"; ctx.fillRect(Math.round(head) + 4, -104, 26, 12); ctx.fillRect(Math.round(head) + 24, -92, 12, 16);
+    } else if (bm.kind === "splash") { // 메친 자리에서 솟는 물기둥
+      const up = Math.sin(Math.min(1, (1 - alpha) * 1.15) * Math.PI);
+      const n = bm.n || 4;
+      for (let i = -n; i <= n; i++) {
+        const h = up * (210 - Math.abs(i) * 38 + (i * 29 % 17));
+        ctx.fillStyle = i % 2 ? bm.color : "#1FA39A"; ctx.fillRect(i * 20 - 10, -h, 20, h);
+        ctx.fillStyle = "#FFFFFF"; ctx.fillRect(i * 20 - 10, -h - 6, 20, 8);
       }
     } else if (bm.kind === "ice") {
       const n = 7, grow = Math.min(1, (1 - alpha) * 8);
@@ -2128,18 +2795,22 @@
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
     // Guarantee floor sits cleanly ABOVE the bottom control deck on every screen size!
-    const floorY = Math.min(Math.round(H * 0.78), H - deckH - 36);
-    const respScale = W < 760 ? Math.max(0.68, W / 820) : Math.max(1, Math.min(W / 1280, H / 720));
-    const totalZoom = camZoom * respScale;
-    const sx = shakeTime > 0 && save.screenShake !== false ? (Math.random() * 2 - 1) * shakeMag : 0;
-    const sy = shakeTime > 0 && save.screenShake !== false ? (Math.random() * 2 - 1) * shakeMag : 0;
+    LOBBY.sync();
+    const village = LOBBY.active() ? LOBBY.view(W, H, deckH) : null;
+    const floorY = village ? village.floorY : Math.min(Math.round(H * 0.78), H - deckH - 36);
+    const respScale = screenScale(W, H), font = village ? I18N.cf : I18N.hud;
+    const totalZoom = village ? village.zoom : camZoom * respScale;
+    const [sx, sy] = shakeOffset().map(Math.round);
+    const { solid, glow } = PIXEL;
+    view.ox = Math.round(W * 0.5) + sx; view.oy = floorY + sy; view.zoom = totalZoom;
+    PIXEL.begin(W, H, view.ox, view.oy, totalZoom, PIXEL.cellSize(respScale));
 
     ctx.save();
-    ctx.translate(W * 0.5 + sx, floorY + sy);
+    ctx.translate(view.ox, view.oy);
     ctx.scale(totalZoom, totalZoom);
 
     const half = W * 0.5 / totalZoom + 40;
-    if (!drawStageArt(st, W / totalZoom, floorY / totalZoom)) {
+    if (!(village ? LOBBY.draw(ctx, camX) : drawStageArt(st, W / totalZoom, floorY / totalZoom))) {
     // 2) Twinkling Pixel Stars, Drifting Clouds & Glowing Sun / Moon
     const nowSec = performance.now() / 1000;
     for (let i = 0; i < 28; i++) {
@@ -2257,8 +2928,7 @@
     }
 
     // 5) Floor
-    drawFloor(st, half);
-    GIMMICK.drawBack(ctx, camX, half);
+    if (!village) { drawFloor(PIXEL.toneStage(st), half); GIMMICK.drawBack(ctx, camX, half); STORY.drawBack(ctx, camX); }
 
     // Super Flash Dramatic Arena Dimming!
     if (superFlash > 0) {
@@ -2266,14 +2936,21 @@
       ctx.fillRect(-half - 60, -floorY / totalZoom - 60, (half + 60) * 2, H / totalZoom + 120);
     }
 
+    // 카운터: 뒤쪽 배경만 잠깐 어두워진다
+    if (FX.dimLeft() > 0 && save.hitFlash !== false) {
+      ctx.fillStyle = `rgba(9, 9, 20, ${(VISUAL.counter.dimAlpha * Math.min(1, FX.dimLeft() / 0.08)).toFixed(2)})`;
+      ctx.fillRect(-half - 60, -floorY / totalZoom - 60, (half + 60) * 2, H / totalZoom + 120);
+    }
+
     // 필살기 컷인, K.O. 순간의 붉은 배경, 바닥에 깔리는 이펙트 (fx.js)
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); FX.drawCut(ctx, W, H); ctx.restore();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); FX.drawCut(ctx, W, superBand(), PIXEL.cellSize(respScale)); ctx.restore();
     const koShot = FX.koFlash() > 0 && save.hitFlash !== false;
     if (koShot) {
       ctx.fillStyle = "#C8324A"; ctx.fillRect(-half - 60, -floorY / totalZoom - 60, (half + 60) * 2, H / totalZoom + 120);
       ctx.fillStyle = "#3A0E1C"; ctx.fillRect(-half - 60, 0, (half + 60) * 2, H / totalZoom);
     }
-    FX.draw(ctx, camX, true);
+    FX.draw(solid, glow, camX, true);
+    PIXEL.flush(ctx);
 
     // 6) Boss Ground Telegraph Warning Strips (0.6s!)
     for (const tg of telegraphs) {
@@ -2286,7 +2963,7 @@
       ctx.strokeStyle = "#EEB25C"; ctx.lineWidth = 2;
       ctx.strokeRect(tgX - tg.w * 0.5, -10, tg.w, 22);
       if (tg.overhead) continue; // label is drawn above the fighters instead
-      ctx.fillStyle = "#EEB25C"; ctx.font = "900 18px Galmuri11, monospace"; ctx.textAlign = "center";
+      ctx.fillStyle = "#EEB25C"; ctx.font = font(18); ctx.textAlign = "center";
       ctx.fillText(tx(tg.label), tgX, -26);
     }
 
@@ -2299,7 +2976,7 @@
       ctx.fillRect(dx - 14, dy - 14, 28, 28);
       ctx.strokeStyle = "#E4F0DC"; ctx.lineWidth = 2;
       ctx.strokeRect(dx - 14, dy - 14, 28, 28);
-      ctx.fillStyle = "#ECF4E4"; ctx.font = "900 12px Galmuri11, monospace"; ctx.textAlign = "center";
+      ctx.fillStyle = "#ECF4E4"; ctx.font = font(12); ctx.textAlign = "center";
       ctx.fillText(tx(d.label), dx, dy - 24);
     }
 
@@ -2320,10 +2997,12 @@
 
     // 9) Fighters, Monsters & Bosses (with Dynamic Shadows + Aura + 360° Somersault + Fallback!)
     const nowSecFull = performance.now() / 1000;
-    for (const a of fighters) {
+    for (const a of village ? [...fighters].reverse() : fighters) { // 마을에서는 주인공이 샌드백 앞에 선다
       const enter = phase === "Active" && a.showEntry && a.hp > 0 ? MOTION.entryOffset(a) : { x: 0, y: 0 };
-      const ax = a.x - camX + enter.x;
-      const ay = -a.y - enter.y;
+      // 멈춘 동안 맞은 쪽만 떨린다
+      const jolt = hitstop > 0 && a.state === "Hurt" && a.stateTime < 0.03 ? (Math.round(hitstop * 60) % 2 ? 1 : -1) * COMBAT.JITTER : 0;
+      const ax = snapX(a.x - camX + enter.x + jolt);
+      const ay = snapY(-a.y - enter.y);
       const sz = 160 * a.scale;
       const fallen = a.hp <= 0 && a.down;
       // Beaten monsters fade away once they have settled
@@ -2331,36 +3010,32 @@
       if (downAlpha <= 0) continue;
 
       // Grounded Dynamic Shadow
-      const shScale = Math.max(0.42, 1 - a.y / 380);
-      ctx.fillStyle = "rgba(10, 6, 14, 0.58)";
-      ctx.beginPath();
-      ctx.globalAlpha = downAlpha;
-      ctx.ellipse(ax + (fallen ? 0 : a.facing * a.m.ox * 0.6), 4, (fallen ? 44 + 22 * Math.sin(a.downRot) : 44) * a.scale * shScale, 11 * shScale, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
+      const SH = VISUAL.shadow, air = Math.min(1, Math.max(0, a.y) / SH.fade);
+      const shW = SH.body * SH.width * 0.5 * a.scale, shH = SH.height * 0.5 * Math.min(1.6, a.scale), shK = 1 - (1 - SH.airScale) * air;
+      solid.globalAlpha = (SH.alpha + (SH.airAlpha - SH.alpha) * air) * downAlpha;
+      solid.fillStyle = SH.color;
+      solid.beginPath();
+      solid.ellipse(ax + (fallen ? 0 : a.facing * a.m.ox * 0.6), SH.y, shW * shK * (fallen ? 1 + 0.5 * Math.sin(a.downRot) : 1), shH * shK, 0, 0, Math.PI * 2);
+      solid.fill();
 
       // Hidden Boss eclipse aura (grows in phase 2)
       if (a.hidden && a.hp > 0) {
         const er = (a.enraged ? 104 : 78) + Math.sin(nowSecFull * 6) * 7;
-        const eg = ctx.createRadialGradient(ax, ay - sz * 0.46, er * 0.25, ax, ay - sz * 0.46, er);
-        eg.addColorStop(0, a.enraged ? "rgba(255, 86, 180, 0.50)" : "rgba(182, 124, 255, 0.40)");
-        eg.addColorStop(1, "rgba(60, 10, 90, 0)");
-        ctx.fillStyle = eg;
-        ctx.beginPath(); ctx.arc(ax, ay - sz * 0.46, er, 0, Math.PI * 2); ctx.fill();
+        glow.fillStyle = a.enraged ? "#FF56B4" : "#B67CFF";
+        for (const k of [1, 0.78, 0.56]) { glow.globalAlpha = a.enraged ? 0.16 : 0.13; glow.beginPath(); glow.arc(ax, ay - sz * 0.46, er * k, 0, Math.PI * 2); glow.fill(); }
       }
 
       // 100% Ultimate Ready Aura
       if (a.ult >= 100 && a.hp > 0) {
         const def = a.monsterKey ? MONSTERS[a.monsterKey] : getFighterDef(a.skinId);
         const auraR = 54 + Math.sin(nowSecFull * 10) * 8;
-        ctx.save();
-        ctx.globalAlpha = 0.25;
-        ctx.fillStyle = def ? def.vfx : "#EEB25C";
-        ctx.beginPath();
-        ctx.ellipse(ax, ay - sz * 0.44, auraR, auraR * 1.15, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        glow.globalAlpha = 0.25;
+        glow.fillStyle = def ? def.vfx : "#EEB25C";
+        glow.beginPath();
+        glow.ellipse(ax, ay - sz * 0.44, auraR, auraR * 1.15, 0, 0, Math.PI * 2);
+        glow.fill();
       }
+      PIXEL.flush(ctx); // 그림자와 오라는 몸 뒤에 깔린다
 
       const spr = getSpriteRect(a);
       ctx.save();
@@ -2374,7 +3049,7 @@
         ctx.rotate(vp.rot);
       }
       if (a.hp <= 0 || vp) ctx.scale(a.facing * a.squashX, a.squashY);
-      else MOTION.apply(ctx, a, sz * 0.46);
+      else MOTION.apply(ctx, a, sz * 0.46, spr.sw === 320);
 
       if (spr.img && spr.img.complete && spr.img.naturalWidth > 0) {
         const ds = sz * spr.sw / 256;
@@ -2382,8 +3057,8 @@
         if (shade) ctx.drawImage(shade, -ds * 0.5, -ds * 0.5, ds, ds);
         else ctx.drawImage(spr.img, spr.sx, spr.sy, spr.sw, spr.sh, -ds * 0.5, -ds * 0.5, ds, ds);
         if (a.flash > 0 && !shade && save.hitFlash !== false) {
-          const white = FX.tint(spr, "#FFFFFF");
-          ctx.globalAlpha = Math.min(0.8, Math.max(0, a.flash - 0.03) * 9);
+          const white = FX.tint(spr, FLASH_COLORS[a.flashCol] || "#FFFFFF");
+          ctx.globalAlpha = Math.min(0.85, Math.max(0, a.flash - 0.02) * 9);
           if (white) ctx.drawImage(white, -ds * 0.5, -ds * 0.5, ds, ds);
         }
       } else {
@@ -2398,63 +3073,63 @@
       // Frozen: ice block around the fighter
       if (a.frozen > 0 && a.hp > 0) {
         const w = 104 * a.scale, h = 140 * a.scale, top = ay - h;
-        ctx.save();
-        ctx.fillStyle = "rgba(120, 228, 255, 0.38)"; ctx.strokeStyle = "#E8FBFF"; ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(ax - w * 0.5, ay + 4); ctx.lineTo(ax - w * 0.42, top + 26); ctx.lineTo(ax - w * 0.12, top);
-        ctx.lineTo(ax + w * 0.30, top + 12); ctx.lineTo(ax + w * 0.5, top + 48); ctx.lineTo(ax + w * 0.46, ay + 4);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = "rgba(255,255,255,0.55)";
-        ctx.fillRect(ax - w * 0.32, top + 34, 6, 44); ctx.fillRect(ax - w * 0.22, top + 28, 4, 22);
-        ctx.restore();
+        solid.save(); solid.globalAlpha = 1;
+        solid.fillStyle = "rgba(120, 228, 255, 0.38)"; solid.strokeStyle = "#E8FBFF"; solid.lineWidth = 3;
+        solid.beginPath();
+        solid.moveTo(ax - w * 0.5, ay + 4); solid.lineTo(ax - w * 0.42, top + 26); solid.lineTo(ax - w * 0.12, top);
+        solid.lineTo(ax + w * 0.30, top + 12); solid.lineTo(ax + w * 0.5, top + 48); solid.lineTo(ax + w * 0.46, ay + 4);
+        solid.closePath(); solid.fill(); solid.stroke();
+        solid.fillStyle = "rgba(255,255,255,0.55)";
+        solid.fillRect(ax - w * 0.32, top + 34, 6, 44); solid.fillRect(ax - w * 0.22, top + 28, 4, 22);
+        solid.restore();
       }
 
       if (fallen) continue; // no markers, bars or badges over a body on the floor
 
       // 1P / BOSS Overhead Marker
-      if (a.isPlayer) {
+      if (a.isPlayer && !village) {
         const bob = Math.sin(nowSecFull * 6) * 3;
-        ctx.fillStyle = "#000"; ctx.font = "900 13px Galmuri11, monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = "#000"; ctx.font = font(13); ctx.textAlign = "center";
         ctx.fillText("▼ 1P", ax + 1, ay - sz - 7 + bob);
         ctx.fillStyle = "#EEB25C";
         ctx.fillText("▼ 1P", ax, ay - sz - 8 + bob);
       } else if (a.isBoss) {
-        ctx.fillStyle = "#FF5844"; ctx.font = "900 14px Galmuri11, monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = "#FF5844"; ctx.font = font(14); ctx.textAlign = "center";
         ctx.fillText("★ BOSS", ax, ay - sz - 22);
       }
 
       if (a.isP2Local) {
-        ctx.fillStyle = "#8CC696"; ctx.font = "900 13px Galmuri11, monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = "#8CC696"; ctx.font = font(13); ctx.textAlign = "center";
         ctx.fillText("▼ 2P", ax, ay - sz - 8);
-      } else if (a.aiTele > 0 && !a.isBoss && a.team === "B" && a.hp > 0) {
+      } else if ((a.aiTele > 0 || a.windCue) && !a.isBoss && a.team === "B" && a.hp > 0) {
         // Wind-up cue: this is the moment to guard or parry
-        ctx.fillStyle = a.aiPat === "Ult" ? "#FF5844" : "#EEB25C"; ctx.font = "900 26px Galmuri11, monospace"; ctx.textAlign = "center";
+        ctx.fillStyle = a.aiPat === "Ult" ? "#FF5844" : "#EEB25C"; ctx.font = font(26); ctx.textAlign = "center";
         ctx.fillText("!", ax, ay - sz - 18);
       }
 
       // Guard / Perfect-Parry Energy Shield
       if (a.guarding) {
         const inParryWin = (nowSecFull - a.guardStart) <= 0.18;
-        ctx.save();
-        ctx.strokeStyle = inParryWin ? "#FFFFFF" : "#A8F4FF";
-        ctx.fillStyle = inParryWin ? "rgba(168, 244, 255, 0.34)" : "rgba(168, 244, 255, 0.14)";
-        ctx.lineWidth = inParryWin ? 4 : 2.5;
-        ctx.beginPath();
-        ctx.ellipse(ax + a.facing * 24, ay - sz * 0.45, 22, sz * 0.42, 0, -Math.PI * 0.5, Math.PI * 0.5, a.facing < 0);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
+        glow.save(); glow.globalAlpha = 1;
+        glow.strokeStyle = inParryWin ? "#FFFFFF" : "#A8F4FF";
+        glow.fillStyle = inParryWin ? "rgba(168, 244, 255, 0.34)" : "rgba(168, 244, 255, 0.14)";
+        glow.lineWidth = inParryWin ? 4 : 2.5;
+        glow.beginPath();
+        glow.ellipse(ax + a.facing * 24, ay - sz * 0.45, 22, sz * 0.42, 0, -Math.PI * 0.5, Math.PI * 0.5, a.facing < 0);
+        glow.fill();
+        glow.stroke();
+        glow.restore();
       }
 
       // Inline HP bar for Monsters/Bosses/Dummy
-      if (!a.isPlayer && !a.isP2Local && !a.npc) {
+      if (!a.isPlayer && !a.isP2Local && !a.npc && (!village || LOBBY.training() || a.hp < a.maxHp)) {
         const bw = 84 * a.scale;
-        ctx.fillStyle = "#120D18"; ctx.fillRect(ax - bw * 0.5, ay - sz - 12, bw, 9);
-        ctx.fillStyle = a.team === "A" ? "#70A87A" : "#C44E6C";
+        ctx.fillStyle = "#1a0d12"; ctx.fillRect(ax - bw * 0.5, ay - sz - 12, bw, 9);
+        ctx.fillStyle = a.team === "A" ? "#6fb28a" : "#d8433f";
         ctx.fillRect(ax - bw * 0.5, ay - sz - 12, bw * Math.max(0, a.hp / a.maxHp), 9);
-        ctx.strokeStyle = "#E4F0DC"; ctx.lineWidth = 1.5; ctx.strokeRect(ax - bw * 0.5, ay - sz - 12, bw, 9);
+        ctx.strokeStyle = "#d9a54c"; ctx.lineWidth = 1.5; ctx.strokeRect(ax - bw * 0.5, ay - sz - 12, bw, 9);
         if ((net && net.team) || REPLAY.view === "2v2") {
-          ctx.font = "900 12px Galmuri11, monospace"; ctx.textAlign = "center";
+          ctx.font = font(12); ctx.textAlign = "center";
           ctx.fillStyle = "#000"; ctx.fillText(tx(a.name), ax + 1, ay - sz - 18);
           ctx.fillStyle = a.team === "A" ? "#8CC696" : "#FF8A98"; ctx.fillText(tx(a.name), ax, ay - sz - 19);
         }
@@ -2462,17 +3137,20 @@
 
       // Equipped Title Badge below fighter feet!
       if (a.title) {
+        ctx.font = font(11);
+        const label = tx(a.title), tw = Math.max(92, Math.ceil(ctx.measureText(label).width) + 16); // 긴 번역도 칸 안에 들어간다
+        const ty = village ? 12 : Math.min(12, (LOBBY.deckTop() - floorY - 3) / totalZoom - 19); // 작은 화면에서 줌이 들어가도 조작판에 가려지지 않는다
         ctx.fillStyle = "rgba(18, 13, 24, 0.88)";
-        ctx.fillRect(ax - 46, 12, 92, 18);
+        ctx.fillRect(ax - tw / 2, ty, tw, 18);
         ctx.strokeStyle = "#EEB25C"; ctx.lineWidth = 1.5;
-        ctx.strokeRect(ax - 46, 12, 92, 18);
-        ctx.fillStyle = "#EEB25C"; ctx.font = "900 11px Galmuri11, monospace"; ctx.textAlign = "center";
-        ctx.fillText(tx(a.title), ax, 25);
+        ctx.strokeRect(ax - tw / 2, ty, tw, 18);
+        ctx.fillStyle = "#EEB25C"; ctx.textAlign = "center";
+        ctx.fillText(label, ax, ty + 13);
       }
     }
 
     viewZoom = totalZoom;
-    GIMMICK.drawFront(ctx, camX, half, -(floorY * 0.62) / totalZoom);
+    if (village) LOBBY.drawFront(ctx, camX); else GIMMICK.drawFront(ctx, camX, half, -(floorY * 0.62) / totalZoom);
 
     STORY.draw(ctx, camX);
 
@@ -2480,95 +3158,88 @@
     for (const tg of telegraphs) {
       if (!tg.overhead) continue;
       const lx = tg.w > 600 ? 0 : tg.x - camX;
-      ctx.font = "900 24px Galmuri11, monospace"; ctx.textAlign = "center";
+      ctx.font = font(24); ctx.textAlign = "center";
       ctx.lineWidth = 6; ctx.strokeStyle = "#120D18"; ctx.strokeText(tx(tg.label), lx, -186);
       ctx.fillStyle = "#FFD978"; ctx.fillText(tx(tg.label), lx, -186);
     }
 
     // 10) Energy Beams, Slash Arcs, Starbursts, Shockwave Rings, Particles & Popups
     for (const bm of beams) {
-      const alpha = Math.max(0, bm.life / bm.max);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(bm.x - camX, -bm.y);
-      ctx.scale(bm.dir, 1);
-      if (bm.kind) { drawSkillColumn(bm, alpha); ctx.restore(); continue; }
-      ctx.fillStyle = bm.color;
-      ctx.fillRect(0, -28 * alpha, bm.len, 56 * alpha);
-      ctx.fillStyle = "#FFFFFF";
-      ctx.fillRect(0, -12 * alpha, bm.len * 0.95, 24 * alpha);
-      ctx.restore();
+      if (!bm.kind) {
+        for (const c of [solid, glow]) { c.save(); c.translate(bm.x - camX, -bm.y); c.scale(bm.dir, 1); }
+        FX.beam(solid, glow, bm);
+        solid.restore(); glow.restore();
+        continue;
+      }
+      const alpha = Math.max(0, bm.life / bm.max), pen = SOLID_BEAMS.has(bm.kind) ? solid : glow;
+      pen.save();
+      pen.globalAlpha = alpha;
+      pen.translate(bm.x - camX, -bm.y);
+      pen.scale(bm.dir, 1);
+      drawSkillColumn(pen, bm, alpha);
+      pen.restore();
     }
+    PIXEL.flush(ctx); // 빔의 빛이 그 위의 타격 불꽃 색을 바꾸지 않게 먼저 칠한다
     for (const sl of slashFX) {
       const alpha = Math.max(0, sl.life / sl.max);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(sl.x - camX, -sl.y);
-      ctx.scale(sl.dir, 1);
-      FX.slash(ctx, sl, alpha);
+      glow.save();
+      glow.globalAlpha = alpha;
+      glow.translate(sl.x - camX, -sl.y);
+      glow.scale(sl.dir, 1);
+      FX.slash(glow, sl, alpha);
       if (sl.cross) {
-        ctx.strokeStyle = sl.color; ctx.lineWidth = 10 * alpha;
-        ctx.beginPath(); ctx.moveTo(-75, -75); ctx.lineTo(75, 75); ctx.moveTo(75, -75); ctx.lineTo(-75, 75); ctx.stroke();
-        ctx.strokeStyle = "#FFFFFF"; ctx.lineWidth = 4 * alpha;
-        ctx.beginPath(); ctx.moveTo(-65, -65); ctx.lineTo(65, 65); ctx.moveTo(65, -65); ctx.lineTo(-65, 65); ctx.stroke();
+        glow.strokeStyle = sl.color; glow.lineWidth = 10 * alpha;
+        glow.beginPath(); glow.moveTo(-75, -75); glow.lineTo(75, 75); glow.moveTo(75, -75); glow.lineTo(-75, 75); glow.stroke();
+        glow.strokeStyle = "#FFFFFF"; glow.lineWidth = 4 * alpha;
+        glow.beginPath(); glow.moveTo(-65, -65); glow.lineTo(65, 65); glow.moveTo(65, -65); glow.lineTo(-65, 65); glow.stroke();
       }
-      ctx.restore();
+      glow.restore();
     }
-    FX.draw(ctx, camX, false);
+    FX.draw(solid, glow, camX, false);
     for (const sb of starbursts) {
       const alpha = Math.max(0, sb.life / sb.max);
       const rad = sb.size * (1.25 - alpha * 0.4);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(sb.x - camX, -sb.y);
-      ctx.rotate(sb.rot);
-      ctx.fillStyle = sb.color;
-      ctx.beginPath();
+      glow.save();
+      glow.globalAlpha = alpha;
+      glow.translate(sb.x - camX, -sb.y);
+      glow.rotate(sb.rot);
+      glow.fillStyle = sb.color;
+      glow.beginPath();
       for (let i = 0; i < sb.rays * 2; i++) {
         const r = i % 2 === 0 ? rad : rad * 0.28;
         const ang = (i / (sb.rays * 2)) * Math.PI * 2;
-        if (i === 0) ctx.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
-        else ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+        if (i === 0) glow.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
+        else glow.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
       }
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "#FFFFFF";
-      ctx.beginPath(); ctx.arc(0, 0, rad * 0.24, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+      glow.closePath(); glow.fill();
+      glow.fillStyle = "#FFFFFF";
+      glow.beginPath(); glow.arc(0, 0, rad * 0.24, 0, Math.PI * 2); glow.fill();
+      glow.restore();
     }
     for (const rg of ringFX) {
       const alpha = Math.max(0, rg.life / rg.max);
-      ctx.save();
-      ctx.globalAlpha = alpha * 0.85;
-      ctx.strokeStyle = rg.color;
-      ctx.lineWidth = 5 * alpha + 1;
-      ctx.beginPath();
-      ctx.arc(rg.x - camX, -rg.y, rg.r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      glow.save();
+      glow.globalAlpha = alpha * 0.85;
+      glow.strokeStyle = rg.color;
+      glow.lineWidth = 5 * alpha + 1;
+      glow.beginPath();
+      glow.arc(rg.x - camX, -rg.y, rg.r, 0, Math.PI * 2);
+      glow.stroke();
+      glow.restore();
     }
     for (const p of particles) {
-      ctx.globalAlpha = Math.max(0, p.life / p.max);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(p.x - camX - p.sz * 0.5, -p.y - p.sz * 0.5, p.sz, p.sz);
+      glow.globalAlpha = Math.max(0, p.life / p.max);
+      glow.fillStyle = p.color;
+      glow.fillRect(p.x - camX - p.sz * 0.5, -p.y - p.sz * 0.5, p.sz, p.sz);
     }
+    PIXEL.flush(ctx);
+    if (canShowBoxes()) drawBoxes();
     ctx.globalAlpha = 1;
-    for (const pp of popups) {
-      const prog = 1 - pp.life / pp.max;
-      const popScale = prog < 0.18 ? 1.35 - prog * 1.8 : 1.0;
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, pp.life / pp.max);
-      ctx.translate(pp.x - camX, -pp.y);
-      ctx.scale(popScale, popScale);
-      ctx.font = pp.big ? "900 24px Galmuri11, monospace" : "900 17px Galmuri11, monospace";
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#000"; ctx.fillText(pp.text, 2, 2);
-      ctx.fillStyle = pp.color; ctx.fillText(pp.text, 0, 0);
-      ctx.restore();
-    }
+    drawPopups(W, respScale);
 
     // 11) Weather Particles (Rain / Embers / Cherry Petals / Dust)
     ctx.fillStyle = st.weather === "rain" ? "rgba(160,220,255,0.48)" : (st.weather === "ember" ? "rgba(255,140,60,0.72)" : (st.id === "MidnightStreet" ? "rgba(255,192,208,0.48)" : "rgba(244,239,230,0.24)"));
-    for (const w of weather) {
+    if (!village) for (const w of weather) {
       w.y += (st.weather === "ember" ? -w.vy * 0.25 : w.vy * 0.45) * 0.016;
       w.x += (st.weather === "rain" ? -30 : w.vx) * 0.016;
       if (w.y > 100) { w.y = -480; w.x = Math.random() * 1400 - 700; }
@@ -2578,20 +3249,16 @@
 
     ctx.restore();
 
-    // Dramatic Radial Speed-Lines during K.O. Slow-Mo / Super Flash / Ultimate Impact!
-    if (slowMo > 0 || superFlash > 0 || chromaFlash > 0.09) {
-      ctx.save();
-      ctx.translate(W * 0.5, H * 0.5);
-      ctx.strokeStyle = slowMo > 0 || superFlash > 0 ? "rgba(238, 178, 92, 0.38)" : "rgba(255, 255, 255, 0.28)";
-      ctx.lineWidth = 3;
+    // 집중선: K.O.의 느린 화면과 필살기 시작에만 나온다
+    if (slowMo > 0 || superFlash > 0) {
+      PIXEL.begin(W, H, Math.round(W * 0.5), Math.round(H * 0.5), 1, PIXEL.cellSize(respScale));
+      glow.globalAlpha = 0.30; glow.strokeStyle = "#EEB25C"; glow.lineWidth = 3; glow.beginPath();
       for (let i = 0; i < 24; i++) {
         const ang = (i / 24) * Math.PI * 2 + performance.now() * 0.0025;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(ang) * 180, Math.sin(ang) * 140);
-        ctx.lineTo(Math.cos(ang) * Math.max(W, H), Math.sin(ang) * Math.max(W, H));
-        ctx.stroke();
+        glow.moveTo(Math.cos(ang) * 180, Math.sin(ang) * 140);
+        glow.lineTo(Math.cos(ang) * Math.max(W, H), Math.sin(ang) * Math.max(W, H));
       }
-      ctx.restore();
+      glow.stroke(); PIXEL.flush(ctx);
     }
 
     // Lightning Flash (Rooftop Rain)
@@ -2627,10 +3294,19 @@
   let shopMode = "Shop", shopTab = "Skins", selectedSkin = save.equippedSkin, prevTick = 0;
   function openShop(m) {
     shopMode = m; shopTab = "Skins";
+    store.checkAchievements(); // 조건을 이미 채운 칭호가 잠긴 채로 보이지 않게 한다
     document.getElementById("play-panel").classList.remove("open");
     document.getElementById("shop-title").textContent = m === "Shop" ? t("shopTitle") : t("invTitle");
     document.getElementById("shop-overlay").classList.add("open");
     renderShopTabs(); renderShopList(); selectShopSkin(save.equippedSkin);
+  }
+  // 받침대 위의 파이터: 편히 서서 숨쉬다가 가끔 기술 자세를 보인다
+  function drawPreview() {
+    const cv = document.getElementById("previewCanvas"), beat = prevTick % 3.6;
+    if (beat < 3) LOBBY.paint(cv, selectedSkin, { scale: 1.06, foot: 0.97, breath: beat % 1.5 > 0.8 });
+    else {
+      drawPortrait(cv, selectedSkin, false, true);
+    }
   }
   function closeShop() { document.getElementById("shop-overlay").classList.remove("open"); }
 
@@ -2646,6 +3322,7 @@
     }
   }
 
+  const RARITY = ["일반", "희귀", "영웅", "전설"];
   function renderShopList() {
     const list = document.getElementById("shop-list"); list.innerHTML = "";
     list.className = shopTab === "Titles" ? "single-col" : "";
@@ -2657,7 +3334,7 @@
         const row = document.createElement("div");
         row.className = "skin-card" + (eq ? " selected" : "");
         row.style.flexDirection = "row"; row.style.justifyContent = "space-between";
-        row.innerHTML = `<div><div class="sk-name" style="color:${owned ? t.color : "#888"}">${tx(t.name)}</div><div style="font-size:11px;color:var(--muted)">${tx(t.cond)} (${cur}/${t.target})</div></div>`;
+        row.innerHTML = `<div><div class="sk-name">${tx(t.name)}</div><div class="sk-cond">${tx(t.cond)} (${cur}/${t.target})</div></div>`;
         const b = document.createElement("button");
         b.className = "px-btn" + (eq ? " active" : "");
         b.textContent = eq ? I18N.t("unlock") : (owned ? I18N.t("equip") : I18N.t("locked"));
@@ -2679,9 +3356,9 @@
     for (const f of pool) {
       const owned = !!save.ownedSkins[f.id], eq = save.equippedSkin === f.id;
       const card = document.createElement("div");
-      card.className = `skin-card rar-${["일반", "희귀", "영웅", "전설"].indexOf(f.rarity)}` + (owned ? "" : " locked") + (selectedSkin === f.id ? " selected" : "");
-      card.innerHTML = `<div class="sk-top"><span>${tx(f.rarity)}</span><span style="color:${eq ? "var(--amber)" : "var(--muted)"}">${eq ? t("equipped") : (owned ? t("owned") : f.price + " C")}</span></div><canvas width="72" height="72"></canvas><div class="sk-name">${tx(f.name)}</div>`;
-      drawPortrait(card.querySelector("canvas"), f.id, false, false);
+      card.className = `skin-card rar-${RARITY.indexOf(f.rarity)}` + (owned ? "" : " locked") + (selectedSkin === f.id ? " selected" : "");
+      card.innerHTML = `<div class="sk-top"><span>${tx(f.rarity)}</span><span class="sk-state${eq ? " eq" : ""}">${eq ? t("equipped") : (owned ? t("owned") : f.price + " C")}</span></div><canvas width="160" height="160"></canvas><div class="sk-name">${tx(f.name)}</div>`;
+      LOBBY.paint(card.querySelector("canvas"), f.id, { foot: 1.1, scale: 1.5 });
       card.onclick = () => { AUDIO.sfx("Click"); selectShopSkin(f.id); renderShopList(); };
       list.appendChild(card);
     }
@@ -2700,15 +3377,18 @@
   function selectShopSkin(id) {
     selectedSkin = id;
     const f = getFighterDef(id);
-    document.getElementById("prev-rarity").textContent = `${tx(f.rarity)}`;
+    document.getElementById("prev-rarity").textContent = tx(f.rarity);
+    document.getElementById("prev-rarity").className = `rar-${RARITY.indexOf(f.rarity)}`;
     document.getElementById("prev-name").textContent = tx(f.name);
     document.getElementById("prev-desc").textContent = tx(f.desc);
     renderSkillInfo(id);
-    drawPortrait(document.getElementById("previewCanvas"), id, false, false);
+    drawPreview();
 
     const btn = document.getElementById("prev-action");
     const owned = !!save.ownedSkins[id], eq = save.equippedSkin === id;
-    btn.textContent = eq ? t("equipped") : (owned ? t("equip") : `${t("buy")} (${f.price} C)`);
+    const lack = owned ? 0 : f.price - save.coins;
+    btn.disabled = eq || lack > 0;
+    btn.textContent = eq ? t("equipped") : owned ? t("equip") : lack > 0 ? t("needMore").replace("{0}", lack) : `${t("buy")} (${f.price} C)`;
     btn.onclick = () => {
       AUDIO.sfx("Click");
       if (eq) return;
@@ -2734,19 +3414,21 @@
     for (const s of STAGES) {
       const b = document.createElement("button");
       b.className = "px-btn stage-btn" + (save.selectedStage === s.id ? " active" : "");
-      b.innerHTML = `<span class="stage-thumb" style="background:url(${stageArtUrl(s.id)}) center 75%/cover, linear-gradient(${s.sky.join(",")});border-bottom-color:${s.floor}"></span><span>${tx(s.name)}</span>`;
+      b.innerHTML = `<span class="stage-thumb" style="background:url(${stageArtUrl(s.id)}) center 62%/cover, linear-gradient(${s.sky.join(",")})"></span><span>${tx(s.name)}</span>`;
       b.onclick = () => { AUDIO.sfx("Click"); save.selectedStage = s.id; store.save(); renderStages(); };
       sg.appendChild(b);
     }
   }
 
   // Wire Buttons
-  document.getElementById("m-play").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); syncDifficulty(); document.getElementById("play-panel").classList.toggle("open"); };
+  function openPlay() { syncDifficulty(); LOBBY.paintCards(); document.getElementById("play-panel").classList.add("open"); }
+  document.getElementById("m-play").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); openPlay(); };
   document.getElementById("m-story").onclick = () => startMode("Story");
   document.getElementById("close-play").onclick = () => { AUDIO.sfx("Click"); document.getElementById("play-panel").classList.remove("open"); };
   document.getElementById("m-shop").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); openShop("Shop"); };
   document.getElementById("m-inv").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); openShop("Inventory"); };
-  document.getElementById("m-dummy").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); document.getElementById("play-panel").classList.remove("open"); showBanner("TRAINING", "{light}/{heavy}/{ult}/{guard} 로 목인 샌드백을 타격하세요!", 1.5); };
+  document.getElementById("m-dummy").onclick = () => { AUDIO.unlockAndPlayBGM(); AUDIO.sfx("Click"); startTraining(); };
+  function startTraining() { document.getElementById("play-panel").classList.remove("open"); startLobby(); LOBBY.train(); fighters.find(f => f.isPlayer).x = 40; snapCamera(); showBanner("TRAINING", "{light}/{heavy}/{ult}/{guard} 로 목인 샌드백을 타격하세요!", 1.5); }
   document.getElementById("close-shop").onclick = () => { AUDIO.sfx("Click"); closeShop(); };
   document.getElementById("btn-lobby").onclick = () => { AUDIO.sfx("Click"); startLobby(); };
 
@@ -2775,6 +3457,7 @@
     document.getElementById("set-sfx-val").textContent = `${sv}%`;
     document.getElementById("set-crt").checked = save.crtEnabled !== false;
     document.getElementById("set-shake").checked = save.screenShake !== false;
+    document.getElementById("set-boxes").checked = !!save.showBoxes;
     document.getElementById("set-dmg").checked = save.showDamage !== false;
     document.getElementById("set-voice").checked = save.announcer !== false;
     document.getElementById("set-flash").checked = save.hitFlash !== false;
@@ -2812,6 +3495,7 @@
     store.save();
   };
   document.getElementById("set-crt").onchange = e => { save.crtEnabled = e.target.checked; store.save(); syncToggles(); };
+  document.getElementById("set-boxes").onchange = e => { save.showBoxes = e.target.checked; store.save(); };
   document.getElementById("set-shake").onchange = e => { save.screenShake = e.target.checked; store.save(); };
   document.getElementById("set-dmg").onchange = e => { save.showDamage = e.target.checked; store.save(); };
   document.getElementById("set-voice").onchange = e => { save.announcer = e.target.checked; AUDIO.setVoice(save.announcer); store.save(); };
@@ -2830,9 +3514,11 @@
   document.getElementById("set-reset").onclick = () => {
     AUDIO.sfx("Click");
     save.bgmVol = 14; save.sfxVol = 100;
-    save.crtEnabled = true; save.screenShake = true; save.showDamage = true; save.hitFlash = true;
+    save.crtEnabled = true; save.showBoxes = false; save.screenShake = true; save.showDamage = true; save.hitFlash = true;
     save.aiDifficulty = "normal";
     save.announcer = true;
+    if (AUDIO.isBGMMuted()) save.bgmMuted = AUDIO.toggleBGM();
+    if (AUDIO.isSFXMuted()) save.sfxMuted = AUDIO.toggleSFX();
     AUDIO.setBGMVolume(14); AUDIO.setSFXVolume(100); AUDIO.setVoice(true);
     store.save(); syncToggles(); syncSettingsUI();
   };
@@ -2862,7 +3548,8 @@
       host: match.host, seat: match.seat, roster: match.roster, stage: match.stage,
       team: match.roster.length > 2,
       flip: match.roster[match.seat].team === "A" ? 1 : -1,
-      finished: false, lastRx: performance.now(),
+      match, finished: false, lastRx: performance.now(),
+      votes: 0, voters: new Set(), voted: false, gone: false, // 재대결
       tick: 0, mx: 0, sentMx: 0, sentGuard: false, actSeq: 0, hist: new Map(), warpSeq: 0
     };
     startMode("Online");
@@ -2881,6 +3568,7 @@
         name: p.name, seat, team, skinId: getFighterDef(p.skin).id, title: title ? title.name : "",
         isPlayer: mine, isRemote: !mine && !(p.ai && net.host), x: side * dist, facing: -side
       });
+      a.human = !p.ai;
       if (a.isRemote) a.rem = { mx: 0, guard: false, facing: -side, tick: 0, act: 0, rx: performance.now() };
       return a;
     });
@@ -2904,12 +3592,14 @@
 
   // 자리 하나와 연결이 끊겼을 때. 2:2에서는 호스트가 그 자리를 AI로 바꾸고 계속한다.
   function onSeatGone(seat, quit) {
-    if (!net || net.finished) return;
+    if (!net) return;
+    if (net.finished) { rematchOff(); return; }
     if (net.host && net.team) {
       const a = fighters.find(f => f.seat === seat);
       if (!a || !a.isRemote) return;
       a.isRemote = false; a.rem = null; a.guarding = false;
       NET.drop(seat);
+      net.gone = true;
       NET.send({ k: "left", s: seat });
       showBanner(a.name, t("netSeatAI"), 1.6);
       return;
@@ -2936,6 +3626,9 @@
     NET.send({ k: "act", s: a.seat, act, f: a.facing * net.flip, n: net.actSeq }, a.seat);
   }
 
+  // 순간이동 기술은 선딜이 끝나야 움직인다. 그 전의 위치를 게스트가 이미 반영된 것으로 보지 않게 한다
+  const warping = a => inWindup(a) && !!a.swing.skill && !!a.swing.skill.move && a.swing.skill.move.type === "blink";
+
   function netTick() {
     const me = fighters[0], now = performance.now();
     net.tick += 1;
@@ -2953,15 +3646,15 @@
     const due = net.tick % NET_SEND_EVERY === 0;
     if (due || net.mx !== net.sentMx || me.guarding !== net.sentGuard) {
       net.sentMx = net.mx; net.sentGuard = me.guarding;
-      NET.send({ k: "in", s: me.seat, n: net.tick, mx: net.mx * net.flip, g: me.guarding, f: me.facing * net.flip });
+      NET.send({ k: "in", s: me.seat, n: net.tick, mx: net.mx * net.flip, g: me.guarding, h: me.guarding && performance.now() / 1000 - me.guardStart > 0.1, f: me.facing * net.flip });
     }
     if (due && net.host) {
       const round = v => Math.round(v * 100) / 100;
       const seats = {};
       for (const a of fighters) {
         if (!a.isPlayer && !a.isRemote) NET.send({ k: "in", s: a.seat, n: 0, mx: round(a.vx / MOVE_SPD), g: a.guarding, f: a.facing });
-        const cue = a.aiTele > 0 ? (a.aiPat === "Ult" ? 2 : 1) : 0;
-        seats[a.seat] = [round(a.x), round(a.y), round(a.vy), round(a.hp), round(a.ult), a.rem ? a.rem.tick : 0, a.rem ? a.rem.act : 0, cue];
+        const cue = a.aiTele > 0 || a.windCue ? (a.aiPat === "Ult" ? 2 : 1) : 0;
+        seats[a.seat] = [round(a.x), round(a.y), round(a.vy), round(a.hp), round(a.ult), a.rem ? a.rem.tick : 0, a.rem ? a.rem.act - (warping(a) ? 1 : 0) : 0, cue, a.holdVic ? a.holdVic.seat : -1];
       }
       NET.send({ k: "state", time: roundTimer, seats, gk: GIMMICK.clockOut() });
     }
@@ -2974,26 +3667,35 @@
     if (a.rem.guard) startGuard(a); else a.guarding = false;
     if (a.guarding) { a.vx *= 0.7; return; }
     a.vx = a.rem.mx * MOVE_SPD * swingSlow(a);
-    a.facing = a.rem.facing;
+    if (!a.swing) a.facing = a.rem.facing;
   }
 
   function applyRemoteAct(a, m) {
     const act = m.act;
-    if (!["light", "heavy", "ult", "jump", "dash"].includes(act)) return;
+    if (!["light", "heavy", "ult", "jump", "dash", "throw", "tech"].includes(act)) return;
     a.rem.act = Number(m.n) || 0;
+    if (act === "tech") { if (net.host && a.heldBy) breakThrow(a.heldBy, a); return; }
     a.facing = a.rem.facing = m.f * net.flip > 0 ? 1 : -1;
+    const linked = net.host && a.atkCd > 0 && canCancel(a, act);
     if (net.host) {
-      if (a.atkCd < NET_CD_SLACK) a.atkCd = 0;
+      if (a.atkCd < NET_CD_SLACK || (act === "throw" && performance.now() / 1000 - a.lightAt < 0.15)) a.atkCd = 0;
+      if (a.blockLock < NET_CD_SLACK) a.blockLock = 0;
       if (a.dashCd < NET_CD_SLACK) a.dashCd = 0;
       if (a.jumpsUsed >= 2 && a.vy < 0 && a.y < 50) { a.jumpsUsed = 0; a.y = 0; }
     } else {
       // 호스트가 이미 인정한 동작이므로 게스트 쪽 조건과 상관없이 그대로 재생한다
-      a.stun = 0; a.atkCd = 0; a.dashCd = 0; a.jumpsUsed = Math.min(a.jumpsUsed, 1);
+      a.stun = 0; a.blockLock = 0; a.atkCd = 0; a.dashCd = 0; a.jumpsUsed = Math.min(a.jumpsUsed, 1);
       if (act === "ult") a.ult = 100;
     }
     if (act === "jump") doJump(a);
     else if (act === "dash") doDash(a);
-    else { a.rem.guard = false; performAttack(a, act); }
+    else if (act === "throw") { a.rem.guard = false; a.y = 0; performThrow(a); }
+    else {
+      const before = a.swing;
+      a.rem.guard = false; performAttack(a, act);
+      // 게스트는 맞았다는 소식을 늦게 받아 캔슬도 늦게 도착한다. 그만큼 선딜을 앞당겨 호스트와 같은 콤보가 이어지게 한다
+      if (linked && a.swing && a.swing !== before) a.swing.t = Math.min(NET.getRtt(a.seat) / 1000, COMBAT.sec(a.swing.startup - 1));
+    }
   }
 
   function replayHit(m) {
@@ -3002,8 +3704,12 @@
     const held = vic.guarding, facing = atk.facing;
     atk.facing = m.f * net.flip > 0 ? 1 : -1;
     if (m.o.kind !== "ult") vic.guarding = !!m.o.roll.guard;
+    const thrown = m.o.kind === "throw";
+    if (m.o.hp !== undefined) vic.hp = Number(m.o.hp) || 0;
+    if (thrown) { releaseHold(atk); vic.stun = 0; atk.state = "Attack"; atk.stateTime = 0; atk.atkCd = GRAB.rest; MOTION.attack(atk, "toss"); }
     resolveHit(atk, vic, m.o);
-    atk.facing = facing;
+    if (!thrown) atk.facing = facing;
+    else if (atk.rem) atk.rem.facing = atk.facing;
     if (!(m.o.roll.guard && m.o.breaksGuard)) vic.guarding = held;
     if (vic.isPlayer || atk.isPlayer) net.hist.clear(); // 넉백 이전 위치와 비교하면 엉뚱하게 보정되므로 기록을 새로 쌓는다
   }
@@ -3013,9 +3719,10 @@
     for (const a of fighters) {
       const s = m.seats[a.seat];
       if (!s) continue;
-      const [wx, y, vy, hp, ult, tick, act, cue] = s;
+      const [wx, y, vy, hp, ult, tick, act, cue, held] = s;
       const x = wx * net.flip;
       a.hp = hp;
+      if (a.holdVic && a.holdVic.seat !== held) releaseHold(a); // 호스트에서 이미 풀린 잡기가 화면에 남지 않게 한다
       if (!a.isPlayer) {
         a.x += fix(x - a.x);
         if (Math.abs(y - a.y) > 40) { a.y += fix(y - a.y); a.vy = vy; }
@@ -3046,7 +3753,15 @@
     net.lastRx = performance.now();
     if (m.k === "bye") { onSeatGone(from, true); return; }
     if (m.k === "rk") { if (window.RANKING) window.RANKING.onMessage(m); return; }
-    if (net.finished) return;
+    if (net.finished) {
+      const sender = net.host && fighters.find(f => f.seat === from); // 결과 화면에서도 연결이 살아 있는지 계속 본다
+      if (sender && sender.rem) sender.rem.rx = performance.now();
+      if (net.host) { if (m.k === "again" && !net.gone) countVote(from); }
+      else if (m.k === "votes") { net.votes = Number(m.n) || 0; showVotes(); }
+      else if (m.k === "votesoff") rematchOff();
+      else if (m.k === "regame") startOnline(net.match);
+      return;
+    }
     if (m.k === "in" || m.k === "act") {
       const seat = net.host ? from : m.s;
       const a = fighters.find(f => f.seat === seat);
@@ -3056,7 +3771,7 @@
       const limit = net.host ? 1 : 3; // AI는 돌진할 때 사람보다 빠르다
       a.rem.tick = Number(m.n) || 0;
       a.rem.mx = Math.max(-limit, Math.min(limit, Number(m.mx) || 0)) * net.flip;
-      a.rem.guard = !!m.g; a.rem.facing = m.f * net.flip > 0 ? 1 : -1;
+      a.rem.guard = !!m.g; a.rem.held = !!m.h; a.rem.facing = m.f * net.flip > 0 ? 1 : -1;
       if (net.host) NET.send({ k: "in", s: seat, n: 0, mx: a.rem.mx, g: a.rem.guard, f: a.rem.facing }, seat);
       return;
     }
@@ -3064,10 +3779,22 @@
     if (m.k === "state") { if (phase === "Active") applyHostState(m); GIMMICK.clockIn(m.gk); }
     else if (m.k === "hit") replayHit(m);
     else if (m.k === "gk") GIMMICK.onNet(m);
+    else if (m.k === "grab" || m.k === "tech") {
+      const a = fighters.find(f => f.seat === m.a), v = fighters.find(f => f.seat === m.v);
+      if (!a || !v) return;
+      if (m.k === "grab") { a.stun = 0; a.facing = m.f * net.flip > 0 ? 1 : -1; startHold(a, v); }
+      else { if (a.holdVic !== v) { a.holdVic = v; v.heldBy = a; } breakThrow(a, v); }
+      if (a.isPlayer || v.isPlayer) net.hist.clear();
+    }
     else if (m.k === "go") { clearMatchTimers(); startNextRound(); }
-    else if (m.k === "end") resolveRoundEnd(m.win === null ? null : m.win === net.roster[net.seat].team, !!m.timeOver);
+    else if (m.k === "end") {
+      // 결과 화면의 기록은 판정한 호스트의 것을 그대로 쓴다
+      for (const [seat, row] of Array.isArray(m.st) ? m.st : []) { const f = fighters.find(f => f.seat === seat); if (f) STATS.sync(f, row); }
+      resolveRoundEnd(m.win === null ? null : m.win === net.roster[net.seat].team, !!m.timeOver);
+    }
     else if (m.k === "left") {
       const a = fighters.find(f => f.seat === m.s);
+      net.gone = true;
       if (a) showBanner(a.name, t("netSeatAI"), 1.6);
     }
   }
@@ -3244,18 +3971,32 @@
   });
 
   STORY.init({
-    fighters: () => fighters, make: makeActor, clear: clearArena, snap: snapCamera, hud: updateHUDText,
+    fighters: () => fighters, make: o => makeActor(storyFoe(o)), clear: clearArena, snap: snapCamera, hud: updateHUDText,
     stage: id => { stageOverride = id; }, phase: v => { phase = v; }, getPhase: () => phase,
     title: () => { const d = TITLES.find(t => t.id === save.equippedTitle); return d ? d.name : ""; },
     versus(on) {
       document.getElementById("top-center").style.display = on ? "flex" : "none";
+      document.getElementById("btn-pause").classList.remove("off");
       document.getElementById("p2-wrap").style.display = "block";
       renderRoundOrbs();
     },
     cutscene: playCutscene, banner: showBanner, coins: awardCoins, won: () => DAILY.win(),
-    pose: startVictory, finish: endMatch, later: scheduleMatch,
+    pose: startVictory, finish: endMatch, later: scheduleMatch, combo: () => comboCount, popup: (x, y, text, color) => addPopup(x, y, text, color, true),
+    portrait: drawActorPortrait, hold() { slowMo = 0; hitstop = 0; },
     spark(x, y, color) { spawnStarburst(x, y, color, 60, 8); spawnParticles(x, y, color, 16, 260); },
     achieve: () => store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); })
+  });
+
+  LOBBY.init({
+    canvas, mode: () => mode, image: url => images[url], fighter: getFighterDef, mySkin: () => save.equippedSkin,
+    player: () => fighters.find(f => f.isPlayer), dummy: () => fighters.find(f => f.isDummy),
+    go(id) {
+      const run = {
+        shop: () => openShop("Shop"), inv: () => openShop("Inventory"), board: () => DAILY.open(), versus: openPlay, friend: openFriendMenu,
+        story: () => startMode("Story"), sandbag: startTraining, combo: () => COMBO.openMenu(), replay: () => REPLAY.openMenu(), rank: () => document.querySelector("#rank-badge").click()
+      }[id];
+      if (run) run(); else startMode(id);
+    }
   });
 
   const lists = { get popups() { return popups; }, get slashFX() { return slashFX; }, get ringFX() { return ringFX; }, get starbursts() { return starbursts; }, get beams() { return beams; }, get afterimages() { return afterimages; }, get particles() { return particles; } };
@@ -3263,10 +4004,11 @@
     get superFlash() { return superFlash; }, set superFlash(v) { superFlash = v; }, get chromaFlash() { return chromaFlash; }, set chromaFlash(v) { chromaFlash = v; },
     get slowMo() { return slowMo; }, set slowMo(v) { slowMo = v; }, get hitstop() { return hitstop; }, set hitstop(v) { hitstop = v; },
     get lightning() { return lightningFlash; }, set lightning(v) { lightningFlash = v; },
-    get shakeTime() { return shakeTime; }, set shakeTime(v) { shakeTime = v; }, get shakeMag() { return shakeMag; }, set shakeMag(v) { shakeMag = v; }
+    get shakeTime() { return shakeTime; }, set shakeTime(v) { shakeTime = shakeDur = v; }, get shakeMag() { return shakeMag; }, set shakeMag(v) { shakeMag = v; },
+    get shakeDir() { return [shakeX, shakeY]; }, set shakeDir(v) { [shakeX, shakeY] = v; }
   };
   REPLAY.init({
-    get mode() { return mode; }, get net() { return net; }, get wave() { return waveNum; }, get combo() { return comboCount; }, get cutscene() { return csActive; },
+    get mode() { return mode; }, get net() { return net; }, get wave() { return waveNum; }, get combo() { return comboCount; }, get comboInfo() { return comboCount ? `${comboDmg},${comboScaleNow}` : ""; }, showComboInfo, get cutscene() { return csActive; },
     get phase() { return phase; }, set phase(v) { phase = v; }, get fighters() { return fighters; }, set fighters(v) { fighters = v; },
     get time() { return roundTimer; }, set time(v) { roundTimer = v; }, get wins() { return [p1Wins, p2Wins]; }, set wins(v) { [p1Wins, p2Wins] = v; },
     get drops() { return drops; }, set drops(v) { drops = v; }, get telegraphs() { return telegraphs; }, set telegraphs(v) { telegraphs = v; },
@@ -3288,7 +4030,11 @@
   function resize() {
     canvas.width = Math.max(320, window.innerWidth || document.documentElement.clientWidth || 1280);
     canvas.height = Math.max(240, window.innerHeight || document.documentElement.clientHeight || 760);
-    deckH = document.getElementById("control-deck").offsetHeight || 80;
+    // 1280x720보다 큰 화면에서는 단추와 글자를 같은 비율로 키운다 (theme.css의 --ui)
+    const ui = Math.max(1, Math.min(canvas.width / 1280, canvas.height / 720, 2.5));
+    document.documentElement.style.setProperty("--ui", ui.toFixed(3));
+    LOBBY.ui = ui;
+    deckH = document.getElementById("control-deck").getBoundingClientRect().height || 80; measureHud(); LOBBY.measure();
   }
   window.addEventListener("resize", resize); resize();
 
@@ -3345,12 +4091,19 @@
     booted = true;
     if (SPLASH && SPLASH.isActive()) SPLASH.after(() => startGame(true)); else startGame(false);
   }
+  // 이번 실행에서 오프닝을 아직 안 보여 줬는지. 부를 때 보여 준 것으로 적는다
+  function openingDue() {
+    if (SPLASH && SPLASH.skipAll) return false;
+    try { if (sessionStorage.getItem("openingSeen")) return false; sessionStorage.setItem("openingSeen", "1"); } catch (_) {}
+    return true;
+  }
   function startGame(behindSplash) {
     resize();
     document.getElementById("load-status").textContent = t("loadDone");
     renderStages();
     // 첫 실행 순서: 언어 선택 → 오프닝 컷신 → 튜토리얼 → 로그인(startLobby 안의 LOGIN_GATE)
     const enter = fromOpening => { if (!save.tutorialDone) startOpeningStoryTutorial(fromOpening); else startLobby(); };
+    const due = openingDue();
     if (OPENING && !save.introSeen) {
       OPENING.askLanguage(code => {
         if (I18N) save.lang = I18N.setLang(code);
@@ -3358,6 +4111,8 @@
         OPENING.play(() => { save.introSeen = true; store.save(); enter(true); });
       });
     }
+    // 켤 때마다 오프닝을 보여 준다. 게임을 켜 둔 채 새로 고친 화면과 자동 시험에서는 생략한다
+    else if (OPENING && due) OPENING.play(() => enter(false));
     else enter(false);
     const loading = document.getElementById("loading-screen");
     // 시작 로고가 걷힐 때 이미 끝난 로딩 창이 비치지 않게 바로 없앤다
@@ -3370,7 +4125,7 @@
     document.getElementById("load-fill").style.width = `${pct}%`;
     if (loaded >= SHEET_URLS.length) finishBoot();
   }
-  if (OPENING && !save.introSeen) OPENING.load();
+  if (OPENING) OPENING.load();
   for (const url of SHEET_URLS) {
     const img = new Image();
     images[url] = img;
@@ -3400,7 +4155,7 @@
   const heard = { ult: 0, combo: 0, time: 99, beat: 0, step: 0 };
   function syncSounds(dt) {
     const opening = (SPLASH && SPLASH.isActive()) || (OPENING && OPENING.isActive());
-    AUDIO.setAmbience(opening ? null : getStage().id);
+    AUDIO.setAmbience(opening ? null : mode === "Lobby" ? "MidnightStreet" : getStage().id);
     const p1 = fighters.find(f => f.isPlayer);
     if (opening || !p1 || isFrozen() || REPLAY.on) return; // 리플레이는 기록된 소리를 낸다
 
@@ -3432,11 +4187,11 @@
       pollGamepadPause();
       if (isFrozen()) acc = 0;
       while (acc >= FIXED_DT) { step(FIXED_DT); REPLAY.tick(); acc -= FIXED_DT; }
-      render();
+      if (OUTRO.isOpen()) OUTRO.frame(dt); else render();
 
       if (document.getElementById("shop-overlay").classList.contains("open") && shopTab === "Skins") {
         prevTick += dt;
-        drawPortrait(document.getElementById("previewCanvas"), selectedSkin, false, Math.floor(prevTick * 1.4) % 2 === 1);
+        drawPreview();
       }
     } catch (err) {
       console.error("[GameLoop]", err);

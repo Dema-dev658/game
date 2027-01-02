@@ -31,10 +31,10 @@ window.DAILY = (() => {
     ]
   };
   const TEXT = {
-    ko: { title: "일일 미션", chip: "미션", attend: "출석 보상", today: "오늘 출석", day: "{0}일째", claim: "받기 +{0} C", done: "완료", got: "받음", all: "오늘 미션 모두 끝내기", reset: "새 미션까지 {0}시간 {1}분", clear: "미션 완료!", note: "하루를 빠져도 출석은 이어집니다.", open: "모두 보기", tomorrow: "내일 +{0} C" },
-    en: { title: "Daily missions", chip: "Missions", attend: "Daily reward", today: "Check in", day: "Day {0}", claim: "Get +{0} C", done: "Done", got: "Claimed", all: "Finish all of today's missions", reset: "New missions in {0}h {1}m", clear: "Mission complete!", note: "Missing a day won't reset your progress.", open: "See all", tomorrow: "Tomorrow +{0} C" },
-    ja: { title: "デイリーミッション", chip: "ミッション", attend: "出席報酬", today: "今日の出席", day: "{0}日目", claim: "受取 +{0} C", done: "達成", got: "受取済", all: "今日のミッションをすべて達成", reset: "次のミッションまで {0}時間{1}分", clear: "ミッション達成!", note: "1日休んでも出席は途切れません。", open: "すべて見る", tomorrow: "明日 +{0} C" },
-    zh: { title: "每日任务", chip: "任务", attend: "签到奖励", today: "今日签到", day: "第{0}天", claim: "领取 +{0} C", done: "完成", got: "已领取", all: "完成今天的所有任务", reset: "{0}小时{1}分后刷新任务", clear: "任务完成！", note: "漏签一天也不会重置进度。", open: "查看全部", tomorrow: "明天 +{0} C" }
+    ko: { board: "미션과 출석", title: "오늘의 미션", chip: "미션", attend: "출석 보상", today: "오늘 출석", day: "{0}일째", claim: "받기 +{0} C", done: "완료", got: "받음", all: "오늘 미션 모두 끝내기", reset: "새 미션까지 {0}시간 {1}분", clear: "미션 완료!", note: "하루를 빠져도 출석은 이어집니다.", open: "모두 보기", tomorrow: "내일 +{0} C" },
+    en: { board: "Missions", title: "Today's missions", chip: "Missions", attend: "Daily reward", today: "Check in", day: "Day {0}", claim: "Get +{0} C", done: "Done", got: "Claimed", all: "Finish all of today's missions", reset: "New missions in {0}h {1}m", clear: "Mission complete!", note: "Missing a day won't reset your progress.", open: "See all", tomorrow: "Tomorrow +{0} C" },
+    ja: { board: "ミッションと出席", title: "今日のミッション", chip: "ミッション", attend: "出席報酬", today: "今日の出席", day: "{0}日目", claim: "受取 +{0} C", done: "達成", got: "受取済", all: "今日のミッションをすべて達成", reset: "次のミッションまで {0}時間{1}分", clear: "ミッション達成!", note: "1日休んでも出席は途切れません。", open: "すべて見る", tomorrow: "明日 +{0} C" },
+    zh: { board: "任务与签到", title: "今日任务", chip: "任务", attend: "签到奖励", today: "今日签到", day: "第{0}天", claim: "领取 +{0} C", done: "完成", got: "已领取", all: "完成今天的所有任务", reset: "{0}小时{1}分后刷新任务", clear: "任务完成！", note: "漏签一天也不会重置进度。", open: "查看全部", tomorrow: "明天 +{0} C" }
   };
   const lang = () => (I18N ? I18N.getLang() : "ko");
   const L = (k, ...a) => (TEXT[lang()] || TEXT.ko)[k].replace(/\{(\d)\}/g, (_, i) => a[i]);
@@ -126,8 +126,11 @@ window.DAILY = (() => {
     if (!m || count(d, m) >= m.goal) return;
     d.prog[id] = Math.min(m.goal, (d.prog[id] || 0) + n);
     saveSoon();
-    if (d.prog[id] >= m.goal) toast(nameOf(m));
+    if (d.prog[id] >= m.goal) { done.push(m); toast(nameOf(m)); }
   }
+  // 지난번에 물어본 뒤로 끝낸 미션의 이름 (경기 결과 화면에서 쓴다)
+  let done = [];
+  function takeDone() { const names = done.map(nameOf); done = []; return names; }
   let ultKoAt = -1e9;
   function hit(isCrit, combo) {
     track("hit");
@@ -184,7 +187,7 @@ window.DAILY = (() => {
     b.onclick = () => { if (AUDIO) AUDIO.sfx("Click"); fn(); };
     return b;
   }
-  let card, chip, overlay, toastEl, toastTimer = null, toasts = [];
+  let chip, overlay, toastEl, toastTimer = null, toasts = [];
 
   function missionRow(d, m) {
     const n = count(d, m), got = d.claimed[m.id] !== undefined, full = n >= m.goal;
@@ -194,15 +197,9 @@ window.DAILY = (() => {
     const end = got ? el("span", "dm-got", L("got")) : full ? button("px-btn active dm-claim", L("claim", m.coin), () => claim(m.id)) : el("span", "dm-coin", `+${m.coin} C`);
     return el("div", `dm-row${got ? " got" : ""}`, "", el("div", "dm-main", "", el("div", "dm-name", nameOf(m)), el("div", "dm-prog", "", bar, el("span", "", `${n}/${m.goal}`))), end);
   }
-  function renderCard(d) {
+  function renderChip(d) {
     const left = waiting(d);
-    card.replaceChildren(el("div", "px-titlebar", "", el("span", "", L("title")), button("dm-more", L("open"), open)));
-    const list = el("div", "dm-body");
-    if (!attended(d)) list.append(button("px-btn active dm-attend", `${L("today")} · ${L("claim", ATTEND[d.att.n % 7])}`, claimAttend));
-    list.append(...missionsFor(d.day).map(m => missionRow(d, m)));
-    if (allClaimed(d) && d.claimed.all === undefined) list.append(button("px-btn active dm-attend", `${L("all")} · +${COIN.all} C`, () => claim("all")));
-    card.append(list);
-    chip.replaceChildren(el("span", "dm-chip-lbl", L("chip")));
+    chip.replaceChildren(el("span", "px-icon"), el("span", "dm-chip-lbl", L("chip")));
     if (left) chip.append(el("b", "dm-badge", String(left)));
     chip.classList.toggle("ready", left > 0);
   }
@@ -210,25 +207,27 @@ window.DAILY = (() => {
     const done = attended(d), filled = done ? (d.att.n - 1) % 7 + 1 : d.att.n % 7;
     const cells = el("div", "da-grid");
     ATTEND.forEach((coins, i) => {
-      const cls = i < filled ? " got" : (i === filled && !done ? " now" : "");
-      cells.append(el("div", `da-cell${cls}${i === 6 ? " big" : ""}`, "", el("span", "", L("day", i + 1)), el("b", "", i < filled ? L("got") : `+${coins} C`)));
+      const now = i === filled && !done, cls = i < filled ? " got" : now ? " now" : "";
+      const cell = el(now ? "button" : "div", `da-cell${cls}${now ? " dm-attend" : ""}`, "", el("i", "da-lamp", String(i + 1)), el("b", "", i < filled ? L("got") : now ? L("claim", coins) : `+${coins} C`));
+      if (now) { cell.type = "button"; cell.onclick = () => { if (AUDIO) AUDIO.sfx("Click"); claimAttend(); }; }
+      cells.append(cell);
     });
     const mins = Math.max(0, Math.ceil((new Date().setHours(24, 0, 0, 0) - Date.now()) / 60000));
     const allGot = d.claimed.all !== undefined;
     const bonus = el("div", `dm-row dm-all${allGot ? " got" : ""}`, "", el("div", "dm-main", "", el("div", "dm-name", L("all"))),
       allGot ? el("span", "dm-got", L("got")) : allClaimed(d) ? button("px-btn active dm-claim", L("claim", COIN.all), () => claim("all")) : el("span", "dm-coin", `+${COIN.all} C`));
     overlay.querySelector(".dd-body").replaceChildren(
-      el("div", "dd-head", "", el("b", "", L("attend")), el("span", "", L("note"))), cells,
-      done ? el("div", "da-next", L("tomorrow", ATTEND[d.att.n % 7])) : button("px-btn active dm-attend", `${L("today")} · ${L("claim", ATTEND[d.att.n % 7])}`, claimAttend),
+      el("div", "dd-head", "", el("b", "", L("attend")), el("span", "", done ? L("tomorrow", ATTEND[d.att.n % 7]) : L("note"))), cells,
       el("div", "dd-head", "", el("b", "", L("title")), el("span", "", L("reset", Math.floor(mins / 60), mins % 60))),
-      ...missionsFor(d.day).map(m => missionRow(d, m)), bonus);
-    overlay.querySelector(".dd-title").textContent = `${L("attend")} · ${L("title")}`;
+      el("div", "dm-notes", "", ...missionsFor(d.day).map(m => missionRow(d, m))), bonus);
+    overlay.querySelector(".dd-title").textContent = L("board");
+    overlay.querySelector(".px-close").textContent = I18N ? I18N.t("toVillage") : "마을로";
   }
   const isOpen = () => overlay.classList.contains("open");
   function render() {
-    if (!card) return;
+    if (!chip) return;
     const d = state();
-    renderCard(d);
+    renderChip(d);
     if (isOpen()) renderModal(d);
   }
   function open() {
@@ -253,11 +252,10 @@ window.DAILY = (() => {
 
   function build() {
     const lobby = document.getElementById("lobby-ui"), wrap = document.getElementById("game-wrap");
-    card = el("div", "px-win"); card.id = "daily-card";
     chip = button("px-btn", "", open); chip.id = "daily-chip";
-    lobby.append(card, chip);
+    (document.querySelector("#side-menu .btn-col") || lobby).insertBefore(chip, document.getElementById("m-inv"));
     overlay = el("div"); overlay.id = "daily-overlay";
-    overlay.append(el("div", "px-win dd-modal", "", el("div", "px-titlebar", "", el("span", "dd-title"), button("px-close", "X", close)), el("div", "dd-body")));
+    overlay.append(el("div", "px-win screen dd-modal", "", el("div", "px-titlebar", "", el("span", "dd-title"), button("px-close", "X", close)), el("div", "dd-body")));
     overlay.onclick = e => { if (e.target === overlay) close(); };
     toastEl = el("div"); toastEl.id = "daily-toast";
     wrap.append(overlay, toastEl);
@@ -277,5 +275,5 @@ window.DAILY = (() => {
   }
   if (typeof document !== "undefined" && document.getElementById("lobby-ui")) build();
 
-  return { hit, ko, win, parry: () => track("parry"), wave: () => track("wave"), render, close, merge, owed, missionsFor, POOL, COIN, ATTEND };
+  return { open, takeDone, waiting: () => waiting(state()), hit, ko, win, parry: () => track("parry"), wave: () => track("wave"), render, close, merge, owed, missionsFor, POOL, COIN, ATTEND };
 })();

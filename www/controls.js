@@ -24,7 +24,7 @@ window.CONTROLS = (() => {
     jump: T("점프", "Jump", "ジャンプ", "跳跃"), light: T("평타", "Light", "弱攻撃", "轻击"), heavy: T("강공", "Heavy", "強攻撃", "重击"),
     ult: T("필살기", "Super", "必殺技", "必杀"), guard: T("가드", "Guard", "ガード", "防御"), dash: T("대시", "Dash", "ダッシュ", "冲刺"),
     move: T("이동", "move", "移動", "移动"), pause: T("일시정지", "pause", "ポーズ", "暂停"),
-    hint: T("바꿀 동작을 고른 뒤 새 키를 누르세요.", "Pick an action, then press a new key.", "変えたい動作を選び、新しいキーを押してください。", "选择动作后按下新的按键。"),
+    hint: T("바꿀 동작을 고른 뒤 새 키를 누르세요. 잡기는 가드를 누른 채 평타입니다.", "Pick an action, then press a new key. To throw, hold Guard and press Light.", "変えたい動作を選び、新しいキーを押してください。投げはガードを押しながら弱攻撃です。", "选择动作后按下新的按键。投掷：按住防御再按轻击。"),
     hintP2: T("2P 키는 한 컴퓨터에서 둘이 할 때 씁니다.", "2P keys are for two players on one computer.", "2Pキーは1台のPCで2人で遊ぶ時に使います。", "2P 按键用于同一台电脑双人对战。"),
     padOn: T("패드 {0}개 연결됨. 이동은 스틱과 방향 패드, 일시정지는 Start입니다.", "{0} gamepad(s) connected. Move with the stick or D-pad; Start pauses.", "パッド{0}台接続中。移動はスティックか十字キー、Startでポーズ。", "已连接 {0} 个手柄。用摇杆或方向键移动，Start 暂停。"),
     padOff: T("패드를 연결하고 아무 버튼이나 누르면 인식됩니다.", "Connect a gamepad and press any button to detect it.", "パッドを接続し、どれかボタンを押すと認識されます。", "连接手柄并按任意键即可识别。"),

@@ -59,6 +59,13 @@ window.COMBO = (() => {
       ["K> E K", 0.95, L("천뢰 부르기", "Call the Thunder", "天雷を呼ぶ", "召唤天雷")],
       ["K> D J J J E K", 0.8, L("뇌신의 수련", "Thunder God Drill", "雷神の修行", "雷神修行")]
     ],
+    TideWrestler: [
+      ["J J K", 1.0, L("샅바 잡기", "Take the Grip", "帯取り", "抓住腰带")],
+      ["K D J J", 1.0, L("넘기고 쫓기", "Throw and Chase", "投げて追う", "摔后追击")],
+      ["S ^J J K", 0.95, L("파도 타기", "Ride the Wave", "波乗り", "乘浪")],
+      ["J J J E", 0.95, L("밀물 메치기", "High Tide Slam", "満ち潮投げ", "涨潮摔")],
+      ["J J J D K E", 0.9, L("천하장사", "Champion of the Sand", "天下壮士", "天下壮士")]
+    ],
     MechaBoxer: [
       ["K> J J", 1.0, L("부스터 진입", "Booster Entry", "ブースター突入", "推进突入")],
       ["J J J K J", 0.9, L("강철 원투", "Steel One-Two", "鋼鉄ワンツー", "钢铁连拳")],
@@ -82,7 +89,7 @@ window.COMBO = (() => {
 
   const UI = {
     mode:   L("콤보 도전", "Combo Trials", "コンボチャレンジ", "连段挑战"),
-    sub:    L("파이터 9명 · 과제 45개 · 없는 파이터도 연습 가능", "9 fighters · 45 trials · try any fighter", "9人 · 45課題 · 未所持の格闘家も練習可", "9名斗士 · 45个课题 · 未拥有也可练习"),
+    sub:    L("파이터 10명 · 과제 50개 · 없는 파이터도 연습 가능", "10 fighters · 50 trials · try any fighter", "10人 · 50課題 · 未所持の格闘家も練習可", "10名斗士 · 50个课题 · 未拥有也可练习"),
     pick:   L("연습할 파이터를 고르세요", "Choose a fighter to train", "練習する格闘家を選択", "选择要练习的斗士"),
     J:      L("평타", "Light", "弱攻撃", "轻击"),
     K:      L("강공격", "Heavy", "強攻撃", "重击"),

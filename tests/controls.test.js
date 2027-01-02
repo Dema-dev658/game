@@ -64,6 +64,10 @@ const pad = (page, n, ...down) => page.evaluate(([n, down]) => {
   const browser = await chromium.launch();
   const page = await open(browser);
 
+  // 마을에서는 J가 말 걸기라서, 공격은 혼자 연습(샌드백)에서 확인한다
+  const train = p => p.evaluate(() => document.getElementById("m-dummy").click());
+  await train(page);
+
   // 기본 배치
   check("기본: D로 이동, J로 평타", await moved(page, "d") > 20 && await attacks(page, "j"));
   check("기본: 1P만 있으면 오른쪽 Shift도 대시", await page.evaluate(() => CONTROLS.action("p1", "ShiftRight", true) === "dash" && !CONTROLS.action("p1", "ShiftRight", false)));
@@ -91,7 +95,7 @@ const pad = (page, n, ...down) => page.evaluate(([n, down]) => {
   check("새 키로 공격, 옛 키는 멈춤", await attacks(page, "u") && await attacks(page, "k") && !await attacks(page, "j"));
   const deck = await page.evaluate(() => ["btn-right", "btn-j", "btn-k"].map(i => document.querySelector(`#${i} kbd`).textContent).join());
   check("아래 조작판의 키 표시", deck === "→,K,U", deck);
-  await page.click("#m-shop");
+  await page.click("#btn-lobby"); await page.click("#m-shop");
   check("상점 기술 설명의 키 표시", (await page.textContent("#p-skills .ps-key")) === "U" || (await page.evaluate(() => { document.querySelectorAll(".skin-card")[8].click(); return document.querySelector("#p-skills .ps-key").textContent; })) === "U");
   await page.keyboard.press("Escape");
 

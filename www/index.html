@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="backup.css" />
   <link rel="stylesheet" href="replay.css" />
   <link rel="stylesheet" href="splash.css" />
+  <link rel="stylesheet" href="lobby.css" />
+  <link rel="stylesheet" href="outro.css" />
 </head>
 <body>
 <div id="game-wrap">
@@ -26,7 +28,11 @@
   <!-- Top Segmented HUD -->
   <div id="hud-top">
     <div id="top-left">
-      <div id="mode-tag">로비 · 기본 파이터</div>
+      <canvas id="me-face" width="104" height="104"></canvas>
+      <div id="me-text">
+        <div id="mode-tag">로비 · 기본 파이터</div>
+        <div id="me-row"><button id="m-account" type="button" style="display:none;"><span id="lbl-account">로그인</span></button></div>
+      </div>
       <div id="coin-tag">250 C</div>
     </div>
 
@@ -62,9 +68,6 @@
     <div id="top-right">
       <button class="sq-btn on" id="btn-lang" title="Language (KO/EN/JA/ZH)">KO</button>
       <button class="sq-btn" id="btn-settings" title="설정 (Settings)">⚙</button>
-      <button class="sq-btn on" id="btn-crt" title="CRT 스캔라인 토글">CRT</button>
-      <button class="sq-btn on" id="btn-bgm" title="배경음악 음소거">BGM</button>
-      <button class="sq-btn on" id="btn-sfx" title="효과음 음소거">SFX</button>
       <button class="sq-btn" id="btn-pause" title="Pause (P / Esc)">II</button>
       <button class="sq-btn rose" id="btn-lobby" style="display:none;">로비</button>
     </div>
@@ -72,7 +75,6 @@
 
   <!-- Lobby Training Dummy Stats -->
   <div id="train-stats" class="px-win">
-    <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
     <div class="px-titlebar"><span id="lbl-train-stats">TRAINING STATS</span></div>
     <div class="ts-body">
       <div id="ts-dmg">콤보 데미지: 0 (최고 0)</div>
@@ -82,37 +84,34 @@
 
   <!-- Lobby Left Side Menu + Play/Stage Panel -->
   <div id="lobby-ui">
-    <div id="game-logo"><span class="lg-top">2D ARCADE</span><span class="lg-main">FIGHT</span></div>
+    <div id="npc-layer"></div>
+    <div id="lobby-hint"></div>
     <div id="side-menu" class="px-win">
-      <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
-      <div class="px-titlebar"><span id="lbl-menu">MENU</span></div>
       <div class="btn-col">
-        <button class="px-btn" id="m-story"><span class="px-icon" style="background-position:-84px -28px"></span><span><span class="ms-title" id="lbl-story">스토리 모드</span><span class="ms-sub" id="lbl-story-sub"></span></span></button>
-        <button class="px-btn" id="m-play"><span class="px-icon" style="background-position:0 0"></span><span id="lbl-play">일반 모드</span></button>
-        <button class="px-btn" id="m-shop"><span class="px-icon" style="background-position:-28px -28px"></span><span id="lbl-shop">상점</span></button>
-        <button class="px-btn" id="m-inv"><span class="px-icon" style="background-position:-56px -28px"></span><span id="lbl-inv">인벤토리</span></button>
-        <button class="px-btn" id="m-account" style="display:none;"><span class="acc-icon"></span><span id="lbl-account">로그인</span></button>
+        <button class="px-btn" id="m-story"><span class="px-icon"></span><span><span class="ms-title" id="lbl-story">스토리</span><span class="ms-sub" id="lbl-story-sub"></span></span></button>
+        <button class="px-btn" id="m-play"><span class="px-icon"></span><span id="lbl-play">대전</span></button>
+        <button class="px-btn" id="m-shop"><span class="px-icon"></span><span id="lbl-shop">상점</span></button>
+        <button class="px-btn" id="m-inv"><span class="px-icon"></span><span id="lbl-inv">보관함</span></button>
       </div>
     </div>
 
     <div id="play-panel" class="px-win">
-      <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
       <div class="px-titlebar">
-        <span id="lbl-select-mode">일반 모드 · SELECT MODE</span>
-        <button class="px-close" id="close-play">X</button>
+        <span id="lbl-select-mode">대전</span>
+        <button class="px-close" id="close-play">마을로</button>
       </div>
       <div class="mode-sec"><span id="lbl-sec-people">사람들과 하기</span></div>
-      <div class="mode-grid">
-        <button class="px-btn mode-card" data-mode="1v1">
-          <span class="px-icon lg" style="background-position:-42px 0"></span>
+      <div class="mode-grid" id="people-grid">
+        <button class="px-btn mode-card people" data-mode="1v1">
+          <span class="mc-art"></span>
           <div><div class="mc-title" id="lbl-mode-1v1">1:1 대전</div><div class="mc-sub" id="lbl-mode-1v1-sub">실제 사람과 매칭 · 3판 2선승</div></div>
         </button>
-        <button class="px-btn mode-card" data-mode="2v2">
-          <span class="px-icon lg" style="background-position:-84px 0"></span>
+        <button class="px-btn mode-card people" data-mode="2v2">
+          <span class="mc-art"></span>
           <div><div class="mc-title" id="lbl-mode-2v2">2:2 팀전</div><div class="mc-sub" id="lbl-mode-2v2-sub">실제 사람과 팀 매칭 · 빈자리는 AI</div></div>
         </button>
-        <button class="px-btn mode-card story-wide" data-mode="Friend">
-          <span class="px-icon lg" style="background-position:-42px 0"></span>
+        <button class="px-btn mode-card people" data-mode="Friend">
+          <span class="mc-art"></span>
           <div><div class="mc-title" id="lbl-mode-friend">친구랑 하기</div><div class="mc-sub" id="lbl-mode-friend-sub">방 코드로 1:1, 2:2 · 한 컴퓨터에서 둘이 하기</div></div>
         </button>
       </div>
@@ -139,7 +138,7 @@
         </button>
       </div>
       <div class="stage-sec">
-        <div class="stage-hdr" id="lbl-stage-hdr">스테이지 선택 (6종)</div>
+        <div class="stage-hdr" id="lbl-stage-hdr">싸울 곳</div>
         <div class="stage-grid" id="stage-grid"></div>
       </div>
     </div>
@@ -147,10 +146,9 @@
 
   <!-- Interactive Tutorial Mission Box -->
   <div id="tutorial-box" class="px-win">
-    <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
     <div class="px-titlebar">
       <span id="tut-step-title">TUTORIAL 1/4</span>
-      <button class="px-close" id="tut-skip" style="width:auto;padding:0 8px;font-size:11px;">건너뛰기</button>
+      <button class="px-close" id="tut-skip" style="width:auto;padding:0 8px;">건너뛰기</button>
     </div>
     <div id="tut-body">
       <div id="tut-msg">[A / D] 이동 후 [Space] 덤블링 점프!</div>
@@ -159,33 +157,36 @@
   </div>
 
   <!-- Combo Counter & Center Banner -->
-  <div id="combo-box"><div id="combo-num">0</div><div id="combo-lbl">HIT COMBO</div></div>
+  <div id="combo-box"><div id="combo-num">0</div><div id="combo-lbl">HIT COMBO</div><div id="combo-info"></div></div>
   <div id="center-banner" class="px-win">
-    <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
     <div id="cb-title">FIGHT!</div>
     <div id="cb-sub"></div>
   </div>
 
-  <!-- Retro Arcade Story Cutscene Overlay -->
+  <!-- Story Dialogue (hanji paper) -->
   <div id="cutscene-overlay">
-    <div id="cs-stage">
-      <canvas id="cs-left-cv" width="170" height="170"></canvas>
-      <canvas id="cs-right-cv" width="170" height="170"></canvas>
-    </div>
-    <div id="cs-box" class="px-win">
-      <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
-      <div class="px-titlebar">
-        <span id="cs-speaker">STORY</span>
-        <button class="px-close" id="cs-skip" style="width:auto;padding:0 8px;font-size:11px;">SKIP</button>
-      </div>
+    <canvas id="cs-left-cv" width="640" height="640"></canvas>
+    <canvas id="cs-right-cv" width="640" height="640"></canvas>
+    <div id="cs-box" class="paper">
+      <div class="who"><span id="cs-speaker">STORY</span></div>
+      <button class="paper-skip" id="cs-skip">SKIP</button>
       <div id="cs-text"></div>
       <div id="cs-foot"><span id="cs-chap">CHAPTER 1</span><span id="cs-next-hint">[SPACE / 클릭] 다음 ▶</span></div>
     </div>
   </div>
 
+  <!-- Village NPC Talk -->
+  <div id="talk">
+    <canvas id="talk-bust" width="640" height="640"></canvas>
+    <div class="paper">
+      <div class="who"><span id="talk-name"></span><small id="talk-role"></small></div>
+      <p id="talk-text"></p>
+      <div id="talk-picks"></div>
+    </div>
+  </div>
+
   <!-- Victory Quote Box -->
   <div id="win-quote" class="px-win">
-    <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
     <canvas id="wq-cv" width="96" height="96"></canvas>
     <div id="wq-body">
       <div id="wq-head"><span id="wq-tag">WINNER</span><span id="wq-name"></span></div>
@@ -196,34 +197,33 @@
 
   <!-- VS Intro Overlay -->
   <div id="vs-overlay">
-    <div class="px-win vs-card"><div class="rivet r-tl"></div><div class="rivet r-br"></div><canvas id="vs-p1-cv" width="150" height="150"></canvas><div id="vs-p1-name" style="font-weight:900;color:var(--rose);margin-top:6px">1P</div></div>
+    <div class="px-win vs-card"><canvas id="vs-p1-cv" width="150" height="150"></canvas><div id="vs-p1-name" style="font-weight:900;color:var(--rose);margin-top:6px">1P</div></div>
     <div class="vs-emblem">VS</div>
-    <div class="px-win vs-card"><div class="rivet r-tl"></div><div class="rivet r-br"></div><canvas id="vs-p2-cv" width="150" height="150"></canvas><div id="vs-p2-name" style="font-weight:900;color:var(--sage);margin-top:6px">2P</div></div>
+    <div class="px-win vs-card"><canvas id="vs-p2-cv" width="150" height="150"></canvas><div id="vs-p2-name" style="font-weight:900;color:var(--sage);margin-top:6px">2P</div></div>
   </div>
 
   <!-- Shop / Character Inventory Modal -->
   <div id="shop-overlay">
     <div id="shop-modal" class="px-win">
-      <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
       <div class="px-titlebar">
         <span id="shop-title">스킨 상점</span>
         <div class="tab-row" id="shop-tabs"></div>
         <div style="display:flex;align-items:center;gap:10px;">
-          <span id="shop-coins" style="color:var(--ink);font-weight:900">250 C</span>
-          <button class="px-close" id="close-shop">X</button>
+          <span id="shop-coins">250 C</span>
+          <button class="px-close" id="close-shop">마을로</button>
         </div>
       </div>
       <div class="shop-body">
         <div id="shop-list"></div>
         <div id="shop-preview">
-          <div style="font-size:12px;color:var(--amber);font-weight:900" id="prev-rarity">일반</div>
-          <canvas id="previewCanvas" width="180" height="180"></canvas>
-          <div style="text-align:center">
-            <div style="font-size:17px;font-weight:900" id="prev-name">기본 파이터</div>
-            <div style="font-size:12px;color:var(--muted);margin-top:3px" id="prev-desc"></div>
+          <div class="sp-hero"><i class="sp-halo"></i><i class="sp-ped"></i><canvas id="previewCanvas" width="640" height="640"></canvas></div>
+          <div class="sp-info">
+            <div id="prev-rarity">일반</div>
+            <div id="prev-name">기본 파이터</div>
+            <div id="prev-desc"></div>
+            <div id="p-skills"></div>
+            <button class="px-btn active" id="prev-action">장착중</button>
           </div>
-          <div id="p-skills"></div>
-          <button class="px-btn active" id="prev-action" style="width:100%;justify-content:center;">장착중</button>
         </div>
       </div>
     </div>
@@ -231,7 +231,6 @@
 
   <!-- Bottom Physical Arcade Control Deck (PC Key Feedback + Mobile Touch) -->
   <div id="control-deck" class="px-win">
-    <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
     <div class="pad-group">
       <button class="cab-btn sage" id="btn-left" data-act="left">◀<br>A</button>
       <button class="cab-btn sage" id="btn-right" data-act="right">▶<br>D</button>
@@ -259,7 +258,6 @@
   <!-- Pause Menu -->
   <div id="pause-overlay">
     <div id="pause-modal" class="px-win">
-      <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
       <div class="px-titlebar"><span id="lbl-pause">일시정지</span></div>
       <div id="pause-body">
         <button class="px-btn active" id="pause-resume">계속하기</button>
@@ -273,22 +271,23 @@
   <!-- Settings Modal -->
   <div id="settings-overlay">
     <div id="settings-modal" class="px-win">
-      <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
       <div class="px-titlebar">
-        <span id="lbl-settings-title">⚙ 설정 (SETTINGS)</span>
+        <span id="lbl-settings-title">설정</span>
         <button class="px-close" id="close-settings">X</button>
       </div>
       <div class="set-body">
+        <button class="px-btn" id="set-desktop" hidden>바탕화면으로 가기</button>
         <div class="set-sec">
           <div class="set-hdr" id="lbl-set-audio">오디오</div>
-          <label class="set-row"><span id="lbl-set-bgm">배경음악 볼륨</span><div class="set-ctrl"><input type="range" id="set-bgm-vol" min="0" max="100" value="14" /><span id="set-bgm-val">14%</span></div></label>
-          <label class="set-row"><span id="lbl-set-sfx">효과음 볼륨</span><div class="set-ctrl"><input type="range" id="set-sfx-vol" min="0" max="100" value="100" /><span id="set-sfx-val">100%</span></div></label>
+          <label class="set-row"><span id="lbl-set-bgm">배경음악 볼륨</span><div class="set-ctrl"><input type="range" id="set-bgm-vol" min="0" max="100" value="14" /><span id="set-bgm-val">14%</span><button type="button" class="mute-btn on" id="btn-bgm">음소거</button></div></label>
+          <label class="set-row"><span id="lbl-set-sfx">효과음 볼륨</span><div class="set-ctrl"><input type="range" id="set-sfx-vol" min="0" max="100" value="100" /><span id="set-sfx-val">100%</span><button type="button" class="mute-btn on" id="btn-sfx">음소거</button></div></label>
           <label class="set-row"><span id="lbl-set-voice">아나운서 목소리</span><input type="checkbox" id="set-voice" /></label>
         </div>
         <div class="set-sec">
           <div class="set-hdr" id="lbl-set-gfx">화면 / 효과</div>
-          <label class="set-row"><span id="lbl-set-crt">CRT 스캔라인</span><input type="checkbox" id="set-crt" /></label>
+          <label class="set-row"><span id="lbl-set-crt">CRT 스캔라인</span><button type="button" id="btn-crt" hidden></button><input type="checkbox" id="set-crt" /></label>
           <label class="set-row"><span id="lbl-set-shake">화면 흔들림</span><input type="checkbox" id="set-shake" /></label>
+          <label class="set-row"><span id="lbl-set-boxes">판정 박스 표시 (연습, F7)</span><input type="checkbox" id="set-boxes" /></label>
           <label class="set-row"><span id="lbl-set-dmg">데미지 숫자 표시</span><input type="checkbox" id="set-dmg" /></label>
           <label class="set-row"><span id="lbl-set-flash">타격 플래시</span><input type="checkbox" id="set-flash" /></label>
         </div>
@@ -319,6 +318,20 @@
     </div>
   </div>
 
+  <!-- Quit Confirm (desktop) -->
+  <div id="quit-overlay">
+    <div id="quit-modal" class="px-win">
+      <div class="px-titlebar"><span id="quit-title">게임 종료</span></div>
+      <div id="quit-body">
+        <div id="quit-ask">종료하시겠습니까?</div>
+        <div class="mm-row">
+          <button class="px-btn" id="quit-yes">예</button>
+          <button class="px-btn active" id="quit-no">아니요</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Online Matchmaking Modal -->
   <div id="mm-overlay">
     <div id="mm-actions" class="px-win" style="display:none;">
@@ -329,7 +342,6 @@
       </div>
     </div>
     <div id="mm-modal" class="px-win">
-      <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
       <div class="px-titlebar">
         <span id="lbl-mm-title">1:1 대전 상대 찾기</span>
         <button class="px-close" id="mm-close">X</button>
@@ -360,14 +372,13 @@
   <!-- Update Available Modal -->
   <div id="update-overlay">
     <div id="update-modal" class="px-win">
-      <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
       <div class="px-titlebar">
         <span id="upd-title">★ UPDATE AVAILABLE</span>
         <button class="px-close" id="upd-close">X</button>
       </div>
       <div id="upd-body">
         <div id="upd-ver" style="font-size:18px;font-weight:900;color:var(--amber);">새 버전이 출시되었습니다!</div>
-        <div id="upd-notes" style="font-size:13px;color:var(--text);line-height:1.5;max-height:140px;overflow-y:auto;"></div>
+        <div id="upd-notes" style="color:var(--text);line-height:1.5;max-height:140px;overflow-y:auto;"></div>
         <div style="display:flex;gap:10px;width:100%;">
           <button class="px-btn active" id="upd-download" style="flex:1;justify-content:center;">최신 버전 다운로드</button>
           <button class="px-btn" id="upd-later" style="justify-content:center;">나중에</button>
@@ -392,12 +403,10 @@
   <!-- Boot Loading Screen -->
   <div id="loading-screen">
     <div id="load-card" class="px-win">
-      <div class="rivet r-tl"></div><div class="rivet r-tr"></div><div class="rivet r-bl"></div><div class="rivet r-br"></div>
-      <div class="px-titlebar"><span>SYSTEM BOOT // 2D ARCADE FIGHT</span></div>
+      <div class="px-titlebar"><span>2D ARCADE FIGHT</span></div>
       <div id="load-body">
         <span class="px-icon lg" style="background-position:0 0"></span>
-        <div style="font-size:20px;font-weight:900;color:var(--amber);letter-spacing:2px;">2D ARCADE FIGHT</div>
-        <div id="load-status" style="font-size:12px;color:var(--muted);">16비트 스프라이트 불러오는 중...</div>
+                <div id="load-status" style="color:var(--muted);">16비트 스프라이트 불러오는 중...</div>
         <div id="load-track"><div id="load-fill"></div><div class="seg-notches"></div></div>
       </div>
     </div>
@@ -408,12 +417,17 @@
 <script src="i18n.js"></script>
 <script src="i18n-content.js"></script>
 <script src="lines.js"></script>
+<script src="combat-data.js"></script>
+<script src="visual-data.js"></script>
+<script src="pixel-layer.js"></script>
 <script src="skills.js"></script>
 <script src="controls.js"></script>
 <script src="audio.js"></script>
+<script src="quit.js"></script>
 <script src="splash.js"></script>
 <script src="net.js"></script>
 <script src="cloud-config.js"></script>
+<script src="puppet.js"></script>
 <script src="opening.js"></script>
 <script src="motion.js"></script>
 <script src="fx.js"></script>
@@ -421,8 +435,12 @@
 <script src="daily.js"></script>
 <script src="stage-gimmicks.js"></script>
 <script src="endings.js"></script>
+<script src="story-late.js"></script>
 <script src="story.js"></script>
 <script src="replay.js"></script>
+<script src="lobby.js"></script>
+<script src="match-stats.js"></script>
+<script src="outro.js"></script>
 <script src="engine.js"></script>
 <script src="account.js"></script>
 <script src="account-ui.js"></script>
