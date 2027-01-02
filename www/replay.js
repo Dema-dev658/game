@@ -69,11 +69,12 @@ window.REPLAY = (() => {
   // q: 정수로 바꿀 때 곱하는 값, tol: 예측과 이만큼까지 달라도 적지 않는다, pred: 적지 않았을 때 다음 값(s초 뒤)
   const up = (v, s) => (v > 0 ? v + s : 0), down = (v, s) => Math.max(0, v - s);
   const settle = (v, s) => 1 + (v - 1) * Math.pow(0.78, s * 60);
-  const spin = (v, s) => { if (!v) return 0; const n = v + Math.sign(v) * s / 0.4; return Math.abs(n) >= 1 ? 0 : n; };
+  // 0~1 구간의 식은 전에 저장한 리플레이가 쓰므로 바꾸지 않는다. 실제 덤블링 속도와의 차이는 기록에 남는다
+  const spin = (v, s) => { if (!v) return 0; if (Math.abs(v) > 1) return MOTION.flip(v, s); const n = v + Math.sign(v) * s / 0.4; return Math.abs(n) >= 1 ? 0 : n; };
   const FIELDS = [
     { k: "x", q: 2, tol: 0.4 }, { k: "y", q: 2, tol: 0.4 }, { k: "flags", q: 1 }, { k: "state", q: 1 }, { k: "hp", q: 1 }, { k: "ult", q: 1, tol: 0.6 },
     { k: "stateTime", q: 100, tol: 0.03, pred: (v, s) => v + s }, { k: "squashX", q: 50, tol: 0.03, pred: settle, init: 1 }, { k: "squashY", q: 50, tol: 0.03, pred: settle, init: 1 },
-    { k: "dashCd", q: 20, tol: 0.08, pred: down }, { k: "flash", q: 100, tol: 0.03, pred: down }, { k: "spin", q: 100, tol: 0.05, pred: spin },
+    { k: "dashCd", q: 20, tol: 0.08, pred: down }, { k: "flash", q: 100, tol: 0.03, pred: down }, { k: "spin", q: 100, tol: 0.03, pred: spin },
     { k: "downRot", q: 50, tol: 0.03 }, { k: "downT", q: 20, tol: 0.08, pred: up }, { k: "winT", q: 20, tol: 0.08, pred: up }
   ];
   const [X, Y, FLAGS, STATE, HP, ULT, STATE_T, SQ_X, SQ_Y, DASH_CD, FLASH, SPIN, DOWN_ROT, DOWN_T, WIN_T] = FIELDS.map((_, i) => i);

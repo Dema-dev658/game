@@ -104,6 +104,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${w}-${lang}-${name}.png`) });
       };
       await scan("lobby");
+      if (lang === "ko") { // 발밑 칭호가 메뉴나 조작판에 가려지지 않는지
+        const gap = (bar, label) => page.evaluate(async ([id, label]) => {
+          const P = CanvasRenderingContext2D.prototype, text = P.fillText; let low = 0;
+          __T.f.find(f => f.isPlayer).title = label;
+          P.fillText = function (t, x, y) { if (t === label) { const m = this.getTransform(); low = Math.max(low, m.d * (y + 5) + m.f); } return text.apply(this, arguments); };
+          await new Promise(r => setTimeout(r, 250)); P.fillText = text;
+          return low ? Math.round(document.getElementById(id).getBoundingClientRect().top - low) : -999;
+        }, [bar, label]);
+        const gaps = [await gap("side-menu", "칭호A")];
+        await page.evaluate(() => LOBBY.train()); await sleep(80); gaps.push(await gap("control-deck", "칭호B"));
+        await page.evaluate(() => __T.startMode("AI")); await sleep(300); gaps.push(await gap("control-deck", "칭호C"));
+        await page.evaluate(() => __T.startLobby()); await sleep(200);
+        check(`${w}x${h}: 칭호가 메뉴와 조작판 위에 보인다`, gaps.every(g => g >= 1), `로비, 연습, 대전 간격 ${gaps.join(", ")}px`);
+      }
       for (const [name, sel, close] of [["play", "#m-play", "#close-play"], ["shop", "#m-shop", "#close-shop"], ["inv", "#m-inv", "#close-shop"], ["board", "#daily-chip", "#daily-overlay .px-close"], ["settings", "#btn-settings", null]]) {
         await page.click(sel); await sleep(120); await scan(name);
         if (close) await page.click(close); else await page.keyboard.press("Escape");

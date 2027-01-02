@@ -57,7 +57,7 @@ window.LOBBY = (() => {
       mut: ["이 마을의 노을은 따뜻하군.", "The sunset here is warm.", "この村の夕焼けは暖かいな。", "这村子的晚霞真温暖。"] }
   ];
   const LAMPS = [[-717, -616], [-484, -531], [-682, -344], [-446, -317], [473, -492], [728, -594], [442, -288], [643, -304], [92, -166], [-770, -164]];
-  const EDGE = 900, HALF = 960, TOP = 634, LOW = 86; // 배경 그림은 1920x720, 바닥 선은 위에서 634
+  const EDGE = 900, HALF = 960, TOP = 634, LOW = 86, BADGE = 38; // 배경 그림은 1920x720, 바닥 선은 위에서 634. BADGE: 발밑 칭호가 차지하는 높이
   const REACH = 70, STAND = 227, FOOT = 0.8625;      // 말 거는 거리, 서 있는 그림의 크기와 발 위치
 
   const IMG = {};
@@ -147,11 +147,21 @@ window.LOBBY = (() => {
   }
   const shadow = (c, x, y, w) => { c.fillStyle = "rgba(20,8,14,0.5)"; c.beginPath(); c.ellipse(x, y, w, w * 0.2, 0, 0, 7); c.fill(); };
 
+  // 발밑 칭호가 아래 메뉴(연습 중에는 조작판)에 가려지지 않게, 그 위쪽 끝을 재서 바닥을 정한다
+  const bars = { menu: Infinity, deck: Infinity };
+  const barTop = () => bars[training ? "deck" : "menu"];
+  function measure() {
+    const wrap = $("game-wrap").getBoundingClientRect();
+    for (const [k, id] of [["menu", "side-menu"], ["deck", "control-deck"]]) {
+      const r = $(id).getBoundingClientRect();
+      if (r.height) bars[k] = r.top - wrap.top;
+    }
+  }
   // 화면에 마을을 얼마나 크게, 어느 높이에 둘지. 조작판이 보이는 연습 중에는 그 위로 바닥을 올린다
   function view(W, H, deckH) {
     viewW = W;
     zoom = Math.max(H / 720, W / 1900, 0.66) * (training && H > 480 ? 1.08 : 1);
-    floorY = training ? Math.min(H - LOW * zoom, H - deckH - 36) : H - LOW * zoom;
+    floorY = Math.min(H - LOW * zoom, training ? H - deckH - 36 : H, barTop() - BADGE * zoom);
     return { zoom, floorY };
   }
   const limit = () => Math.max(0, HALF - viewW / 2 / zoom);
@@ -374,6 +384,7 @@ window.LOBBY = (() => {
     if (!on) { training = false; if (talking) closeTalk(); walkTo = walkTalk = near = null; }
     wrap.classList.toggle("lobby", on);
     wrap.classList.toggle("train", on && training);
+    measure();
     $("btn-lobby").style.display = on ? (training ? "flex" : "none") : $("btn-lobby").style.display;
   }
   function enter(keep) {
@@ -406,7 +417,7 @@ window.LOBBY = (() => {
   }
 
   const API = {
-    ui: 1, init, active, busy, press, steer, keydown, tick, view, focus, draw, drawFront, sync, enter, train, paint, paintCards, standing, bust, talk: id => talk(NPCS.find(n => n.id === id)),
+    ui: 1, init, active, busy, press, steer, keydown, tick, view, measure, deckTop: () => bars.deck, focus, draw, drawFront, sync, enter, train, paint, paintCards, standing, bust, talk: id => talk(NPCS.find(n => n.id === id)),
     training: () => training, EDGE, NPCS, scale: 1.14
   };
   return API;

@@ -22,7 +22,7 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
   await page.route("**/cloud-config.js", r => r.fulfill({ contentType: "text/javascript", body: "" }));
   await page.route("**/engine.js", route => {
     const src = fs.readFileSync(path.join(WWW, "engine.js"), "utf8"), end = src.lastIndexOf("})();");
-    const hook = `window.__T = { get f(){return fighters}, set f(v){fighters=v}, get mode(){return mode}, get phase(){return phase}, set phase(v){phase=v}, make: makeActor, rect: getSpriteRect,
+    const hook = `window.__T = { noGimmick(){ GIMMICK.reset(); }, get f(){return fighters}, set f(v){fighters=v}, get mode(){return mode}, get phase(){return phase}, set phase(v){phase=v}, make: makeActor, rect: getSpriteRect,
       atk: performAttack, dash: doDash, jump: doJump, guard: startGuard, clear: clearMatchTimers, adv(n){ for (let i = 0; i < n; i++) step(1/60); render(); }, get hitstop(){return hitstop}, calm(){ hitstop = 0; slowMo = 0; } };\n`;
     route.fulfill({ contentType: "text/javascript", body: src.slice(0, end).replace(/requestAnimationFrame\(loop\);/g, "if (!window.__stop) requestAnimationFrame(loop);") + hook + src.slice(end) });
   });
@@ -38,7 +38,7 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
   const out = await page.evaluate(() => {
     const T = __T, res = {};
     const fresh = (opt, foe = {}) => {
-      T.phase = "Active"; T.calm();
+      T.phase = "Active"; T.calm(); T.noGimmick(); // 스테이지 기믹이 측정에 끼어들지 않게 한다
       T.f = [T.make({ isPlayer: true, x: -40, maxHp: 500, ...opt }), T.make({ team: "B", x: 60, facing: -1, maxHp: 500, ...foe })];
       T.f[1].isDummy = false; T.f[1].aiCd = 99;
       for (const a of T.f) a.entryT = 1;
@@ -96,6 +96,17 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
     g.clearRect(0, 0, 120, 90); PIXEL.flush(g); d = read();
     res.pixel = [soft, uneven, Math.abs(filled - Math.PI * 900) < 250, !d.some(Boolean), g.globalCompositeOperation];
     res.cells = [1, 1.5, 2, 3].map(PIXEL.cellSize).join();
+    // 덤블링: 각도가 튀지 않고, 도는 중에는 웅크리며, 내려오기 전에 끝난다. 점프 높이와 시간은 그대로다
+    const angle = a => { let r = 0; MOTION.apply({ translate() {}, transform() {}, scale() {}, rotate(v) { r += v; } }, a, 73, false); return r / Math.PI / 2; };
+    const tumble = (again, vx = 0) => {
+      [a, b] = fresh({}); a.x = -200; b.x = 500; b.isDummy = true; a.vx = vx; T.jump(a);
+      let prev = angle(a), total = 0, jump = 0, n = 0, tuck = false, peak = 0;
+      while (n < 120) { if (n === again) T.jump(a); T.adv(1); n += 1; if (a.y <= 0) break; peak = Math.max(peak, a.y); tuck = tuck || ext(a) === E.crouch; let d = angle(a) - prev; prev += d; d -= Math.round(d); jump = Math.max(jump, Math.abs(d)); total += d; }
+      return { turns: Math.round(total * 10) / 10 + 0, left: Math.abs(total - Math.round(total)), jump, tuck, n, peak: Math.round(peak) };
+    };
+    res.flip = { one: tumble(-1), two: tumble(16), quick: tumble(4), back: tumble(-1, -300) };
+    [a] = fresh({}); T.jump(a); T.adv(12); T.dash(a); T.adv(1); res.flipCut = [a.somersault];
+    [a] = fresh({}); T.jump(a); T.adv(12); T.atk(a, "light"); T.adv(1); res.flipCut.push(a.somersault);
     T.clear();
     return res;
   });
@@ -105,6 +116,11 @@ const check = (name, ok, info = "") => { if (!ok) failed += 1; console.log(`${ok
   check("등장 연출은 실제 위치를 바꾸지 않음", out.entry[0] === -40 && out.entry[1] === 0 && out.entry[2] > 100, out.entry.join());
   check("벽 충돌", out.wall[0] === 520 && out.wall[1], out.wall.join());
   check("공중에 뜬 뒤 낙법으로 착지", out.launch.every(Boolean), out.launch.join());
+  const { one, two, quick, back } = out.flip, flips = [one, two, quick, back];
+  check("덤블링은 한 바퀴, 이단 점프는 이어서 두 바퀴, 물러나면 뒤로", one.turns === 1 && two.turns === 2 && quick.turns === 1 && back.turns === -1, flips.map(f => f.turns).join());
+  check("덤블링 각도가 튀지 않고 착지 전에 끝남", flips.every(f => f.jump < 0.08 && f.left < 0.03 && f.tuck), flips.map(f => f.jump.toFixed(3)).join());
+  check("점프 시간과 높이 그대로", one.n === back.n && one.n >= 42 && one.n <= 45 && one.peak > 125 && one.peak < 140, `${one.n}프레임, ${one.peak}`);
+  check("대시와 공격은 덤블링을 바로 끝냄", out.flipCut.every(v => v === 0), out.flipCut.join());
   check("이펙트 개수 제한", out.max <= 260 && out.left === 0, `${out.max} → ${out.left}`);
   check("타격 파편 수와 카운터 어둡게 처리의 정리", out.light8 === 10 && out.heavy14 === 16 && out.dim === 0, [out.light8, out.heavy14, out.dim].join());
   check("K.O. 연출", out.ko);

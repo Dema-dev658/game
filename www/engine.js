@@ -1000,8 +1000,7 @@
     }
     a.jumpsUsed += 1;
     a.vy = a.jumpsUsed === 1 ? JUMP_VEL : JUMP_VEL * 0.94;
-    a.somersault = 0.001;
-    a.somersaultDir = a.facing;
+    MOTION.jump(a);
     a.squashX = 0.82; a.squashY = 1.24;
     a.state = "Jump"; a.stateTime = 0;
     AUDIO.sfx("Jump");
@@ -1015,7 +1014,7 @@
     COMBO.dash(a);
     dropSwing(a);
     if (tutActive && tutStep === 2 && a.isPlayer) nextTutorialStep();
-    a.dashTimer = 0.16; a.invuln = 0.16; a.dashCd = 0.85;
+    a.dashTimer = 0.16; a.invuln = 0.16; a.dashCd = 0.85; a.somersault = 0;
     a.vx = a.facing * DASH_SPD;
     a.squashX = 1.25; a.squashY = 0.82;
     AUDIO.sfx("Dash");
@@ -2054,10 +2053,7 @@
       a.x = Math.max(-edgeX(), Math.min(edgeX(), a.x + (a.vx + GIMMICK.drift(a)) * simDt));
       a.y += a.vy * simDt;
 
-      if (a.somersault > 0) {
-        a.somersault += simDt / 0.40;
-        if (a.somersault >= 1) a.somersault = 0;
-      }
+      a.somersault = MOTION.flip(a.somersault, simDt);
 
       if (a.y <= GROUND_Y) {
         if (a.jumpsUsed > 0) {
@@ -3053,7 +3049,7 @@
         ctx.rotate(vp.rot);
       }
       if (a.hp <= 0 || vp) ctx.scale(a.facing * a.squashX, a.squashY);
-      else MOTION.apply(ctx, a, sz * 0.46);
+      else MOTION.apply(ctx, a, sz * 0.46, spr.sw === 320);
 
       if (spr.img && spr.img.complete && spr.img.naturalWidth > 0) {
         const ds = sz * spr.sw / 256;
@@ -3141,12 +3137,15 @@
 
       // Equipped Title Badge below fighter feet!
       if (a.title) {
+        ctx.font = font(11);
+        const label = tx(a.title), tw = Math.max(92, Math.ceil(ctx.measureText(label).width) + 16); // 긴 번역도 칸 안에 들어간다
+        const ty = village ? 12 : Math.min(12, (LOBBY.deckTop() - floorY - 3) / totalZoom - 19); // 작은 화면에서 줌이 들어가도 조작판에 가려지지 않는다
         ctx.fillStyle = "rgba(18, 13, 24, 0.88)";
-        ctx.fillRect(ax - 46, 12, 92, 18);
+        ctx.fillRect(ax - tw / 2, ty, tw, 18);
         ctx.strokeStyle = "#EEB25C"; ctx.lineWidth = 1.5;
-        ctx.strokeRect(ax - 46, 12, 92, 18);
-        ctx.fillStyle = "#EEB25C"; ctx.font = font(11); ctx.textAlign = "center";
-        ctx.fillText(tx(a.title), ax, 25);
+        ctx.strokeRect(ax - tw / 2, ty, tw, 18);
+        ctx.fillStyle = "#EEB25C"; ctx.textAlign = "center";
+        ctx.fillText(label, ax, ty + 13);
       }
     }
 
@@ -4031,7 +4030,7 @@
     const ui = Math.max(1, Math.min(canvas.width / 1280, canvas.height / 720, 2.5));
     document.documentElement.style.setProperty("--ui", ui.toFixed(3));
     LOBBY.ui = ui;
-    deckH = document.getElementById("control-deck").getBoundingClientRect().height || 80; measureHud();
+    deckH = document.getElementById("control-deck").getBoundingClientRect().height || 80; measureHud(); LOBBY.measure();
   }
   window.addEventListener("resize", resize); resize();
 

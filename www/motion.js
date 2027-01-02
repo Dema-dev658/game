@@ -25,6 +25,26 @@ window.MOTION = (() => {
   const isSwing = a => a.state === "Attack" || a.state === "Ultimate";
   const busy = a => isSwing(a) || a.state === "Windup";
 
+  // 덤블링(a.somersault)은 진행도다. 0~1은 한 바퀴, 도는 중에 다시 뛰면 1~2 구간에서 지금 각도부터 이어서 두 바퀴째까지 돈다.
+  // 몸을 펴고 뛰어올라, 웅크린 채 빠르게 돌고, 다시 펴면서 내려온다. 체공 시간(약 0.72초) 안에 끝나야 한다.
+  const FLIP = 0.52, FLIP2 = 0.80, FLIP_EASE = 0.65, TUCK_Y = 0.38;
+  const ease01 = u => u * (1 - FLIP_EASE) + u * u * (3 - 2 * u) * FLIP_EASE;
+  const turns = s => (s > 1 ? 2 * ease01(s - 1) : ease01(s)); // 지금까지 돈 바퀴 수
+  const tucked = s => s > 1 ? s < 1.84 : s > 0.14 && s < 0.80;
+  function flip(s, dt) { // 부호는 도는 방향.
+    if (!s) return 0;
+    const m = Math.abs(s), two = m > 1, n = m + dt / (two ? FLIP2 : FLIP);
+    return n >= (two ? 2 : 1) ? 0 : Math.sign(s) * n;
+  }
+  function jump(a) {
+    const s = a.somersault, done = s > 0 ? turns(s) : 0;
+    if (done > 0 && (done < 0.2 || s > 1)) return; // 막 돌기 시작했으면 그대로 이어서 돈다
+    if (!done) { a.somersault = 0.001; a.somersaultDir = Math.abs(a.vx) > 60 ? Math.sign(a.vx) : a.facing; return; } // 뒤로 물러나며 뛰면 뒤로 돈다
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; if (ease01(mid) * 2 < done) lo = mid; else hi = mid; }
+    a.somersault = 1 + hi;
+  }
+
   function init(a) {
     a.m = { ox: 0, oy: 0, rot: 0, lean: 0, sx: 1, sy: 1, spin: 0, flip: 1 };
     a.move = "jab"; a.swings = 0;
@@ -70,6 +90,7 @@ window.MOTION = (() => {
     }
     if (a.state === "Hurt") return { base: [3, 1], ext: a.hurtHard && !a.airHurt ? EXT.bent : null };
     if (a.guarding) return { base: [1, 1], ext: EXT.guard };
+    if (a.somersault > 0) return tucked(a.somersault) ? { base: [1, 1], ext: EXT.crouch } : { base: [0, 1], ext: null };
     if (a.dashTimer > 0 || a.lunge > 0) return { base: a.y > 4 ? [0, 1] : [2, 0], ext: EXT.dash };
     if (a.aiTele > 0) return { base: [1, 1], ext: null };
     if (a.state === "Jump") return { base: [0, 1], ext: null };
@@ -118,7 +139,8 @@ window.MOTION = (() => {
     } else if (a.guarding) {
       const b = a.blockT / 0.16;
       p.lean = -0.07 - 0.10 * b; p.ox = -4 - 11 * b; p.sy = 0.96; p.sx = 1 + 0.03 * b;
-    } else if (a.dashTimer > 0 || a.lunge > 0) { p.lean = 0.30; p.sy = 0.90; p.sx = 1.10; p.ox = 6; }
+    } else if (a.somersault > 0) { /* 도는 동안에는 기울이거나 늘이지 않는다 */ }
+    else if (a.dashTimer > 0 || a.lunge > 0) { p.lean = 0.30; p.sy = 0.90; p.sx = 1.10; p.ox = 6; }
     else if (a.aiTele > 0) { const w = Math.sin(t * 60) * 1.5; p.lean = -0.15; p.ox = -9 + w; p.sy = 0.95; }
     else if (a.state === "Jump") {
       const v = clamp(a.vy / 760, -1, 1);
@@ -156,6 +178,7 @@ window.MOTION = (() => {
   // 매 60Hz 단계마다 한 명씩. fire(이름, a)로 이펙트와 소리가 필요한 순간을 알린다
   function step(a, dt, active, fire) {
     const swinging = busy(a), ground = a.y <= 4, w = a.was;
+    if (swinging || a.state === "Hurt" || a.guarding || a.lunge > 0) a.somersault = 0; // 공격, 피격, 가드는 바로 선 자세로 한다
     const dec = k => { a[k] = Math.max(0, a[k] - dt); };
     dec("landT"); dec("skidT"); dec("recT"); dec("blockT"); dec("wallT");
 
@@ -195,19 +218,24 @@ window.MOTION = (() => {
     return form === "fist" || form === "heavy" ? { x: 0, y: 330 * (1 - u * u) } : { x: -a.facing * 260 * (1 - u) * (1 - u), y: 0 };
   }
 
-  // 몸의 변형을 캔버스에 적용한다. 원점은 그림 가운데, foot은 가운데에서 발까지의 거리
-  function apply(ctx, a, foot) {
-    const m = a.m, f = a.facing;
+  // 몸의 변형을 캔버스에 적용한다. 원점은 그림 가운데, foot은 가운데에서 발까지의 거리, ext는 추가 그림을 쓰는지
+  function apply(ctx, a, foot, ext) {
+    const m = a.m, f = a.facing, s = m.spin ? 0 : a.somersault;
+    // 도는 중에는 늘어난 몸이 비틀려 보이지 않도록 원래 비율로 되돌린다
+    const q = s > 0 ? 1 - clamp(s > 1 ? 1 : s / 0.14, 0, 1) : 1;
     ctx.translate(f * m.ox, -m.oy + foot);
     ctx.rotate(f * m.rot);
     ctx.transform(1, 0, -m.lean * f, 1, 0, 0);
-    ctx.scale(m.sx * a.squashX, m.sy * a.squashY);
+    ctx.scale(1 + (m.sx * a.squashX - 1) * q, 1 + (m.sy * a.squashY - 1) * q);
     ctx.translate(0, -foot);
     if (m.spin) ctx.rotate(m.spin * f);
-    else if (a.somersault > 0) ctx.rotate(a.somersault * Math.PI * 2 * a.somersaultDir);
+    else if (s > 0) {
+      ctx.rotate(turns(s) * Math.PI * 2 * a.somersaultDir);
+      if (ext && tucked(s)) ctx.translate(0, -foot * TUCK_Y); // 웅크린 그림은 칸 아래쪽에 있어, 몸 가운데를 축으로 맞춘다
+    }
     const w = Math.abs(m.flip) < 0.18 ? 0.18 * (m.flip < 0 ? -1 : 1) : m.flip;
     ctx.scale(f * w, 1);
   }
 
-  return { EXT, STYLE, styleOf, init, attack, release, swing, hurt, block, enter, frame, step, entryOffset, apply, tired };
+  return { EXT, STYLE, styleOf, flip, jump, init, attack, release, swing, hurt, block, enter, frame, step, entryOffset, apply, tired };
 })();
