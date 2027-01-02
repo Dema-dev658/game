@@ -276,22 +276,26 @@ window.FX = (() => {
     }
   }
 
-  // 필살기 컷인: 파이터 뒤쪽에 비스듬한 띠와 큰 얼굴 (화면 좌표)
-  function drawCut(ctx, W, H) {
+  // 필살기 컷인: 화면 위쪽 띠에 지나가는 얼굴 (화면 좌표). band는 띠의 위치와 높이, px는 도트 하나의 크기
+  function drawCut(ctx, W, band, px) {
     if (!cut || !cut.img || !cut.img.complete || !cut.img.naturalWidth) return;
     const u = 1 - cut.life / cut.max, open = Math.min(1, u * 7) * Math.min(1, (1 - u) * 5);
-    const h = H * 0.30 * open, y = H * 0.40, s = -cut.side;
+    const snap = v => Math.round(v / px) * px, s = -cut.side, h = snap(band.h * open), y = snap(band.y + band.h / 2), COL = px * 8;
+    if (h < px * 4) return;
+    // 계단처럼 꺾이는 띠: 세로 조각마다 도트 단위로 높이를 옮긴다
+    const cols = [];
+    for (let x = 0; x < W; x += COL) cols.push([x, snap(y - h / 2 + (x + COL / 2 - W / 2) * -VISUAL.banner.tilt * s)]);
+    const strip = (top, height) => { for (const [x, t] of cols) ctx.fillRect(x, t + top, COL, height); };
     ctx.save();
-    ctx.translate(W / 2, y); ctx.rotate(-0.07 * s);
-    ctx.globalAlpha = 0.92;
-    ctx.fillStyle = "#120D18"; ctx.fillRect(-W, -h / 2 - 7, W * 2, h + 14);
-    ctx.fillStyle = cut.color; ctx.fillRect(-W, -h / 2 - 3, W * 2, 5); ctx.fillRect(-W, h / 2 - 2, W * 2, 5);
-    ctx.beginPath(); ctx.rect(-W, -h / 2, W * 2, h); ctx.clip();
+    ctx.globalAlpha = 0.45; ctx.fillStyle = "#090914"; strip(h, px * 4);
+    ctx.globalAlpha = 0.94; ctx.fillStyle = "#120D18"; strip(0, h);
+    ctx.globalAlpha = 1; ctx.fillStyle = cut.color; strip(px, px); strip(h - px * 2, px);
+    ctx.beginPath(); for (const [x, t] of cols) ctx.rect(x, t + px * 2, COL, h - px * 4); ctx.clip();
     ctx.globalAlpha = 0.30;
-    for (let i = 0; i < 16; i++) { const w = 120 + (i * 53) % 190, x = ((i * 271 + u * 2600) % (W * 1.4 + 300)) - W * 0.7 - 150; ctx.fillRect(x * s - w / 2, -H * 0.15 + (i * 37) % Math.max(1, H * 0.3), w, 4); }
+    for (let i = 0; i < 16; i++) { const w = 120 + (i * 53) % 190, x = ((i * 271 + u * 2600) % (W * 1.4 + 300)) - W * 0.7 - 150; ctx.fillRect(snap(W / 2 + x * s - w / 2), snap(y - h * 0.5 + (i * 37) % Math.max(1, h)), w, px); }
     ctx.globalAlpha = 1;
-    const size = H * 0.86, x = cut.side * (W * 0.24 - u * 46) - cut.side * Math.max(0, 1 - u * 7) * -W * 0.5;
-    ctx.translate(x, 0); ctx.scale(cut.dir, 1);
+    const size = band.h * 2.9, x = cut.side * (W * 0.30 - u * 46) - cut.side * Math.max(0, 1 - u * 7) * -W * 0.5;
+    ctx.translate(Math.round(W / 2 + x), y); ctx.scale(cut.dir, 1);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(cut.img, cut.frame[0] * 256, cut.frame[1] * 256, 256, 256, -size / 2, -size * 0.20, size, size);
     ctx.restore();

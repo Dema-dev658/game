@@ -161,5 +161,38 @@ window.PIXEL = (() => {
     return stages.get(st.id);
   }
 
-  return { solid, glow, begin, flush, cellSize, toneImage, toneStage, toneColor };
+  // ---- 픽셀 글자 ----------------------------------------------------------------
+  // 숫자와 영문을 도트 글꼴의 원래 크기(12px)로 찍고 외곽선과 그림자를 두른 그림. 그릴 때 정수 배율로 키운다
+  const texts = new Map(), FONT = '700 12px "HudPixel"';
+  let fontReady = false;
+  if (document.fonts && document.fonts.load) document.fonts.load(FONT, "A1").then(f => { fontReady = f.length > 0; }, () => {});
+  function textSprite(text, color) {
+    if (!fontReady || /[^\x20-\x7e]/.test(text)) return null;
+    const key = `${color}|${text}`;
+    let cv = texts.get(key);
+    if (cv) return cv;
+    cv = document.createElement("canvas");
+    const g = cv.getContext("2d", { willReadFrequently: true });
+    g.font = FONT;
+    const w = Math.ceil(g.measureText(text).width) + 4, h = 17;
+    cv.width = w; cv.height = h;
+    g.font = FONT; g.textBaseline = "alphabetic"; g.fillStyle = "#FFFFFF"; g.fillText(text, 2, 12);
+    const src = g.getImageData(0, 0, w, h).data, on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && src[(y * w + x) * 4 + 3] > 110;
+    g.clearRect(0, 0, w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (on(x, y)) g.fillStyle = color;
+      else {
+        let near = on(x - 1, y - 2) || on(x, y - 2); // 아래쪽 그림자
+        for (let j = -1; j <= 1 && !near; j++) for (let i = -1; i <= 1; i++) if (on(x + i, y + j)) { near = true; break; }
+        if (!near) continue;
+        g.fillStyle = VISUAL.popup.outline;
+      }
+      g.fillRect(x, y, 1, 1);
+    }
+    if (texts.size >= 160) texts.delete(texts.keys().next().value);
+    texts.set(key, cv);
+    return cv;
+  }
+
+  return { solid, glow, begin, flush, cellSize, textSprite, toneImage, toneStage, toneColor };
 })();

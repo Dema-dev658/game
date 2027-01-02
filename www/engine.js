@@ -60,7 +60,7 @@
   let phase = "Active"; // Active | Countdown | KO | Over
   let waveNum = 1, roundTimer = 99, timerAcc = 0;
   let p1Wins = 0, p2Wins = 0;
-  let camX = 0, camZoom = 1, shakeTime = 0, shakeDur = 0, shakeMag = 0, shakeX = 0, shakeY = 0, hitstop = 0, slowMo = 0, chromaFlash = 0, superFlash = 0;
+  let camX = 0, camDist = 300, camZoom = 1, shakeTime = 0, shakeDur = 0, shakeMag = 0, shakeX = 0, shakeY = 0, hitstop = 0, slowMo = 0, chromaFlash = 0, superFlash = 0;
   let lightningFlash = 0, lightningCd = 5.5;
   let bannerTimer = 0, comboCount = 0, comboTimer = 0;
   let dummyComboHits = 0, dummyComboDmg = 0, dummyBestHits = 0, dummyBestDmg = 0, dummyHideTimer = 0;
@@ -68,7 +68,7 @@
 
   let fighters = [];
   let particles = [];
-  let popups = [];
+  let popups = [], popupSide = 1;
   let telegraphs = [];
   let drops = [];
   let afterimages = [];
@@ -131,8 +131,26 @@
     REPLAY.note("banner", title, sub, dur);
     document.getElementById("cb-title").textContent = tx(title);
     document.getElementById("cb-sub").textContent = tx(sub);
-    document.getElementById("center-banner").style.display = "block";
+    const box = document.getElementById("center-banner"), isSuper = title === "SUPER ART!";
+    measureHud(); superOn = isSuper;
+    box.classList.toggle("super", isSuper);
+    box.style.top = box.style.height = "";
+    if (isSuper) { const b = superBand(); box.style.top = `${b.y / canvas.height * 100}%`; box.style.height = `${b.h / canvas.height * 100}%`; }
+    box.style.display = "block";
     bannerTimer = dur;
+  }
+  // 체력 바 아래 끝. 화면 크기나 모드에 따라 달라서 잰 값을 쓴다
+  let hudEnd = 0, superOn = false;
+  function measureHud() { hudEnd = document.getElementById("top-center").getBoundingClientRect().bottom || 0; }
+  // 데미지 숫자가 올라갈 수 있는 끝: 체력 바, SUPER ART 띠가 떠 있으면 그 아래
+  function popupLimit() {
+    if (!superOn || bannerTimer <= 0) return hudEnd;
+    const b = superBand(); return b.y + b.h;
+  }
+  // SUPER ART 띠: 체력 바 바로 아래에서 화면 위쪽 1/4까지
+  function superBand() {
+    const B = VISUAL.banner, y = Math.max(hudEnd + B.gap, canvas.height * 0.06);
+    return { y, h: Math.max(B.min, canvas.height * B.bottom - y) };
   }
 
   function renderRoundOrbs() {
@@ -325,7 +343,21 @@
 
   function addPopup(x, y, text, color = "#ECF4E4", big = false) {
     if (save.showDamage === false) return;
-    popups.push({ x: x + (Math.random() - 0.5) * 28, y: y + 120, vy: 92, text: tx(text), color, life: 0.78, max: 0.78, big });
+    const P = VISUAL.popup, body = tx(text), size = P.size[big ? 1 : 0] * 12, w = body.length * size * 0.56 + 8, h = size + 2;
+    const side = popupSide = -popupSide; // 연속으로 맞으면 좌우로 번갈아 흩어진다
+    let px = x + side * P.jitterX * (0.35 + Math.random() * 0.65);
+    // 체력 바에 가리지 않는 높이까지만 올린다
+    const top = Math.max(60, (view.oy - popupLimit() - 8) / view.zoom - P.rise - h);
+    let py = Math.min(y + 120 + (Math.random() * 2 - 1) * P.jitterY, top);
+    const hits = (qx, qy) => popups.some(p => p.w && p.life > p.max * P.fade && Math.abs(p.x - qx) < (p.w + w) / 2 && Math.abs(p.y - qy) < (p.h + h) / 2);
+    // 아직 떠 있는 숫자와 겹치면 위아래로 반 줄씩, 좌우로 글자 폭만큼 옮기며 가까운 빈자리를 찾는다
+    const baseX = px, baseY = py;
+    for (let i = 1; i <= 36 && hits(px, py); i++) {
+      const row = Math.floor(i / 3), q = baseY + h * 0.5 * Math.ceil(row / 2) * (row % 2 ? 1 : -1);
+      if (q > top) continue;
+      py = q; px = baseX + [0, -side, side][i % 3] * w * 0.9;
+    }
+    popups.push({ x: px, y: py, vy: P.rise / P.life, text: body, color, life: P.life, max: P.life, big, w, h });
   }
 
   function spawnDrop() {
@@ -497,7 +529,7 @@
       chromaFlash = 0.20; superFlash = 0.26;
       AUDIO.sfx("SuperFlash");
       AUDIO.sfx("Ultimate");
-      showBanner("SUPER ART!", `${tx(atk.name)} · ${SKILLS.text(skill.name)}`, 0.85);
+      showBanner("SUPER ART!", `${tx(atk.name)} · ${SKILLS.text(skill.name)}`, VISUAL.banner.seconds);
     }
 
     const mv = COMBAT.move(kind, atk.comboStep);
@@ -2180,21 +2212,28 @@
   function stepView(p1) {
     // Dynamic 2-Fighter Auto-Camera & HUD Bars
     if (p1) {
-      let focusX = p1.x * 0.65;
+      const C = VISUAL.camera, maxZoom = canvas.height < 480 ? C.shortMax : C.max;
+      let focusX = p1.x * 0.65, smooth = C.smooth;
       let targetZoom = 1.0;
       const viewMode = REPLAY.view || mode, teamFight = viewMode === "2v2" || mode === "Story" || (net && net.team);
       const foe = (teamFight && nearestFoe(p1, 1e9)) || fighters.find(f => f !== p1 && f.hp > 0);
       if (foe && !foe.npc && (viewMode !== "Wave" || foe.hidden)) {
         focusX = (p1.x + foe.x) * 0.5;
         const dist = Math.abs(p1.x - foe.x);
-        targetZoom = dist < 240 ? 1.06 : (dist > 540 ? 0.90 : 1.0);
+        // 거리가 조금 흔들리는 동안에는 줌을 바꾸지 않는다
+        if (Math.abs(dist - camDist) > C.deadzone) camDist = dist + Math.sign(camDist - dist) * C.deadzone;
+        const u = Math.max(0, Math.min(1, (camDist - C.near) / (C.far - C.near)));
+        targetZoom = maxZoom + (C.min - maxZoom) * u * u * (3 - 2 * u);
+        // 좁은 휴대폰에서는 두 파이터가 함께 보일 때까지 더 줄인다
+        const fit = Math.max(C.floor, canvas.width / ((dist + C.margin * 2) * screenScale(canvas.width, canvas.height)));
+        if (fit < targetZoom) { targetZoom = fit; if (camZoom > fit) smooth = 0.15; }
       }
       if (winFocus) { focusX = winFocus.x; targetZoom = canvas.height < 480 ? 1.0 : 1.22; }
       if (slowMo > 0) targetZoom = 1.18;
       if (superFlash > 0) targetZoom = 1.12;
       if (mode === "Lobby") camX += (LOBBY.focus(p1) - camX) * 0.06;
       else camX += (focusX - camX) * 0.12;
-      camZoom += (targetZoom - camZoom) * 0.12;
+      camZoom += (targetZoom - camZoom) * smooth;
 
       const ultPct = Math.round(p1.ult);
       document.getElementById("ult-fill").style.width = `${ultPct}%`;
@@ -2627,10 +2666,32 @@
 
   // 화면의 픽셀 칸에 맞춘 위치. 카메라가 조금씩 움직일 때 그림이 떨리지 않는다
   const view = { ox: 0, oy: 0, zoom: 1 };
+  const screenScale = (W, H) => W < 760 ? Math.max(0.68, W / 820) : Math.max(1, Math.min(W / 1280, H / 720));
   const snapX = x => (Math.round(x * view.zoom + view.ox) - view.ox) / view.zoom;
   const snapY = y => (Math.round(y * view.zoom + view.oy) - view.oy) / view.zoom;
 
-  function drawStageArt(st, viewW, viewH) {
+// 데미지 숫자: 화면 좌표에서 정수 배율로 찍는다. 화면 밖이나 체력 바 뒤로 나가지 않게 한다
+  function drawPopups(W, respScale) {
+    if (!popups.length) return;
+    const P = VISUAL.popup, limit = popupLimit();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.textAlign = "center"; ctx.lineJoin = "round";
+    for (const pp of popups) {
+      const left = Math.max(0, pp.life / pp.max), shrink = 1 - (1 - P.shrink) * (1 - left), cell = Math.max(2, Math.round(P.size[pp.big ? 1 : 0] * respScale));
+      const spr = PIXEL.textSprite(pp.text, pp.color), size = cell * 12 * (spr ? 1 : 0.85);
+      if (!spr) ctx.font = I18N.hud(size);
+      const w = (spr ? spr.width * cell : ctx.measureText(pp.text).width + 8) * shrink, h = (spr ? spr.height * cell : size) * shrink;
+      const x = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, view.ox + (pp.x - camX) * view.zoom)), y = Math.max(limit + 4 + h, view.oy - pp.y * view.zoom);
+      ctx.globalAlpha = Math.min(1, left / P.fade);
+      if (spr) { ctx.drawImage(spr, Math.round(x - w / 2), Math.round(y - h), Math.round(w), Math.round(h)); continue; }
+      ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.scale(shrink, shrink);
+      ctx.lineWidth = Math.max(4, cell * 2); ctx.strokeStyle = P.outline; ctx.strokeText(pp.text, 0, cell); ctx.strokeText(pp.text, 0, 0);
+      ctx.fillStyle = pp.color; ctx.fillText(pp.text, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+    function drawStageArt(st, viewW, viewH) {
     const img = stageArt[mode === "Story" ? STORY.artOf(st.id) : st.id];
     if (!img || !img.complete || img.naturalWidth === 0) return false;
     const PARALLAX = 0.25;
@@ -2741,7 +2802,7 @@
     LOBBY.sync();
     const village = LOBBY.active() ? LOBBY.view(W, H, deckH) : null;
     const floorY = village ? village.floorY : Math.min(Math.round(H * 0.78), H - deckH - 36);
-    const respScale = W < 760 ? Math.max(0.68, W / 820) : Math.max(1, Math.min(W / 1280, H / 720));
+    const respScale = screenScale(W, H), font = village ? I18N.cf : I18N.hud;
     const totalZoom = village ? village.zoom : camZoom * respScale;
     const [sx, sy] = shakeOffset().map(Math.round);
     const { solid, glow } = PIXEL;
@@ -2886,7 +2947,7 @@
     }
 
     // 필살기 컷인, K.O. 순간의 붉은 배경, 바닥에 깔리는 이펙트 (fx.js)
-    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); FX.drawCut(ctx, W, H); ctx.restore();
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); FX.drawCut(ctx, W, superBand(), PIXEL.cellSize(respScale)); ctx.restore();
     const koShot = FX.koFlash() > 0 && save.hitFlash !== false;
     if (koShot) {
       ctx.fillStyle = "#C8324A"; ctx.fillRect(-half - 60, -floorY / totalZoom - 60, (half + 60) * 2, H / totalZoom + 120);
@@ -2906,7 +2967,7 @@
       ctx.strokeStyle = "#EEB25C"; ctx.lineWidth = 2;
       ctx.strokeRect(tgX - tg.w * 0.5, -10, tg.w, 22);
       if (tg.overhead) continue; // label is drawn above the fighters instead
-      ctx.fillStyle = "#EEB25C"; ctx.font = I18N.cf(18); ctx.textAlign = "center";
+      ctx.fillStyle = "#EEB25C"; ctx.font = font(18); ctx.textAlign = "center";
       ctx.fillText(tx(tg.label), tgX, -26);
     }
 
@@ -2919,7 +2980,7 @@
       ctx.fillRect(dx - 14, dy - 14, 28, 28);
       ctx.strokeStyle = "#E4F0DC"; ctx.lineWidth = 2;
       ctx.strokeRect(dx - 14, dy - 14, 28, 28);
-      ctx.fillStyle = "#ECF4E4"; ctx.font = I18N.cf(12); ctx.textAlign = "center";
+      ctx.fillStyle = "#ECF4E4"; ctx.font = font(12); ctx.textAlign = "center";
       ctx.fillText(tx(d.label), dx, dy - 24);
     }
 
@@ -3032,21 +3093,21 @@
       // 1P / BOSS Overhead Marker
       if (a.isPlayer && !village) {
         const bob = Math.sin(nowSecFull * 6) * 3;
-        ctx.fillStyle = "#000"; ctx.font = I18N.cf(13); ctx.textAlign = "center";
+        ctx.fillStyle = "#000"; ctx.font = font(13); ctx.textAlign = "center";
         ctx.fillText("▼ 1P", ax + 1, ay - sz - 7 + bob);
         ctx.fillStyle = "#EEB25C";
         ctx.fillText("▼ 1P", ax, ay - sz - 8 + bob);
       } else if (a.isBoss) {
-        ctx.fillStyle = "#FF5844"; ctx.font = I18N.cf(14); ctx.textAlign = "center";
+        ctx.fillStyle = "#FF5844"; ctx.font = font(14); ctx.textAlign = "center";
         ctx.fillText("★ BOSS", ax, ay - sz - 22);
       }
 
       if (a.isP2Local) {
-        ctx.fillStyle = "#8CC696"; ctx.font = I18N.cf(13); ctx.textAlign = "center";
+        ctx.fillStyle = "#8CC696"; ctx.font = font(13); ctx.textAlign = "center";
         ctx.fillText("▼ 2P", ax, ay - sz - 8);
       } else if ((a.aiTele > 0 || a.windCue) && !a.isBoss && a.team === "B" && a.hp > 0) {
         // Wind-up cue: this is the moment to guard or parry
-        ctx.fillStyle = a.aiPat === "Ult" ? "#FF5844" : "#EEB25C"; ctx.font = I18N.cf(26); ctx.textAlign = "center";
+        ctx.fillStyle = a.aiPat === "Ult" ? "#FF5844" : "#EEB25C"; ctx.font = font(26); ctx.textAlign = "center";
         ctx.fillText("!", ax, ay - sz - 18);
       }
 
@@ -3072,7 +3133,7 @@
         ctx.fillRect(ax - bw * 0.5, ay - sz - 12, bw * Math.max(0, a.hp / a.maxHp), 9);
         ctx.strokeStyle = "#d9a54c"; ctx.lineWidth = 1.5; ctx.strokeRect(ax - bw * 0.5, ay - sz - 12, bw, 9);
         if ((net && net.team) || REPLAY.view === "2v2") {
-          ctx.font = I18N.cf(12); ctx.textAlign = "center";
+          ctx.font = font(12); ctx.textAlign = "center";
           ctx.fillStyle = "#000"; ctx.fillText(tx(a.name), ax + 1, ay - sz - 18);
           ctx.fillStyle = a.team === "A" ? "#8CC696" : "#FF8A98"; ctx.fillText(tx(a.name), ax, ay - sz - 19);
         }
@@ -3084,7 +3145,7 @@
         ctx.fillRect(ax - 46, 12, 92, 18);
         ctx.strokeStyle = "#EEB25C"; ctx.lineWidth = 1.5;
         ctx.strokeRect(ax - 46, 12, 92, 18);
-        ctx.fillStyle = "#EEB25C"; ctx.font = I18N.cf(11); ctx.textAlign = "center";
+        ctx.fillStyle = "#EEB25C"; ctx.font = font(11); ctx.textAlign = "center";
         ctx.fillText(tx(a.title), ax, 25);
       }
     }
@@ -3098,7 +3159,7 @@
     for (const tg of telegraphs) {
       if (!tg.overhead) continue;
       const lx = tg.w > 600 ? 0 : tg.x - camX;
-      ctx.font = I18N.cf(24); ctx.textAlign = "center";
+      ctx.font = font(24); ctx.textAlign = "center";
       ctx.lineWidth = 6; ctx.strokeStyle = "#120D18"; ctx.strokeText(tx(tg.label), lx, -186);
       ctx.fillStyle = "#FFD978"; ctx.fillText(tx(tg.label), lx, -186);
     }
@@ -3175,19 +3236,7 @@
     PIXEL.flush(ctx);
     if (canShowBoxes()) drawBoxes();
     ctx.globalAlpha = 1;
-    for (const pp of popups) {
-      const prog = 1 - pp.life / pp.max;
-      const popScale = prog < 0.18 ? 1.35 - prog * 1.8 : 1.0;
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, pp.life / pp.max);
-      ctx.translate(pp.x - camX, -pp.y);
-      ctx.scale(popScale, popScale);
-      ctx.font = pp.big ? I18N.cf(24) : I18N.cf(17);
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#000"; ctx.fillText(pp.text, 2, 2);
-      ctx.fillStyle = pp.color; ctx.fillText(pp.text, 0, 0);
-      ctx.restore();
-    }
+    drawPopups(W, respScale);
 
     // 11) Weather Particles (Rain / Embers / Cherry Petals / Dust)
     ctx.fillStyle = st.weather === "rain" ? "rgba(160,220,255,0.48)" : (st.weather === "ember" ? "rgba(255,140,60,0.72)" : (st.id === "MidnightStreet" ? "rgba(255,192,208,0.48)" : "rgba(244,239,230,0.24)"));
@@ -3982,7 +4031,7 @@
     const ui = Math.max(1, Math.min(canvas.width / 1280, canvas.height / 720, 2.5));
     document.documentElement.style.setProperty("--ui", ui.toFixed(3));
     LOBBY.ui = ui;
-    deckH = document.getElementById("control-deck").getBoundingClientRect().height || 80;
+    deckH = document.getElementById("control-deck").getBoundingClientRect().height || 80; measureHud();
   }
   window.addEventListener("resize", resize); resize();
 

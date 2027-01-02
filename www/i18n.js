@@ -604,6 +604,7 @@ window.I18N = (() => {
   const TAG = { ko: "ko", en: "en", ja: "ja", zh: "zh-Hans" };
   const TITLE = { ko: "TitleKO", en: "TitleKO", ja: "TitleKO, TitleJA", zh: "TitleKO, TitleZH" };
   const cf = size => `700 ${size}px ${TITLE[cur]}, serif`;
+  const hud = size => `700 ${size}px HudPixel, ${TITLE[cur]}, serif`; // 전투 화면: 숫자와 영문만 도트 글꼴
 
   function applyDOM() {
     if (document.documentElement) document.documentElement.lang = TAG[cur];
@@ -696,5 +697,5 @@ window.I18N = (() => {
     if (window.CONTROLS) window.CONTROLS.relabel();
   }
 
-  return { ORDER, LABELS, DICT, detectLang, setLang, getLang, nextLang, t, applyDOM, cf };
+  return { ORDER, LABELS, DICT, detectLang, setLang, getLang, nextLang, t, applyDOM, cf, hud };
 })();

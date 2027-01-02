@@ -27,5 +27,11 @@ window.VISUAL = {
     aura: 52, band: 32, core: 14, pulse: 0.20, hz: 10, muzzle: 0.16, streams: 10, sparks: 12,
     blue: { aura: "#258DFF", band: "#72E7FF" }, orange: "#FF8A24" // 색이 흰 파이터는 푸른 빔, 나머지는 주황 오라에 자기 색 띠
   },
-  maxParticles: 260
+  maxParticles: 260,
+  // SUPER ART 배너: 화면 위쪽 띠. bottom 아래 끝(화면 높이 비율), gap 체력 바와의 간격, min 최소 높이(픽셀), tilt 기울기
+  banner: { bottom: 0.25, gap: 6, min: 38, tilt: 0.03, seconds: 0.85 },
+  // 데미지 숫자. jitter 흩어지는 거리, rise 떠오르는 거리, life 초, shrink 끝 크기, fade 마지막에 사라지는 구간의 비율, size 글자 배율(보통, 큰 것)
+  popup: { jitterX: 28, jitterY: 12, rise: 40, life: 0.70, shrink: 0.85, fade: 0.35, size: [2, 3], outline: "#120D18" },
+  // 카메라 줌. near보다 가까우면 max, far보다 멀면 min. deadzone 이만큼 거리가 변해야 움직인다. margin 파이터와 화면 끝의 간격, floor 좁은 화면에서만 쓰는 최소값
+  camera: { min: 0.90, max: 1.12, shortMax: 1.06, near: 180, far: 560, deadzone: 24, smooth: 0.10, margin: 70, floor: 0.50 }
 };
