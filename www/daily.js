@@ -126,8 +126,11 @@ window.DAILY = (() => {
     if (!m || count(d, m) >= m.goal) return;
     d.prog[id] = Math.min(m.goal, (d.prog[id] || 0) + n);
     saveSoon();
-    if (d.prog[id] >= m.goal) toast(nameOf(m));
+    if (d.prog[id] >= m.goal) { done.push(m); toast(nameOf(m)); }
   }
+  // 지난번에 물어본 뒤로 끝낸 미션의 이름 (경기 결과 화면에서 쓴다)
+  let done = [];
+  function takeDone() { const names = done.map(nameOf); done = []; return names; }
   let ultKoAt = -1e9;
   function hit(isCrit, combo) {
     track("hit");
@@ -272,5 +275,5 @@ window.DAILY = (() => {
   }
   if (typeof document !== "undefined" && document.getElementById("lobby-ui")) build();
 
-  return { open, waiting: () => waiting(state()), hit, ko, win, parry: () => track("parry"), wave: () => track("wave"), render, close, merge, owed, missionsFor, POOL, COIN, ATTEND };
+  return { open, takeDone, waiting: () => waiting(state()), hit, ko, win, parry: () => track("parry"), wave: () => track("wave"), render, close, merge, owed, missionsFor, POOL, COIN, ATTEND };
 })();

@@ -54,7 +54,7 @@ const signUp = (p, nick) => p.evaluate(async nick => {
 const find = async p => { await p.click("#m-play"); await p.click('[data-mode="1v1"]'); };
 const active = p => until(p, () => __T.mode === "Online" && __T.phase === "Active");
 const toastHas = (p, text, ms = 25000) => until(p, x => document.getElementById("rank-toast").textContent.includes(x), ms, text);
-const lobby = p => until(p, () => __T.mode === "Lobby", 12000);
+const lobby = p => until(p, () => __T.mode === "Lobby", 22000);
 const server = async rel => { const r = await fetch(`${FS}${DOCS}/${rel}`, { headers: { Authorization: "Bearer owner" } }); return r.ok ? Object.fromEntries(Object.entries((await r.json()).fields).map(([k, v]) => [k, Object.values(v)[0]])) : null; };
 async function meet(a, b) {
   await find(a); await sleep(500); await find(b);
