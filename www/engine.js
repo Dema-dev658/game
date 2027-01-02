@@ -709,6 +709,7 @@
         parry: now - vic.guardStart <= 0.18 && now >= vic.parryCd,
         crit: o.kind !== "throw" && !(vic.guarding && o.kind === "ult") && Math.random() < (passiveOf(atk).crit || 0.18)
       };
+      if (net) o.hp = vic.hp; // 게스트가 맞기 직전의 체력을 똑같이 두고 계산해 KO와 기록이 어긋나지 않게 한다
       if (net) NET.send({ k: "hit", a: atk.seat, v: vic.seat, f: atk.facing, o });
     }
 
@@ -3650,6 +3651,7 @@
     atk.facing = m.f * net.flip > 0 ? 1 : -1;
     if (m.o.kind !== "ult") vic.guarding = !!m.o.roll.guard;
     const thrown = m.o.kind === "throw";
+    if (m.o.hp !== undefined) vic.hp = Number(m.o.hp) || 0;
     if (thrown) { releaseHold(atk); vic.stun = 0; atk.state = "Attack"; atk.stateTime = 0; atk.atkCd = GRAB.rest; MOTION.attack(atk, "toss"); }
     resolveHit(atk, vic, m.o);
     if (!thrown) atk.facing = facing;
