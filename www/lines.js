@@ -144,6 +144,10 @@ window.BATTLE_LINES = (() => {
     tgChain:   { ko: "! 닻 사슬", en: "! ANCHOR", ja: "! 錨", zh: "! 船锚" },
     tgWave:    { ko: "! 파도", en: "! WAVE", ja: "! 大波", zh: "! 海浪" },
     acRage:    { ko: "파도를 부른다! 점프로 넘으세요!", en: "The sea answers! Jump over the waves!", ja: "波を呼んだ！ジャンプで越えろ！", zh: "海浪来袭！跳起来躲开！" },
+    tgLeap:    { ko: "! 덮치기", en: "! LEAP", ja: "! 飛びかかり", zh: "! 飞扑" },
+    tgFlame:   { ko: "! 불기둥", en: "! FLAME", ja: "! 火柱", zh: "! 火柱" },
+    tgCannon:  { ko: "! 포격", en: "! CANNON", ja: "! 砲撃", zh: "! 炮击" },
+    onRage:    { ko: "불길이 거세진다! 불기둥 사이로 피하세요!", en: "The fire rages! Step between the flames!", ja: "炎が荒れ狂う！火柱の間へ逃げろ！", zh: "烈焰暴涨！躲到火柱之间！" },
     tgUlt:     { ko: "! 필살기", en: "! SUPER", ja: "! 必殺技", zh: "! 必杀技" }
   };
 

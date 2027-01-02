@@ -171,11 +171,12 @@
       stun: 0, flash: 0, frozen: 0, slow: 0, burn: 0, burnAcc: 0,
       state: "Idle", stateTime: 0, comboStep: 0, comboReset: 0, atkCd: 0,
       squashX: 1, squashY: 1, breath: Math.random() * 6,
-      aiCd: 0.7, aiTele: 0, aiPat: null, bossCount: 0,
+      aiCd: 0.7, aiTele: 0, aiPat: null, 
       aiGuard: 0, aiBack: 0, aiChain: 0, aiReact: false, aiSaw: false, aiPunish: false,
       grabT: 0, holdT: 0, holdVic: null, heldBy: null, aiTech: 0, lightAt: 0,
       mx: 0, bufKind: null, bufT: 0, lunge: 0, lungeAtk: null, gpGuard: false,
       hidden: !!opts.hidden, enraged: false, chargeT: 0, blinkX: 0, patIdx: 0,
+      pow: opts.pow || 1, poise: 0, leapT: 0, leapV: 0, zones: null, again: false, aiHits: 0, aiRead: false,
       winPose: false, winT: 0, down: false, downT: 0, downRot: 0, downHits: 0,
       scale: opts.scale || (opts.isBoss ? 1.38 : 1.0),
       title: opts.title || ""
@@ -475,7 +476,7 @@
   // 온라인의 AI와 패턴이 정해진 히든 보스는 배율이 없다.
   function damagePower(a) {
     if (!a.monsterKey && (a.isPlayer || a.isP2Local || a.isRemote)) return SKILLS.get(a.skinId).power;
-    return net || a.hidden ? 1 : aiLevel().dmg;
+    return net || a.hidden ? 1 : (a.monsterKey && !a.isBoss ? aiLevel().mob : aiLevel().dmg) * a.pow;
   }
   function passiveOf(a) {
     return (!a.monsterKey && SKILLS.get(a.skinId).passive) || {};
@@ -598,6 +599,8 @@
     }
   }
 
+  const BOSS_POISE = 1.9; // 보스가 휘청인 뒤 강공격을 버티는 시간(초)
+
   function resolveHit(atk, vic, o) {
     const now = performance.now() / 1000;
     const hitX = vic.x - atk.facing * Math.min(24, Math.abs(vic.x - atk.x) * 0.5); // 맞은 쪽에서 터져야 공격 동작이 가려지지 않는다
@@ -662,7 +665,10 @@
     vic.flash = 0.13;
     // Bosses always shrug off light hits, golems do while winding up; heavies still interrupt golems
     const armored = o.kind === "light" && vic.hp > 0 && (vic.isBoss || (vic.monsterKey === "EnemyMelee" && vic.aiTele > 0));
-    if (!armored) {
+    // 보스는 기술을 준비하는 동안과 한 번 휘청인 직후에는 강공격으로 끊기지 않는다 (패링과 필살기에는 휘청인다)
+    const held = o.kind === "heavy" && !o.freeze && vic.isBoss && !vic.hidden && vic.hp > 0 && (vic.aiTele > 0 || vic.leapT > 0 || vic.poise > 0);
+    if (!armored && !held) {
+      if (vic.isBoss) { vic.poise = BOSS_POISE; vic.leapT = 0; }
       vic.vx = atk.facing * o.kbX * (isCrit ? 1.18 : 1);
       // Air-juggle boost if opponent is already airborne!
       if (vic.y > 16) vic.vy = Math.max(vic.vy, 340);
@@ -672,7 +678,7 @@
       vic.frozen = o.freeze || 0;
       vic.state = "Hurt"; vic.stateTime = 0;
       vic.lunge = 0; vic.lungeAtk = null;
-      if (!vic.isBoss) { vic.aiTele = 0; vic.aiPat = null; vic.aiChain = 0; vic.aiReact = true; }
+      if (!vic.isBoss) { vic.aiTele = 0; vic.aiPat = null; vic.aiChain = 0; vic.aiReact = true; vic.aiHits += 1; }
     }
     if (!vic.hidden) vic.slow = Math.max(vic.slow, o.slow || 0);
     if (o.burn) vic.burn = Math.max(vic.burn, o.burn);
@@ -682,7 +688,7 @@
     }
     vic.squashX = 1.28; vic.squashY = 0.74;
     if (armor && vic.hp > 0) { Object.assign(vic, armor); vic.frozen = 0; vic.squashX = 1.08; vic.squashY = 0.94; }
-    if (!armor && !armored) MOTION.hurt(vic, isCrit || o.kind !== "light");
+    if (!armor && !armored && !held) MOTION.hurt(vic, isCrit || o.kind !== "light");
     FX.hit(hitX, hitY, atk.facing, elOf(atk), { kind: o.kind, crit: isCrit });
     camZoom = Math.max(camZoom, isCrit || o.kind === "ult" ? 1.09 : 1.04);
 
@@ -1280,17 +1286,18 @@
   function spawnWave(w) {
     fighters = fighters.filter(f => f.isPlayer);
     if (w % HIDDEN_WAVE === 0) { startHiddenBoss(w); return; }
+    const pow = Math.min(1.25, 0.72 + w * 0.06); // 처음은 가볍게, 뒤로 갈수록 아프게
     const melee = Math.min(4, 1 + Math.floor((w + 1) / 3));
     const rusher = Math.min(3, Math.floor(w / 2) + 1);
     for (let i = 0; i < melee; i++) {
-      fighters.push(makeActor({ name: "강철 골렘", team: "B", monsterKey: "EnemyMelee", x: (i % 2 === 0 ? 1 : -1) * (280 + i * 55), facing: -1, maxHp: 55 + w * 10 }));
+      fighters.push(makeActor({ name: "강철 골렘", team: "B", monsterKey: "EnemyMelee", x: (i % 2 === 0 ? 1 : -1) * (280 + i * 55), facing: -1, maxHp: 48 + w * 10, pow }));
     }
     for (let i = 0; i < rusher; i++) {
-      fighters.push(makeActor({ name: "고블린 돌진병", team: "B", monsterKey: "EnemyRusher", x: (i % 2 === 0 ? -1 : 1) * (320 + i * 45), facing: 1, maxHp: 40 + w * 8 }));
+      fighters.push(makeActor({ name: "고블린 돌진병", team: "B", monsterKey: "EnemyRusher", x: (i % 2 === 0 ? -1 : 1) * (320 + i * 45), facing: 1, maxHp: 34 + w * 8, pow }));
     }
     if (w % 3 === 0) {
       AUDIO.say("Boss");
-      fighters.push(makeActor({ name: "화염 오니 보스", isBoss: true, team: "B", monsterKey: "EnemyBoss", x: 340, facing: -1, maxHp: 210 + w * 40 }));
+      fighters.push(makeActor({ name: "화염 오니 보스", isBoss: true, team: "B", monsterKey: "EnemyBoss", x: 340, facing: -1, maxHp: 220 + w * 42, pow }));
     }
   }
 
@@ -1665,6 +1672,7 @@
       a.dashCd = Math.max(0, a.dashCd - simDt);
       a.invuln = Math.max(0, a.invuln - simDt);
       a.stun = Math.max(0, a.stun - simDt);
+      a.poise = Math.max(0, a.poise - simDt);
       a.flash = Math.max(0, a.flash - simDt);
       stepStatus(a, simDt);
       a.squashX += (1 - a.squashX) * 0.22;
@@ -1731,7 +1739,7 @@
           }
         } else if (a.isRemote) {
           stepRemote(a);
-        } else if (!a.isDummy && !a.npc && !GIMMICK.steerAI(a)) {
+        } else if (!a.isDummy && !a.npc && (a.leapT > 0 || !GIMMICK.steerAI(a))) {
           updateAI(a, simDt);
         }
         if (a.slow > 0) a.vx *= 0.55;
@@ -1986,12 +1994,23 @@
 
   // mult 이동 속도와 보스 주기, cd 공격 간격(작을수록 자주), dmg AI의 데미지 배율, react/counter 맞은 직후 막거나 되받아칠 확률,
   // punish 상대가 굳었거나 계속 막고 있을 때 바로 알맞게 공격할 확률, grab 막고 있는 상대를 강공격 대신 잡을 확률, tech 잡기를 풀 확률
+  // rush 대시로 파고들어 치는 빈도(초당), anti 뛰어드는 상대를 올려칠 확률, finish 연타를 강공격으로 끝낼 확률, link 연타 간격(초, 평타 쿨타임 0.23보다 길어야 이어진다),
+  // whiff 빗나간 강공격을 벌할 확률, boss 보스의 공격 주기, warn 보스 경고 시간(초), mob 골렘과 고블린의 데미지 배율
   const AI_LEVELS = {
-    easy:   { mult: 0.84, cd: 1.10, dmg: 1.0,  tele: 0.30, guard: 0.10, heavy: 0.15, chain: 0.2,  dash: 0.4, react: 0.24, counter: 0.14, punish: 0.15, jump: 0.15, ultTele: 0.46, parry: 0,    grab: 0.05, tech: 0.08, crowd: 1 },
-    normal: { mult: 1.06, cd: 0.66, dmg: 1.12, tele: 0.22, guard: 0.20, heavy: 0.22, chain: 0.6,  dash: 1.0, react: 0.50, counter: 0.30, punish: 0.5,  jump: 0.30, ultTele: 0.34, parry: 0.1,  grab: 0.30, tech: 0.25, crowd: 2 },
-    hard:   { mult: 1.28, cd: 0.56, dmg: 1.16, tele: 0.16, guard: 0.26, heavy: 0.28, chain: 0.85, dash: 1.8, react: 0.62, counter: 0.32, punish: 0.85, jump: 0.45, ultTele: 0.26, parry: 0.35, grab: 0.45, tech: 0.50, crowd: 3 }
+    easy:   { mult: 0.90, cd: 1.00, dmg: 1.0,  tele: 0.28, guard: 0.12, heavy: 0.16, chain: 0.3,  dash: 0.5, react: 0.28, counter: 0.16, punish: 0.25, jump: 0.15, ultTele: 0.44, parry: 0,    grab: 0.08, tech: 0.10, crowd: 1, rush: 0.15, anti: 0.1,  finish: 0.1,  link: 0.27, whiff: 0.1,  boss: 0.85, warn: 0.68, mob: 0.95 },
+    normal: { mult: 1.12, cd: 0.52, dmg: 1.18, tele: 0.19, guard: 0.20, heavy: 0.24, chain: 0.75, dash: 1.4, react: 0.54, counter: 0.36, punish: 0.6,  jump: 0.30, ultTele: 0.32, parry: 0.22, grab: 0.35, tech: 0.30, crowd: 2, rush: 0.8,  anti: 0.4,  finish: 0.35, link: 0.25, whiff: 0.45, boss: 1.04, warn: 0.60, mob: 0.92 },
+    hard:   { mult: 1.30, cd: 0.38, dmg: 1.28, tele: 0.14, guard: 0.26, heavy: 0.28, chain: 0.9,  dash: 2.2, react: 0.62, counter: 0.38, punish: 0.95,  jump: 0.45, ultTele: 0.25, parry: 0.45, grab: 0.45, tech: 0.55, crowd: 3, rush: 1.6,  anti: 0.75, finish: 0.6,  link: 0.24, whiff: 0.8,  boss: 1.25, warn: 0.51, mob: 1.1 }
   };
   const aiLevel = () => AI_LEVELS[save.aiDifficulty] || AI_LEVELS.normal;
+
+  // 스토리는 뒤로 갈수록 상대의 체력과 데미지가 오른다 (주인공도 동료가 늘면 체력이 오른다). 일식 마왕은 정해진 값 그대로 쓴다.
+  const STORY_RAMP = { easy: [1.0, 0.02, 0], normal: [1.05, 0.03, 0.012], hard: [1.1, 0.04, 0.018] };
+  function storyFoe(o) {
+    if (o.team !== "B" || o.hidden) return o;
+    const [base, hp, pow] = STORY_RAMP[save.aiDifficulty] || STORY_RAMP.normal;
+    const mob = o.monsterKey && !o.isBoss ? 0.25 : 1, n = mob * Math.min(14, (save.story && save.story.q) || 0); // 여럿이 몰려오는 몬스터는 조금만 오른다
+    return { ...o, maxHp: Math.round((o.maxHp || 100) * ((mob < 1 ? 1 : base) + hp * n)), pow: 1 + pow * n };
+  }
 
   // Hidden Boss AI: every attack is telegraphed and locks its direction when the warning appears.
   // Phase 1: Slam / Charge / Blink. Phase 2 (50% HP): adds an arena-wide Nova to jump over and a Super.
@@ -2069,56 +2088,127 @@
     AUDIO.sfx("BossWarn");
   }
 
-  // 심연의 선장: 닻 내려치기, 멀리서 끌어당기는 닻 사슬(점프로 피함), 돌진. 체력이 절반 아래면 파도를 부른다.
-  function updateCaptain(a, foe, dist, dt) {
-    const diff = save.aiDifficulty || "normal";
-    const pace = (diff === "easy" ? 0.8 : (diff === "hard" ? 1.2 : 1)) * (a.enraged ? 1.12 : 1);
+  const CHAIN_REACH = 420;
+  // 화염 오니: 내려치기, 돌진, 뛰어올라 덮치기. 체력이 절반 아래면 불기둥과 필살기가 더해지고 내려치기를 두 번 한다.
+  // 심연의 선장: 닻 내려치기, 멀리서 끌어당기는 닻 사슬(점프로 피함), 돌진. 체력이 절반 아래면 파도와 포격을 부른다.
+  const BOSSES = {
+    EnemyBoss: {
+      color: "#FF6A2A", rage: "onRage", speed: 185, dash: 640, zoneFx: "pillar", burn: 1.5,
+      cycle: ["Slam", "Charge", "Leap"], rageCycle: ["Flame", "Slam", "Leap", "Charge"]
+    },
+    AbyssCaptain: {
+      color: "#4FE0D0", rage: "acRage", speed: 175, dash: 640, zoneFx: "splash", burn: 0,
+      cycle: ["Slam", "Chain", "Charge"], rageCycle: ["Wave", "Chain", "Cannon", "Slam", "Charge"]
+    }
+  };
+  const BOSS_REACH = { Slam: 112, Chain: CHAIN_REACH - 30, Charge: 270, Leap: 430, Ult: 230, Flame: 9999, Cannon: 9999, Wave: 9999 };
+  const LEAP_TIME = 0.5, ZONE_W = 104;
+  const clampX = x => Math.max(STAGE_MIN_X + 20, Math.min(STAGE_MAX_X - 20, x));
+
+  // 바닥의 표시된 자리를 한꺼번에 때린다. 벗어나거나 막거나 뛰어넘어 피한다.
+  function bossBlast(a, def, xs, w, dmg, maxY) {
+    for (const vic of fighters) {
+      if (vic.team === a.team || vic.hp <= 0 || vic.invuln > 0 || vic.y > maxY) continue;
+      const hit = xs.find(x => Math.abs(vic.x - x) <= w / 2);
+      if (hit === undefined) continue;
+      resolveHit(a, vic, { dmg: Math.round(dmg * damagePower(a)), kbX: 260, kbY: 360, breaksGuard: false, hitSt: 0.06, sh: 12, kind: "heavy", vfxCol: def.color, burn: def.burn });
+    }
+  }
+  function bossRelease(a, def, pat, foe) {
+    if (pat === "Slam") performAttack(a, "heavy");
+    else if (pat === "Ult") performAttack(a, "ult");
+    else if (pat === "Charge") { a.vx = a.facing * def.dash; a.lunge = 0.22; a.lungeAtk = "heavy"; AUDIO.sfx("Dash"); }
+    else if (pat === "Leap") { a.leapT = LEAP_TIME; a.vy = GRAVITY * LEAP_TIME / 2; a.leapV = (a.blinkX - a.x) / LEAP_TIME; AUDIO.sfx("Jump"); }
+    else if (pat === "Wave") { a.state = "Ultimate"; a.stateTime = 0; if (!GIMMICK.state()) GIMMICK.start(); }
+    else if (pat === "Chain") {
+      a.state = "Attack"; a.stateTime = 0; a.move = "heavy"; MOTION.swing(a);
+      AUDIO.sfx("Clash");
+      beams.push({ x: a.x + a.facing * 50, y: 40, dir: a.facing, len: CHAIN_REACH - 50, color: "#4FE0D0", life: 0.34, max: 0.34, kind: "chain" });
+      for (const vic of fighters) {
+        const dx = (vic.x - a.x) * a.facing;
+        if (vic.team === a.team || vic.hp <= 0 || vic.invuln > 0 || vic.y > 46 || dx < -26 || dx > CHAIN_REACH) continue;
+        resolveHit(a, vic, { dmg: Math.round(15 * damagePower(a)), kbX: Math.round((78 - dx) * 9.6), kbY: 120, breaksGuard: false, hitSt: 0.06, sh: 10, kind: "heavy", vfxCol: "#4FE0D0" });
+      }
+      a.aiCd = Math.min(a.aiCd, 0.3);
+    } else if (a.zones) { // Flame, Cannon
+      a.state = "Ultimate"; a.stateTime = 0;
+      AUDIO.sfx("Explosion");
+      if (save.screenShake !== false) { shakeTime = 0.25; shakeMag = 11; }
+      for (const x of a.zones) {
+        beams.push({ x, y: 0, dir: 1, color: def.color, life: 0.42, max: 0.42, kind: def.zoneFx, n: 2 });
+        spawnParticles(x, 20, def.color, 8, 320);
+      }
+      bossBlast(a, def, a.zones, ZONE_W, 18, 90);
+      a.zones = null;
+    }
+  }
+  function bossWarn(a, foe, pat, dur) {
+    const dir = a.facing, mark = (x, w, label) => telegraphs.push({ x, w, label: label ? LINES.ui("tg" + pat) : "", overhead: true, t: 0, dur });
+    a.vx = 0; a.aiPat = pat; a.aiTele = dur;
+    if (pat === "Leap") { // 경고는 내려앉는 순간까지 이어진다
+      a.blinkX = clampX(foe.x); a.aiTele = dur * 0.7; dur = a.aiTele + LEAP_TIME;
+      mark(a.blinkX, 200, true);
+    } else if (pat === "Flame" || pat === "Cannon") {
+      // 상대가 선 자리와 그 양옆. 사이의 틈이나 바깥으로 피할 수 있다
+      const gap = ZONE_W + 74;
+      a.zones = [0, -1, 1].map(i => foe.x + i * gap).filter(x => Math.abs(x) <= STAGE_MAX_X + ZONE_W / 2);
+      a.zones.forEach((x, i) => mark(x, ZONE_W, i === 0));
+    } else {
+      const [off, w] = { Slam: [50, 150], Chain: [CHAIN_REACH / 2, CHAIN_REACH], Charge: [130, 270], Ult: [125, 300], Wave: [0, 130] }[pat];
+      mark(a.x + dir * off, w, true);
+    }
+    AUDIO.sfx("BossWarn");
+  }
+  function updateBoss(a, def, foe, dist, dt) {
+    const lv = aiLevel(), pace = lv.boss * (a.enraged ? 1.15 : 1);
     const dir = foe.x >= a.x ? 1 : -1;
+    if (a.leapT > 0) {
+      a.leapT -= dt; a.vx = a.leapV; a.facing = a.leapV >= 0 ? 1 : -1;
+      pushAfterimage(a);
+      if (a.leapT > 0) return;
+      a.y = 0; a.vy = 0; a.vx = 0; a.state = "Attack"; a.stateTime = 0; a.squashX = 1.25; a.squashY = 0.78;
+      AUDIO.sfx("BodyFall"); AUDIO.sfx("Explosion");
+      if (save.screenShake !== false) { shakeTime = 0.28; shakeMag = 13; }
+      ringFX.push({ x: a.x, y: 12, r: 14, maxR: 150, color: def.color, life: 0.3, max: 0.3 });
+      spawnParticles(a.x, 8, def.color, 22, 380);
+      bossBlast(a, def, [a.x], 200, 20, 46);
+      return;
+    }
     if (!a.enraged && a.hp <= a.maxHp * 0.5) {
-      a.enraged = true; a.aiTele = 0; a.aiPat = null; a.aiCd = 0.9; a.patIdx = 0; a.invuln = 0.8; a.vx = 0;
+      a.enraged = true; a.aiTele = 0; a.aiPat = null; a.again = false; a.zones = null; a.aiCd = 0.7; a.patIdx = 0; a.invuln = 0.8; a.vx = 0;
       telegraphs = [];
       if (save.screenShake !== false) { shakeTime = 0.35; shakeMag = 12; }
       AUDIO.sfx("BossRoar");
-      ringFX.push({ x: a.x, y: 90, r: 20, maxR: 300, color: "#4FE0D0", life: 0.5, max: 0.5 });
-      spawnParticles(a.x, 100, "#4FE0D0", 30, 440);
-      showBanner("PHASE 2", LINES.ui("acRage"), 1.9);
+      ringFX.push({ x: a.x, y: 90, r: 20, maxR: 300, color: def.color, life: 0.5, max: 0.5 });
+      spawnParticles(a.x, 100, def.color, 30, 440);
+      showBanner("PHASE 2", LINES.ui(def.rage), 1.9);
       return;
     }
     if (a.aiTele > 0) {
       a.vx = 0; a.aiTele -= dt;
       if (a.aiTele > 0) return;
       const pat = a.aiPat; a.aiPat = null;
-      if (pat === "Slam") performAttack(a, "heavy");
-      else if (pat === "Charge") { a.vx = a.facing * 620; a.lunge = 0.2; a.lungeAtk = "heavy"; AUDIO.sfx("Dash"); }
-      else if (pat === "Wave") { a.state = "Ultimate"; a.stateTime = 0; if (!GIMMICK.state()) GIMMICK.start(); }
-      else if (pat === "Chain") {
-        a.state = "Attack"; a.stateTime = 0; a.move = "heavy"; MOTION.swing(a);
-        AUDIO.sfx("Clash");
-        beams.push({ x: a.x + a.facing * 50, y: 40, dir: a.facing, len: CHAIN_REACH - 50, color: "#4FE0D0", life: 0.34, max: 0.34, kind: "chain" });
-        for (const vic of fighters) {
-          const dx = (vic.x - a.x) * a.facing;
-          if (vic.team === a.team || vic.hp <= 0 || vic.invuln > 0 || vic.y > 46 || dx < -26 || dx > CHAIN_REACH) continue;
-          resolveHit(a, vic, { dmg: 15, kbX: Math.round((78 - dx) * 9.6), kbY: 120, breaksGuard: false, hitSt: 0.06, sh: 10, kind: "heavy", vfxCol: "#4FE0D0" });
-        }
-        a.aiCd = Math.min(a.aiCd, 0.35);
-      }
+      bossRelease(a, def, pat, foe);
+      // 화가 나면 내려치기를 이어서 한 번 더 한다. 패링당하면 이어지지 않는다
+      if (pat === "Slam" && a.enraged && !a.again && a.stun <= 0) a.again = true;
+      else a.again = false;
       return;
     }
     a.facing = dir;
+    if (a.again) {
+      if (a.atkCd > 0) { a.vx = dist > 96 ? dir * def.speed : 0; return; }
+      bossWarn(a, foe, "Slam", lv.warn * 0.8);
+      return;
+    }
     a.aiCd -= dt;
-    const cycle = a.enraged ? ["Wave", "Chain", "Slam", "Charge"] : ["Slam", "Chain", "Charge"];
-    const next = cycle[a.patIdx % cycle.length];
-    const reach = { Slam: 112, Chain: CHAIN_REACH - 30, Charge: 260, Wave: 9999 }[next];
-    a.vx = dist > 96 ? dir * 165 * pace : 0;
-    if (a.aiCd > 0 || dist > reach) return;
-    a.patIdx += 1;
-    const dur = (next === "Chain" ? 0.72 : 0.62) / (diff === "hard" ? 1.12 : 1);
-    a.vx = 0; a.aiPat = next; a.aiTele = dur; a.aiCd = 1.05 / pace;
-    const [tx, w] = { Slam: [a.x + dir * 50, 150], Chain: [a.x + dir * CHAIN_REACH / 2, CHAIN_REACH], Charge: [a.x + dir * 120, 250], Wave: [a.x, 130] }[next];
-    telegraphs.push({ x: tx, w, label: LINES.ui("tg" + next), overhead: true, t: 0, dur });
-    AUDIO.sfx("BossWarn");
+    const cycle = a.enraged ? def.rageCycle : def.cycle;
+    const next = a.enraged && a.monsterKey === "EnemyBoss" && a.ult >= 100 ? "Ult" : cycle[a.patIdx % cycle.length];
+    a.vx = dist > 96 ? dir * def.speed * pace : 0;
+    if (a.aiCd > 0 || a.atkCd > 0 || dist > BOSS_REACH[next]) return;
+    if (next !== "Ult") a.patIdx += 1;
+    a.aiCd = 0.8 / pace;
+    bossWarn(a, foe, next, lv.warn * ({ Chain: 1.2, Flame: 1.35, Cannon: 1.35, Ult: 1.3 }[next] || 1));
   }
-  const CHAIN_REACH = 420;
 
   function updateAI(a, dt) {
     let best = null, bestD = 1e9;
@@ -2129,7 +2219,7 @@
     }
     if (!best) { a.vx = 0; a.guarding = false; return; }
     if (a.hidden) { updateHiddenBoss(a, best, bestD, dt); return; }
-    if (a.monsterKey === "AbyssCaptain") { updateCaptain(a, best, bestD, dt); return; }
+    if (a.isBoss && BOSSES[a.monsterKey]) { updateBoss(a, BOSSES[a.monsterKey], best, bestD, dt); return; }
     const lv = aiLevel();
     const isFighter = !a.monsterKey;
 
@@ -2143,33 +2233,38 @@
     if (a.aiReact) {
       a.aiReact = false;
       const roll = isFighter ? Math.random() : 1;
-      if (roll < lv.react) {
+      // 연달아 맞을수록 더 잘 막는다
+      const block = Math.min(0.75, lv.react * (1 + (a.aiHits - 1) * 0.2));
+      if (roll < block) {
+        a.aiHits = 0;
         a.guarding = true; a.aiGuard = 0.35 + Math.random() * 0.3; a.aiCd = 0;
         a.guardStart = performance.now() / 1000 - (Math.random() < lv.parry ? 0 : 1);
         return;
       }
-      if (roll < lv.react + lv.counter && bestD < 110) { a.facing = best.x >= a.x ? 1 : -1; performAttack(a, "light"); a.aiCd = 0.3; return; }
+      if (roll < block + lv.counter && bestD < 110) { a.facing = best.x >= a.x ? 1 : -1; performAttack(a, "light"); a.aiCd = 0.3; return; }
     }
-    // A boss commits to the direction its floor warning shows
-    if (!(a.isBoss && a.aiTele > 0)) a.facing = best.x >= a.x ? 1 : -1;
+    a.facing = best.x >= a.x ? 1 : -1;
 
     if (a.aiTele > 0) {
       a.vx = 0; a.aiTele -= dt;
       if (a.aiTele <= 0) {
         const pat = a.aiPat;
         a.aiPat = null;
-        if (pat === "Charge") { a.vx = a.facing * 520; a.lunge = 0.16; a.lungeAtk = "heavy"; }
+        if (pat === "Pounce") { a.vx = a.facing * 680; a.lunge = 0.24; a.lungeAtk = "light"; AUDIO.sfx("Dash"); }
         else if (pat === "Ult") performAttack(a, "ult");
         else if (pat === "Throw") performThrow(a);
         else {
-          performAttack(a, pat === "Slam" || pat === "Heavy" ? "heavy" : "light");
-          if (a.aiChain > 0 && bestD < 130) { a.aiChain -= 1; a.aiTele = 0.25; }
+          performAttack(a, pat === "Heavy" ? "heavy" : "light");
+          if (a.aiChain > 0 && bestD < 130 && a.stun <= 0) {
+            a.aiChain -= 1; a.aiTele = isFighter ? lv.link : 0.25;
+            if (isFighter && a.aiChain === 0 && Math.random() < lv.finish) a.aiPat = "Heavy";
+          } else if (a.monsterKey === "EnemyRusher") a.aiBack = 0.22; // 치고 빠진다
         }
       }
       return;
     }
 
-    const spdBase = a.monsterKey === "EnemyRusher" ? 275 : (a.isBoss ? 180 : 225);
+    const spdBase = a.monsterKey === "EnemyRusher" ? 275 : 225;
     const spd = spdBase * lv.mult;
     if (a.aiBack > 0) { a.aiBack -= dt; a.vx = -a.facing * spd * 0.9; return; }
 
@@ -2178,15 +2273,25 @@
       return;
     }
 
-    const chargeNext = a.isBoss && a.bossCount % 2 === 1 && bestD < 190;
-    if (a.isBoss && bestD > 94) a.aiCd -= dt;
-    if (bestD > 94 && !(chargeNext && a.aiCd <= 0)) {
+    const crowded = (max = lv.crowd) => fighters.filter(f => f !== a && f.team === a.team && !f.isPlayer && f.hp > 0 && (f.aiTele > 0 || f.lunge > 0 || f.state === "Attack")).length >= max;
+    if (isFighter && best.y > 40 && bestD < 120 && a.y <= 4 && a.atkCd <= 0) { // 뛰어드는 상대는 한 번만 보고 올려칠지 정한다
+      if (!a.aiRead) { a.aiRead = true; if (best.vy < 0 && Math.random() < lv.anti) { a.vx = 0; performAttack(a, "heavy"); a.aiCd = 0.4; return; } }
+    } else if (best.y <= 4) a.aiRead = false;
+    if (a.monsterKey === "EnemyRusher" && bestD > 94) { // 고블린은 멀리서 덮친다
+      a.aiCd -= dt;
+      if (a.aiCd <= 0 && bestD > 130 && bestD < 230 && !crowded(1)) {
+        a.vx = 0; a.aiPat = "Pounce"; a.aiTele = lv.tele + 0.18; a.aiCd = (1.5 + Math.random() * 0.8) * lv.cd + 2.0;
+        return;
+      }
+    }
+    if (bestD > 94) {
       // Wait behind an ally instead of walking into its back
       const queued = fighters.some(f => f !== a && f.hp > 0 && f.team === a.team && !f.isPlayer &&
         (f.x - a.x) * a.facing > 0 && Math.abs(f.x - a.x) < 62 && Math.abs(f.x - best.x) < bestD);
       a.vx = queued ? 0 : a.facing * spd;
       if (isFighter && !queued) {
-        if (bestD > 280 && Math.random() < lv.dash * dt) doDash(a);
+        if (bestD > 190 && bestD < 280 && a.dashCd <= 0 && Math.random() < lv.rush * dt) { doDash(a); a.aiCd = Math.min(a.aiCd, 0.04); }
+        else if (bestD > 280 && Math.random() < lv.dash * dt) doDash(a);
         else if (bestD < 260 && a.y <= 4 && Math.random() < lv.jump * dt) doJump(a);
       }
       return;
@@ -2195,22 +2300,13 @@
     a.vx = 0;
     if (bestD <= 94) a.aiCd -= dt;
     // An opening (a stunned foe, or one that keeps blocking) is noticed once, then punished without waiting
-    const opening = isFighter && (best.stun > 0.12 || (best.guarding && performance.now() / 1000 - best.guardStart > 0.35));
+    const missed = best.atkCd > 0.2 && best.state === "Attack" && a.stun <= 0 && Math.random() < lv.whiff;
+    const opening = isFighter && (best.stun > 0.12 || missed || (best.guarding && performance.now() / 1000 - best.guardStart > 0.35));
     if (!opening) a.aiSaw = false;
     else if (!a.aiSaw) { a.aiSaw = true; if (Math.random() < lv.punish) { a.aiPunish = true; a.aiCd = Math.min(a.aiCd, 0.08); } }
     if (a.aiCd > 0) return;
-    if (a.isBoss) {
-      a.bossCount += 1;
-      const charge = a.bossCount % 2 === 0;
-      a.aiPat = charge ? "Charge" : "Slam"; a.aiTele = 0.60; a.aiCd = 1.9 * lv.cd;
-      // The strip covers the area the attack really reaches
-      telegraphs.push({ x: a.x + a.facing * (charge ? 90 : 48), w: charge ? 220 : 140, label: charge ? "! 돌진" : "! 강타", overhead: true, t: 0, dur: 0.60 });
-      AUDIO.sfx("BossWarn");
-      return;
-    }
     // Only a few enemies may swing at once, so groups stay readable
-    const busy = fighters.filter(f => f !== a && f.team === a.team && !f.isPlayer && f.hp > 0 && (f.aiTele > 0 || f.state === "Attack")).length;
-    if (busy >= lv.crowd) { a.aiCd = 0.12; return; }
+    if (crowded()) { a.aiCd = 0.12; return; }
 
     if (isFighter && a.aiPunish) {
       a.aiPunish = false;
@@ -2228,7 +2324,9 @@
       a.aiChain = a.aiPat === "Light" && Math.random() < lv.chain ? 1 + Math.floor(Math.random() * 2) : 0;
     }
     a.aiTele = lv.tele;
-    a.aiCd = (1.05 + Math.random() * 0.5) * lv.cd;
+    // 골렘은 가끔 가드를 부수는 강공격을 한다. 대신 준비가 길어 피하거나 끊을 수 있다
+    if (a.monsterKey === "EnemyMelee" && Math.random() < 0.22) { a.aiPat = "Heavy"; a.aiTele = lv.tele + 0.24; }
+    a.aiCd = (1.05 + Math.random() * 0.5) * (isFighter ? lv.cd : lv.cd * 0.6 + 0.4);
   }
 
   // Painted stage backdrops. The bottom edge of the picture sits on the back edge of the floor.
@@ -2313,7 +2411,8 @@
       ctx.fillStyle = "#FFFFFF"; ctx.fillRect(Math.round(head) + 4, -104, 26, 12); ctx.fillRect(Math.round(head) + 24, -92, 12, 16);
     } else if (bm.kind === "splash") { // 메친 자리에서 솟는 물기둥
       const up = Math.sin(Math.min(1, (1 - alpha) * 1.15) * Math.PI);
-      for (let i = -4; i <= 4; i++) {
+      const n = bm.n || 4;
+      for (let i = -n; i <= n; i++) {
         const h = up * (210 - Math.abs(i) * 38 + (i * 29 % 17));
         ctx.fillStyle = i % 2 ? bm.color : "#1FA39A"; ctx.fillRect(i * 20 - 10, -h, 20, h);
         ctx.fillStyle = "#FFFFFF"; ctx.fillRect(i * 20 - 10, -h - 6, 20, 8);
@@ -3487,7 +3586,7 @@
   });
 
   STORY.init({
-    fighters: () => fighters, make: makeActor, clear: clearArena, snap: snapCamera, hud: updateHUDText,
+    fighters: () => fighters, make: o => makeActor(storyFoe(o)), clear: clearArena, snap: snapCamera, hud: updateHUDText,
     stage: id => { stageOverride = id; }, phase: v => { phase = v; }, getPhase: () => phase,
     title: () => { const d = TITLES.find(t => t.id === save.equippedTitle); return d ? d.name : ""; },
     versus(on) {
