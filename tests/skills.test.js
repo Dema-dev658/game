@@ -45,18 +45,21 @@ async function use(page, key, dist = 90, shot = 0, name = "") {
     __T.hold = 4;
     window.__log = { hits: [], frozen: 0, slow: 0, burn: 0 };
     let hp = 500;
-    const t0 = performance.now();
+    // 게임은 한 프레임에 최대 0.05초만 나아간다. 느린 컴퓨터에서 마지막 타격을 놓치지 않게 게임 시간으로 1.5초를 잰다
+    let last = performance.now(), ran = 0;
+    window.__watched = false;
     (function watch() {
       const L = window.__log;
       if (d.hp < hp) L.hits.push(Math.round(hp - d.hp));
       hp = d.hp;
       L.frozen = Math.max(L.frozen, d.frozen); L.slow = Math.max(L.slow, d.slow); L.burn = Math.max(L.burn, d.burn);
-      if (performance.now() - t0 < 1500) requestAnimationFrame(watch);
+      const now = performance.now(); ran += Math.min(50, now - last); last = now;
+      if (ran < 1500) requestAnimationFrame(watch); else window.__watched = true;
     })();
   }, dist);
   await page.keyboard.press(key);
   if (shot && SHOTS) { await sleep(shot); await page.screenshot({ path: `${SHOTS}/${name}.png` }); }
-  await sleep(1650); // 위의 watch(1.5초)가 끝난 뒤에 돌아가야 다음 기술의 타격이 두 번 기록되지 않는다
+  await page.waitForFunction(() => window.__watched, null, { timeout: 30000 }); await sleep(150); // 위의 watch가 끝난 뒤에 돌아가야 다음 기술의 타격이 두 번 기록되지 않는다
   return page.evaluate(() => {
     const direct = __log.hits.filter(h => h !== 2); // 2는 화상
     return { ...__log, count: direct.length, total: direct.reduce((a, b) => a + b, 0), meX: __T.f[0].x, dX: __T.f[1].x };
