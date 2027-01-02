@@ -27,7 +27,16 @@ window.COMBAT = (() => {
   const GUARD_BREAK_STUN = 51;
   const CRIT = { mult: 1.45, minHitstop: 5 };
   const CHIP = 0.25;            // 막았을 때 들어가는 데미지 비율
-  const BUFFER = 11;            // 미리 누른 공격을 기억하는 시간
+  // 입력 버퍼: 아직 움직일 수 없을 때 누른 공격, 점프, 대시, 잡기를 이만큼 기억했다가 풀리는 순간 낸다
+  const BUFFER = 8;
+  // 캔슬: 공격이 맞으면 후딜을 기다리지 않고 아래 행동으로 이을 수 있다. 헛치거나 막히면 후딜이 끝날 때까지 기다린다
+  const CANCEL = { light: ["heavy", "ult", "jump", "dash"], heavy: ["ult", "jump", "dash"], ult: [], throw: [] };
+  // 콤보 보정: 상대가 굳어 있는 동안 이어 맞힌 공격 순서대로 곱하는 데미지 비율 (여러 번 때리는 기술은 통째로 한 번)
+  const SCALING = [1, 1, 0.9, 0.8, 0.7, 0.6, 0.5];
+  // after번째 공격 뒤부터는 하나 이을 때마다 경직이 per프레임씩 짧아진다 (무한 콤보 방지)
+  const STUN_DECAY = { after: 6, per: 3, min: 4 };
+  const comboScale = n => SCALING[Math.min(n, SCALING.length - 1)];
+  const comboStun = (frames, n) => Math.max(STUN_DECAY.min, frames - Math.max(0, n + 1 - STUN_DECAY.after) * STUN_DECAY.per);
 
   // n프레임을 초로. 반 프레임을 빼 두어 소수 오차와 상관없이 정확히 n번째 틱에 끝난다
   const sec = n => (n > 0 ? (n - 0.5) / FPS : 0);
@@ -52,5 +61,5 @@ window.COMBAT = (() => {
   }
   const overlap = (p, q) => p[0] <= q[1] && q[0] <= p[1] && p[2] <= q[3] && q[2] <= p[3];
 
-  return { FPS, MOVES, AIR_REACH, QUICK_STARTUP, HURTBOX, THROW, PARRY, GUARD_BREAK_STUN, CRIT, CHIP, BUFFER, sec, move, total, advantage, hurtbox, hitbox, overlap };
+  return { FPS, MOVES, AIR_REACH, QUICK_STARTUP, HURTBOX, THROW, PARRY, GUARD_BREAK_STUN, CRIT, CHIP, BUFFER, CANCEL, SCALING, STUN_DECAY, comboScale, comboStun, sec, move, total, advantage, hurtbox, hitbox, overlap };
 })();

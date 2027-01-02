@@ -7,7 +7,7 @@ const { chromium } = require("playwright");
 const { PeerServer } = require("peer");
 
 const WWW = path.join(__dirname, "..", "www");
-const PORTS = { fast: 9321, lag: 9331, rooms: 9341, skills: 9351, team: 9361, party: 9371, throws: 9381 };
+const PORTS = { fast: 9321, lag: 9331, rooms: 9341, skills: 9351, team: 9361, party: 9371, throws: 9381, cancels: 9431 };
 const SHOTS = process.env.SHOTS;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let failed = 0;
@@ -401,12 +401,32 @@ async function party(browser, port) {
   for (const p of [a, b, c]) await p.context().close();
 }
 
-// 인자로 fast, lag, rooms, skills, team, party, throws 중 하나를 주면 그 시나리오만 실행한다. 기본은 전체를 세 개씩 동시에 실행.
+// 지연이 있어도 게스트와 호스트 모두 약공격을 맞힌 뒤 강공격으로 캔슬해 콤보를 이을 수 있어야 한다
+async function cancels(browser, port) {
+  console.log("\n== 캔슬 (편도 지연 50ms) ==");
+  const a = await openClient(browser, { skin: "Default", delay: 50, port }), b = await openClient(browser, { skin: "Default", delay: 50, port });
+  await openMM(a); await sleep(300); await openMM(b);
+  await active(a); await active(b);
+  const aHost = await a.evaluate(() => __T.net.host), host = aHost ? a : b, guest = aHost ? b : a;
+  for (const [name, by, vic] of [["호스트", host, 1], ["게스트", guest, 0]]) {
+    await approach(by); await sleep(600);
+    await host.evaluate(() => { Math.random = () => 0.5; __T.f.forEach(f => { f.hp = 100; f.ult = 0; }); });
+    await by.keyboard.press("j"); await sleep(70); await by.keyboard.press("k"); await sleep(1100);
+    const [x, y] = [await state(host), await state(guest)], chain = await host.evaluate(i => __T.f[i].chainN, vic);
+    check(`${name}의 약 → 강 캔슬이 한 콤보로 들어간다`, chain === 1 && x.f[vic].hp === 68, `체력 ${x.f[vic].hp}, 연결 ${chain}`);
+    check(`${name}의 캔슬 뒤 두 화면의 체력이 같다`, x.f[0].hp === y.f[1].hp && x.f[1].hp === y.f[0].hp);
+  }
+  const errs = [...a.errors, ...b.errors];
+  check("실행 오류 없음", errs.length === 0, errs.join(" | "));
+  await a.context().close(); await b.context().close();
+}
+
+// 인자로 fast, lag, rooms, skills, team, party, throws, cancels 중 하나를 주면 그 시나리오만 실행한다. 기본은 전체를 세 개씩 동시에 실행.
 (async () => {
   const picked = process.argv[2] ? [process.argv[2]] : Object.keys(PORTS);
   for (const k of picked) PeerServer({ port: PORTS[k], host: "127.0.0.1", path: "/" });
   const browser = await chromium.launch({ args: ["--disable-features=WebRtcHideLocalIpsWithMdns", "--disable-background-timer-throttling", "--disable-renderer-backgrounding"] });
-  const run = { fast: p => fight(browser, 0, p), lag: p => fight(browser, 70, p), rooms: p => rooms(browser, p), skills: p => skills(browser, p), team: p => team(browser, p), party: p => party(browser, p), throws: p => throws(browser, p) };
+  const run = { fast: p => fight(browser, 0, p), lag: p => fight(browser, 70, p), rooms: p => rooms(browser, p), skills: p => skills(browser, p), team: p => team(browser, p), party: p => party(browser, p), throws: p => throws(browser, p), cancels: p => cancels(browser, p) };
   const waiting = [...picked];
   const worker = async () => {
     for (let k; (k = waiting.shift());) {
