@@ -45,6 +45,14 @@ window.STORY = (() => {
     survive: T("막차가 올 때까지 버티기 {0}초", "Hold out until the train: {0}s", "終電まで持ちこたえる {0}秒", "坚持到末班车到来 {0}秒"),
     parry: T("공격이 닿기 직전 가드로 패링 {0} / {1}, 또는 쓰러뜨리기", "Parry (guard just before a hit) {0} / {1}, or win the fight", "直前ガードでパリィ {0} / {1}、または倒す", "命中前一刻防御弹反 {0} / {1}，或将其击败"),
     harbor: T("등대에 불이 켜질 때까지 버티기 {0}초", "Hold the harbor until the light returns: {0}s", "灯台がともるまで持ちこたえる {0}秒", "坚守到灯塔重新点亮 {0}秒"),
+    valve: T("밸브 앞에 서서 잠그기 {0} / {1}", "Stand at the valves to shut them {0} / {1}", "バルブの前に立って閉める {0} / {1}", "站在阀门前将其关闭 {0} / {1}"),
+    lantern: T("석등 앞에 서서 불 밝히기 {0} / {1}", "Stand at the stone lanterns to light them {0} / {1}", "石灯籠の前に立って灯す {0} / {1}", "站在石灯笼前点亮 {0} / {1}"),
+    cheer: T("콤보와 패링으로 관중을 열광시키기 {0}%, 또는 이기기", "Thrill the crowd with combos and parries {0}%, or win", "コンボとパリィで観客を沸かせる {0}%、または勝つ", "用连击和弹反点燃观众 {0}%，或获胜"),
+    protect: T("마을 아이의 등불 지키기 · 남은 불빛 {0}%", "Protect the kid's lantern · Light left {0}%", "村の子の灯籠を守る · 残りの灯 {0}%", "守护孩子的灯笼 · 剩余灯光 {0}%"),
+    duel: T("또 다른 나와 마주하기", "Face the other you", "もう一人の自分と向き合う", "面对另一个自己"),
+    eclipse: T("일식 마왕 쓰러뜨리고 아침 되찾기", "Defeat the Eclipse Overlord and bring back the morning", "日蝕の魔王を倒し、朝を取り戻す", "击败蚀日魔王，夺回清晨"),
+    lanternOut: T("등불이 꺼졌다…", "The lantern went out...", "灯籠が消えた…", "灯笼熄灭了……"),
+    joinIn: T("{0} 합류!", "{0} joins in!", "{0} 参戦!", "{0} 加入战斗！"),
     captain: T("심연의 선장 쓰러뜨리기", "Defeat the Abyss Captain", "深淵の船長を倒す", "击败深渊船长"),
     boss: T("화염 오니 쓰러뜨리기", "Defeat the Flame Oni", "炎鬼を倒す", "击败烈焰鬼王"),
     wave: T("다음 무리가 온다!", "Here comes the next group!", "次の群れが来る!", "下一批敌人来了！"),
@@ -58,7 +66,8 @@ window.STORY = (() => {
     me: T("나", "Me", "ぼく", "我"),
     elder: T("마을 장로", "Village Elder", "村の長老", "村中长老"),
     kid: T("마을 아이", "Village Kid", "村の子", "村里的孩子"),
-    EnemyBoss: T("화염 오니", "Flame Oni", "炎鬼", "烈焰鬼王")
+    EnemyBoss: T("화염 오니", "Flame Oni", "炎鬼", "烈焰鬼王"),
+    ShadowSelf: T("또 다른 나", "The Other Me", "もう一人のぼく", "另一个我")
   };
   const nameOf = id => (NAMES[id] ? pick(NAMES[id]) : LINES.name(id));
 
@@ -69,12 +78,14 @@ window.STORY = (() => {
     ["SkyTemple", T("천둥 뒤의 고요", "The Calm After Thunder", "雷のあとの静けさ", "雷鸣后的宁静")],
     ["VolcanoForge", T("마지막 동료들", "The Last Allies", "最後の仲間たち", "最后的同伴")],
     ["EclipseDojo", T("일식이 차오르는 밤", "Night of the Eclipse", "日食の満ちる夜", "日食将满之夜")],
-    ["MoonlitHarbor", T("불 꺼진 등대", "The Dark Lighthouse", "灯の消えた灯台", "熄灭的灯塔")]
+    ["MoonlitHarbor", T("불 꺼진 등대", "The Dark Lighthouse", "灯の消えた灯台", "熄灭的灯塔")],
+    ["MidnightStreet", T("처음 맞는 아침", "The First Morning", "初めての朝", "第一个清晨")]
   ];
   const mon = (monsterKey, maxHp) => ({ monsterKey, maxHp }), foe = (skinId, maxHp) => ({ skinId, maxHp });
+  const LATE = window.STORY_LATE(T, mon, foe);
 
   // giver: 임무를 주는 사람, intro: 마을에서 나누는 말, field: 싸움터에서 나누는 말, outro: 돌아와서 나누는 말
-  // goal 이 없으면 waves 의 적을 모두 쓰러뜨리면 된다. 임무 두 개가 한 장이다
+  // goal 이 없으면 waves 의 적을 모두 쓰러뜨리면 된다. 제6장까지는 임무 두 개가 한 장이다. 나머지 항목은 story-late.js 의 설명을 본다
   const QUESTS = [
     {
       giver: "elder", title: T("마을 어귀의 고블린", "Goblins at the Gate", "村の入口のゴブリン", "村口的哥布林"), coins: 30,
@@ -196,122 +207,19 @@ window.STORY = (() => {
         ["me", T("집에 가는 것만이 아니었네요. 꼭 이겨야겠어요.", "So it was never only about getting home. I have to win.", "帰るためだけじゃなかったんだ。絶対に勝たなきゃ。", "原来不只是为了回家。我一定要赢。")]
       ]
     },
-    {
-      giver: "FrostKnight", title: T("대장간의 포로", "Prisoner of the Forge", "鍛冶場の囚われ人", "锻造厂的囚徒"), coins: 60, joins: "CrimsonStriker", allies: ["CrimsonStriker"],
-      intro: [
-        ["FrostKnight", T("용암 대장간에 크림슨 스트라이커가 갇혀 있다. 나는 열기에 약하다. 그대가 가 주겠나.", "The Crimson Striker is held at the Volcano Forge. Heat is my weakness. Will you go?", "溶岩の鍛冶場にクリムゾンストライカーが囚われている。私は熱に弱い。行ってくれるか。", "绯红斗士被困在熔岩锻造厂。我怕热，你愿意去吗？")],
-        ["me", T("네, 데리고 올게요!", "Yes. I'll bring them back!", "はい、連れて帰ります!", "好，我去把人带回来！")]
-      ],
-      field: [["CrimsonStriker", T("구하러 온 거야? 늦었어! 벌써 셋은 눕혔다고!", "Here to rescue me? You're late! I've already dropped three of them!", "助けに来たのか? 遅いぞ! もう三人は寝かせたぜ!", "来救我的？太晚啦！我已经放倒三个了！")]],
-      waves: [[mon("EnemyMelee", 80), mon("EnemyRusher", 60)], [mon("EnemyMelee", 85), mon("EnemyMelee", 85)]],
-      outro: [
-        ["CrimsonStriker", T("좋아, 나도 간다! 오니 녀석한테 갚을 빚이 있거든!", "All right, I'm in! I owe that Oni one!", "よし、俺も行く! 鬼の野郎には借りがあるんだ!", "好，我也去！我跟那鬼王还有笔账要算！")],
-        ["CrimsonStriker", T("참, 도장 열쇠는 챔피언이 갖고 있어. 붙어 볼 마음이 생기면 나한테 말해!", "Oh, the champ has the key to the dojo. Tell me when you're up for that fight!", "そうだ、道場の鍵はチャンピオンが持ってる。やる気になったら俺に言え!", "对了，道场的钥匙在冠军手里。想挑战就跟我说！")]
-      ]
-    },
-    {
-      giver: "CrimsonStriker", title: T("챔피언의 열쇠", "The Champion's Key", "チャンピオンの鍵", "冠军的钥匙"), coins: 70, joins: "GoldenChamp",
-      intro: [
-        ["CrimsonStriker", T("골든 챔피언은 자기를 이긴 사람한테만 열쇠를 준대. 아직 아무도 못 받았지!", "The Golden Champ only gives the key to someone who wins. Nobody has it yet!", "ゴールデンチャンプは、自分に勝った奴にしか鍵を渡さない。まだ誰ももらってないぜ!", "黄金冠军只把钥匙交给打赢自己的人。至今没人拿到过！")],
-        ["me", T("그럼 제가 처음이 될게요.", "Then I'll be the first.", "じゃあ、ぼくが最初になります。", "那我就来当第一个。")]
-      ],
-      field: [["GoldenChamp", T("드디어 도전자가 왔군! 관중은 용암뿐이지만 상관없어!", "At last, a challenger! The lava's our only crowd, but who cares!", "ついに挑戦者が来たか! 観客は溶岩だけだが、構わん!", "终于有挑战者了！虽然观众只有岩浆，但没关系！")]],
-      waves: [[foe("GoldenChamp", 120)]],
-      outro: [
-        ["GoldenChamp", T("멋진 시합이었어! 열쇠는 네 거야. 그리고 난 오늘부터 네 코너맨이고!", "What a match! The key is yours. And from today, I'm in your corner!", "最高の試合だった! 鍵はお前のものだ。そして俺は今日からお前のセコンドだ!", "精彩的比赛！钥匙归你了。从今天起，我就是你的助手！")],
-        ["elder", T("이제 모두 모였구려. 떨어진 이들이 이리 한자리에 모인 것은 처음이오.", "Now everyone is here. Never before have the fallen gathered like this.", "これで皆そろったのう。落ちてきた者がこうして一堂に会するのは初めてじゃ。", "大家终于到齐了。坠落之人像这样聚在一起，还是头一回。")]
-      ]
-    },
-    {
-      giver: "elder", title: T("성문 앞의 군단", "The Army at the Gate", "門前の軍勢", "门前的军团"), coins: 80, allies: ["CyberNinja", "GoldenChamp"],
-      intro: [
-        ["elder", T("내일이면 일식이 끝까지 차오르오. 오늘 밤이 마지막 기회요.", "Tomorrow the eclipse will be complete. Tonight is our last chance.", "明日には日食が満ちる。今宵が最後の機会じゃ。", "明天日食就会完全。今晚是最后的机会。")],
-        ["GoldenChamp", T("도장 앞에 오니의 군단이 진을 쳤어. 우리가 길을 열게!", "The Oni's army is camped outside the dojo. We'll clear you a path!", "道場の前に鬼の軍勢が陣取ってる。俺たちが道を開く!", "鬼王的军团在道场前布了阵。我们来开路！")],
-        ["CyberNinja", T("셋이면 충분해. 가자.", "Three of us is enough. Let's go.", "三人で十分だ。行くぞ。", "三个人足够了。走吧。")]
-      ],
-      waves: [[mon("EnemyRusher", 60), mon("EnemyRusher", 60)], [mon("EnemyMelee", 85), mon("EnemyRusher", 65)], [mon("EnemyMelee", 95), mon("EnemyMelee", 95), mon("EnemyRusher", 65)]],
-      outro: [
-        ["elder", T("길이 열렸구려. 가기 전에 하나 고백할 게 있소. 나도 오래전 저 문 앞에 섰던 사람이오.", "The path is open. Before you go, a confession. Long ago, I too stood before that gate.", "道が開けたか。行く前に一つ打ち明けよう。わしも昔、あの門の前に立った者じゃ。", "路已经打开了。你走之前，我要坦白一件事。很久以前，我也曾站在那扇门前。")],
-        ["me", T("돌아갈 수 있었는데… 남으신 거예요?", "You could have gone home... and you stayed?", "帰れたのに… 残ったんですか?", "您本可以回去……却留了下来？")],
-        ["elder", T("누군가는 다음에 떨어질 사람을 깨워 주어야 하지 않겠소. 자, 준비되면 말하시오.", "Someone has to be here to wake the next one who falls. Now, tell me when you are ready.", "次に落ちてくる者を、誰かが起こしてやらねばなるまい。さあ、支度ができたら申せ。", "总得有人叫醒下一个坠落的人。好了，准备好就告诉我。")]
-      ]
-    },
-    {
-      giver: "elder", title: T("화염 오니", "The Flame Oni", "炎鬼", "烈焰鬼王"), coins: 300, goal: "boss",
-      intro: [
-        ["elder", T("마지막 싸움이오. 오니 앞에는 그대 혼자 서야 하오. 하지만 혼자가 아니오.", "This is the last battle. You must stand before the Oni by yourself. But you are not alone.", "最後の戦いじゃ。鬼の前にはお主一人で立たねばならぬ。だが、独りではないぞ。", "这是最后一战。你必须独自面对鬼王，但你并不孤单。")],
-        ["me", T("다녀올게요. 모두 고마워요.", "I'll be back. Thank you, everyone.", "行ってきます。みんな、ありがとう。", "我去了。谢谢大家。")]
-      ],
-      field: [
-        ["EnemyBoss", T("크하하하! 하늘에서 떨어진 벌레가 여기까지 기어왔구나!", "Gwahaha! The bug that fell from the sky has crawled all the way here!", "グハハハ! 空から落ちた虫けらが、ここまで這ってきたか!", "哈哈哈哈！从天上掉下来的虫子居然爬到这里来了！")],
-        ["me", T("네 불 때문에 내가 살던 거리가 무너졌어. 여기서 끄겠어!", "Your fire brought down the street I lived on. I'm putting it out right here!", "お前の火のせいで、ぼくの街は崩れた。ここで消してやる!", "因为你的火，我生活的街道塌了。我要在这里熄灭它！")],
-        ["EnemyBoss", T("바닥에 붉은 경고선(!)이 뜨면 각오해라! 남김없이 태워 주마!", "When the red warning (!) lights the floor, brace yourself! I'll burn you to ash!", "床に赤い警告(!)が出たら覚悟しろ! 跡形もなく燃やしてやる!", "地面出现红色警告(!)时就做好觉悟吧！我要把你烧得一干二净！")]
-      ],
-      waves: [[{ monsterKey: "EnemyBoss", maxHp: 340, isBoss: true }]],
-      last: [
-        ["EnemyBoss", T("크윽… 이 주먹은… 하나의 무게가 아니구나….", "Ugh... that fist... it carries the weight of more than one...", "ぐっ… この拳… 一人の重さではないな…。", "呃……这拳头……不是一个人的重量……")],
-        ["me", T("응. 다 같이 온 거니까.", "Right. We all came here together.", "うん。みんなで来たんだ。", "嗯。因为我们是一起来的。")]
-      ]
-    },
-    // ---- 제7장: 오니를 쓰러뜨린 뒤의 이야기 (임무 3개) ----
-    {
-      giver: "elder", title: T("바다에서 온 장사", "The Wrestler from the Sea", "海から来た力士", "来自大海的力士"), coins: 80, joins: "TideWrestler", dark: true,
-      intro: [
-        ["elder", T("큰일이오. 항구의 등대가 꺼졌소. 떨어진 이들을 이 마을로 이끌던 불빛이오.", "Trouble. The harbor lighthouse has gone dark. Its light guides the fallen to our village.", "一大事じゃ。港の灯台が消えた。落ちてきた者をこの村へ導く灯じゃ。", "出大事了。港口的灯塔熄灭了，那是指引坠落之人来到村子的光。")],
-        ["me", T("불이 없으면 그 사람들은 어떻게 되나요?", "What happens to them without the light?", "灯がないと、その人たちはどうなるんですか?", "没有那道光，那些人会怎样？")],
-        ["elder", T("어두운 바다에서 길을 잃소. 항구에 힘센 장사가 하나 있다 하니, 먼저 만나 보시오.", "They are lost on the dark sea. They say a mighty wrestler is at the harbor. Start there.", "暗い海で迷ってしまう。港に怪力の力士がおるという。まず会ってみよ。", "会在漆黑的海上迷路。听说港口有位大力士，先去见见吧。")]
-      ],
-      field: [
-        ["TideWrestler", T("멈춰! 너도 그 배에서 내린 놈이냐?", "Hold it! Did you come off that ship too?", "止まれ! お前もあの船から降りてきたのか?", "站住！你也是从那艘船上下来的？")],
-        ["me", T("배라니요? 저는 등대를 보러 왔어요!", "What ship? I came about the lighthouse!", "船って? ぼくは灯台を見に来たんです!", "什么船？我是来看灯塔的！")],
-        ["TideWrestler", T("말로는 모르지. 샅바 한번 잡아 보면 알아! 막기만 하면 그대로 넘어간다!", "Words prove nothing. One grip will tell me! Just block, and over you go!", "口では分からん。組めば分かる! 守ってばかりだと投げ飛ばすぞ!", "光说没用，交手一次就知道！只会防守的话，我照样把你摔出去！")]
-      ],
-      waves: [[foe("TideWrestler", 130)]],
-      outro: [
-        ["TideWrestler", T("하하! 좋은 중심이다. 거짓말하는 사람은 그렇게 못 버텨!", "Haha! Good balance. Liars can't stand like that!", "ははは! いい腰だ。嘘つきにはその踏ん張りはできん!", "哈哈！下盘真稳。说谎的人可站不了这么稳！")],
-        ["TideWrestler", T("등대를 끈 건 유령선의 선장이야. 길 잃은 사람을 태워 가서는 돌려보내지 않아.", "A ghost ship's captain put out the light. The lost board that ship, and none come back.", "灯台を消したのは幽霊船の船長だ。迷った人を乗せて、二度と帰さない。", "熄灭灯塔的是幽灵船的船长。迷路的人被载走后，再也没有回来。")],
-        ["me", T("그럼 불부터 다시 켜요. 같이요!", "Then let's light it again. Together!", "じゃあ、まず灯をともしましょう。一緒に!", "那就先把灯重新点亮吧。一起！")]
-      ]
-    },
-    {
-      giver: "TideWrestler", title: T("등대를 지켜라", "Hold the Lighthouse", "灯台を守れ", "守住灯塔"), coins: 90, goal: "survive", need: 40, text: "harbor", dark: true, allies: ["TideWrestler"],
-      intro: [
-        ["TideWrestler", T("꼬마가 등대 꼭대기에서 불씨를 살리고 있어. 시간이 좀 걸린대.", "The kid is up in the lighthouse, coaxing the flame. It will take a while.", "あの子が灯台の上で火種をおこしてる。少し時間がかかるそうだ。", "那孩子正在灯塔顶上生火，还需要一点时间。")],
-        ["TideWrestler", T("우리는 부두를 막는다. 파도가 오면 뛰어! 바다는 막는 게 아니라 넘는 거야.", "We hold the pier. When a wave comes, jump! You don't block the sea, you go over it.", "俺たちは桟橋を守る。波が来たら跳べ! 海は防ぐもんじゃない、越えるもんだ。", "我们守住码头。浪来了就跳！大海不是用来挡的，是用来跃过的。")]
-      ],
-      waves: [[mon("EnemyRusher", 55), mon("EnemyMelee", 70)]],
-      outro: [
-        ["kid", T("켜졌어요! 등대가 다시 켜졌어요! 저 멀리 배가 보여요… 아주 까만 배예요.", "It's lit! The lighthouse is lit! I can see a ship out there... a pitch-black one.", "ついた! 灯台がついたよ! 遠くに船が見える… 真っ黒な船だよ。", "亮了！灯塔又亮了！我看见远处有艘船……一艘漆黑的船。")],
-        ["TideWrestler", T("왔구나. 불빛을 보고 선장이 직접 나온 거야. 준비되면 나한테 말해!", "Here it comes. The light has drawn the captain out. Tell me when you're ready!", "来たな。灯を見て船長が自ら出てきた。支度ができたら言え!", "来了。船长看见光，亲自出来了。准备好就告诉我！")]
-      ]
-    },
-    {
-      giver: "TideWrestler", title: T("심연의 선장", "The Abyss Captain", "深淵の船長", "深渊船长"), coins: 350, goal: "captain",
-      intro: [
-        ["TideWrestler", T("선장의 닻 사슬은 멀리서도 사람을 끌어당겨. 바닥에 경고가 뜨면 뛰어넘어!", "The captain's anchor chain drags people in from afar. When the floor warns you, jump!", "船長の錨の鎖は遠くからでも人を引き寄せる。床に警告が出たら跳び越えろ!", "船长的锚链能从远处把人拖过去。地面出现警告就跳！")],
-        ["me", T("배에 탄 사람들을 모두 데려올게요.", "I'll bring everyone on that ship home.", "船の人たちを、みんな連れて帰ります。", "我会把船上的人全都带回来。")]
-      ],
-      field: [
-        ["AbyssCaptain", T("누가 감히 불을 켰느냐…. 길 잃은 자는 모두 내 선원이 된다.", "Who dared light that flame...? All who are lost become my crew.", "誰が灯をともした…。迷いし者は皆、我が船員となる。", "是谁胆敢点灯……迷途之人，皆为我的船员。")],
-        ["me", T("길을 잃은 게 아니야. 불빛을 기다리고 있었을 뿐이야!", "They weren't lost. They were only waiting for a light!", "迷ったんじゃない。灯を待っていただけだ!", "他们不是迷路，只是在等一道光！")],
-        ["AbyssCaptain", T("그렇다면 너부터… 깊은 곳으로 데려가 주마.", "Then you shall be first... to sink into the deep.", "ならばお前から… 深みへ連れて行こう。", "那么就从你开始……随我沉入深渊吧。")]
-      ],
-      waves: [[{ monsterKey: "AbyssCaptain", maxHp: 470, isBoss: true }]],
-      outro: [
-        ["TideWrestler", T("봐, 배에서 사람들이 내리고 있어! 선장도 모자를 벗고 등대를 보더라.", "Look, they're coming off the ship! Even the captain took off that hat to watch the light.", "見ろ、船からみんな降りてくる! 船長も帽子を脱いで灯台を見てたぞ。", "看，大家都从船上下来了！连船长也摘下帽子，望着灯塔。")],
-        ["elder", T("그도 오래전에 떨어져, 아무 불빛도 보지 못한 사람이었을 것이오.", "I think the captain fell here long ago, and never saw a single light.", "あの者も遠い昔に落ちて、どの灯も見つけられなかったのじゃろう。", "那位船长想必也是很久以前坠落于此，却没能看见任何光亮。")],
-        ["me", T("그럼 이제 꺼지지 않게 해요. 누가 떨어져도 찾아올 수 있게요.", "Then let's never let it go out. So anyone who falls can find the way here.", "じゃあ、もう消さないようにしましょう。誰が落ちてきても、たどり着けるように。", "那就别再让它熄灭了。这样无论谁掉下来，都能找到这里。")]
-      ]
-    }
+    ...LATE.QUESTS // 제5장부터는 story-late.js
   ];
   const ONI = 11;             // 화염 오니 임무. 결말과 '만약에'는 이 임무를 쓴다
-  const LAST = QUESTS.length; // 7장까지 모두 끝낸 수
+  const LAST = QUESTS.length; // 8장까지 모두 끝낸 수
 
   const AFTER = [
     ["elder", T("돌아왔구려! 이번에는 떨어진 것이 아니라 제 발로 왔소.", "You're back! And this time you walked in instead of falling.", "戻ったか! 今度は落ちてきたのではなく、自分の足で来たのう。", "你回来了！这次不是掉下来，而是自己走来的。")],
     ["me", T("이번엔 놀러 왔어요. 다들 잘 지냈죠?", "I'm just visiting this time. Is everyone well?", "今度は遊びに来ました。みんな元気でした?", "这次是来玩的。大家都还好吗？")],
     ["elder", T("다들 '만약 내가 오니와 싸웠다면' 하는 이야기로 떠들썩하오. 말을 걸어 보시오.", "They can't stop saying 'what if I had fought the Oni?' Go and talk to them.", "皆「もし自分が鬼と戦っていたら」という話で持ちきりじゃ。声をかけてみるとよい。", "大家都在热议“如果是我去打鬼王”。去和他们聊聊吧。")]
   ];
+  AFTER.splice(2, 0,
+    ["elder", T("혁이 쓰러진 자리에 작은 불씨 하나가 남았소. 마을 등불에 옮겨 두었지. 이제야 집에 온 게요.", "One small ember was left where Hyuk fell. I moved it into a village lantern. At long last, he is home.", "ヒョクが倒れた場所に、小さな火種が一つ残っておった。村の灯籠に移したよ。ようやく帰ってきたのじゃ。", "赫倒下的地方留下了一颗小小的火种。我把它移进了村里的灯笼。他总算回家了。")],
+    ["me", T("다행이에요. …그런데 해는 아직도 안 떴네요?", "I'm glad. ...But the sun still hasn't come up?", "よかった。…でも、お日さまはまだ昇らないんですね?", "太好了。……可是，太阳还是没有升起来？")]);
 
   // 임무가 없을 때 하는 말과, 스토리를 깬 뒤 자기 결말을 꺼내는 말
   const CHAT = {
@@ -350,18 +258,19 @@ window.STORY = (() => {
   // ---- 상태 ----------------------------------------------------------------
   let api = null, state = "off"; // off | hub | fight
   let quest = null, idx = -1, solo = null; // solo: 결말을 보려고 고른 파이터
+  let path = null, kid = null, posts = [], cheer = 0, comboSeen = 0, hpSeen = 0, fired = new Set(), barkQ = [], barkT = 0;
   let wave = 0, got = 0, left = 0, parry0 = 0, shards = [], spawnT = 0, near = null, clock = 0;
 
   const cleared = () => prog().q >= LAST;
   const afterOni = () => prog().q > ONI; // 오니를 쓰러뜨려 동료들의 결말이 열린 상태
   const stageName = id => { const s = window.GAME_DATA.STAGES.find(x => x.id === id); return I18N ? I18N.tx(s.name) : s.name; };
-  const chapterOf = i => Math.min(CHAPTERS.length - 1, Math.floor(i / 2)); // 7장만 임무가 3개
+  const chapterOf = i => (i >= 15 ? 7 : Math.min(6, Math.floor(i / 2))); // 7장은 임무가 3개, 8장은 4개
   const chapterText = i => pick(UI.chapter, chapterOf(i) + 1, pick(CHAPTERS[chapterOf(i)][1]));
   const progressText = () => (cleared() ? pick(UI.cleared) : chapterText(prog().q));
   const me = () => api.fighters().find(f => f.isPlayer);
   const foes = () => api.fighters().filter(f => f.team === "B" && f.hp > 0);
 
-  const isMon = id => id.startsWith("Enemy") || id === "AbyssCaptain";
+  const isMon = id => id.startsWith("Enemy") || id === "AbyssCaptain" || id === "HiddenBoss";
   function lines(list) {
     return list.map(([who, text]) => ({
       speaker: nameOf(who), text: pick(text), side: who === "me" ? "left" : "right",
@@ -380,7 +289,7 @@ window.STORY = (() => {
   function welcomeBack() { prog().back = true; store.save(); talk(pick(UI.village), AFTER, live); }
   function live() { api.phase("Active"); }
   function hub(at) {
-    state = "hub"; quest = null; solo = null; idx = -1; near = null; shards = [];
+    state = "hub"; quest = null; solo = null; idx = -1; near = null; shards = []; posts = []; kid = null; hushBarks();
     api.clear(); api.stage("MidnightStreet"); api.versus(false);
     const x = at !== undefined ? SPOTS[at] - 105 : 20;
     api.fighters().push(api.make({ name: "1P", isPlayer: true, team: "A", skinId: HERO, x, facing: 1, title: api.title() }));
@@ -402,9 +311,10 @@ window.STORY = (() => {
   function speak(id) {
     AUDIO.sfx("Click");
     const q = prog().q;
-    if (!cleared() && QUESTS[q].giver === id) { talk(chapterText(q), QUESTS[q].intro, () => startQuest(q)); return; }
-    const line = [[id, CHAT[id][afterOni() ? 1 : 0]]];
-    talk(pick(UI.village), line, () => {
+    if (!cleared() && QUESTS[q].giver === id) { talk(chapterText(q), QUESTS[q].intro, () => depart(q)); return; }
+    const wants = afterOni() && isEnding(id) && !(save.endings && save.endings[skinOf(id)]); // 아직 못 본 결말이 있으면 그 이야기부터 꺼낸다
+    const tale = (LATE.TALES[id] || []).filter(x => q >= x[0]).pop();
+    talk(pick(UI.village), [[id, tale && !wants ? tale[1] : CHAT[id][afterOni() ? 1 : 0]]], () => {
       live();
       if (!afterOni() || !isEnding(id)) return;
       const skin = skinOf(id), name = LINES.name(skin);
@@ -413,13 +323,24 @@ window.STORY = (() => {
   }
 
   // ---- 임무 ----------------------------------------------------------------
+  // 길이나 동료를 고르는 임무는 고른 뒤에 떠난다
+  function depart(i) {
+    const p = QUESTS[i].paths;
+    path = null;
+    if (!p) { startQuest(i); return; }
+    choose(pick(p.ask), [...p.list.map(x => [pick(x.label), () => { path = x; startQuest(i); }]), [pick(UI.close), () => hub(QUESTS[i].giver)]]);
+  }
+  const ally = (id, x, facing) => api.fighters().push(api.make({ maxHp: id === "ShadowSelf" ? 200 : 100, name: nameOf(id), team: "A", skinId: skinOf(id), monsterKey: id === "elder" ? "VillageElder" : null, x, facing }));
   function arena(stage, skin, allies) {
     state = "fight"; near = null;
     api.clear(); api.stage(stage); api.versus(true);
     const list = api.fighters();
     list.push(api.make({ name: "1P", isPlayer: true, team: "A", skinId: skin, x: -220, facing: 1, title: api.title(), maxHp: heroHp() }));
-    (allies || []).forEach((id, i) => list.push(api.make({ name: nameOf(id), team: "A", skinId: id, x: -310 - i * 90, facing: 1 })));
-    wave = 0; got = 0; spawnT = 0; shards = [];
+    (allies || []).forEach((id, i) => ally(id, -310 - i * 90, 1));
+    wave = 0; got = 0; spawnT = 0; shards = []; posts = []; kid = null;
+    cheer = 0; comboSeen = 0; hpSeen = heroHp(); fired = new Set(); hushBarks();
+    if (quest.goal === "light") posts = [-400, 20, 400].slice(0, quest.need).map(x => ({ x, t: 0, on: false }));
+    if (quest.goal === "protect") { kid = api.make({ name: nameOf("kid"), npc: "kid", team: "A", monsterKey: "VillageKid", x: -60, facing: 1, scale: 0.66, maxHp: KID_HP }); list.push(kid); }
     parry0 = save.stats.parries;
     left = quest.goal === "survive" ? quest.need : 0;
     if (quest.goal === "collect") shards = [-430, 60, 440].slice(0, quest.need).map(x => ({ x, y: x === 60 ? 130 : 34 }));
@@ -436,8 +357,8 @@ window.STORY = (() => {
     });
   }
   function startQuest(i) {
-    quest = QUESTS[i]; idx = i; solo = null;
-    arena(CHAPTERS[chapterOf(i)][0], HERO, quest.allies);
+    quest = path ? { ...QUESTS[i], ...path, barks: [...(path.barks || []), ...(QUESTS[i].barks || [])] } : QUESTS[i]; idx = i; solo = null;
+    arena(quest.stage || CHAPTERS[chapterOf(i)][0], HERO, quest.allies);
     begin(pick(quest.title), quest.field);
   }
   function startSolo(skin) {
@@ -445,13 +366,20 @@ window.STORY = (() => {
     arena("EclipseDojo", skin);
     begin(pick(UI.whatIf, LINES.name(skin)), ONI_AGAIN);
   }
-  const isBossGoal = () => !!quest && (quest.goal === "boss" || quest.goal === "captain");
+  const isBossGoal = () => !!quest && ["boss", "captain", "eclipse"].includes(quest.goal);
   const again = () => (solo ? startSolo(solo) : startQuest(idx));
 
   function goalText() {
     if (quest.goal === "collect") return pick(UI.collect, got, quest.need);
     if (quest.goal === "survive") return pick(UI[quest.text || "survive"], Math.ceil(left));
     if (quest.goal === "parry") return pick(UI.parry, Math.min(quest.need, save.stats.parries - parry0), quest.need);
+    if (quest.goal === "light") { // 화면 밖에 있는 것은 방향을 알려 준다
+      const p = me(), next = posts.filter(s => !s.on).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0], dx = next ? next.x - p.x : 0;
+      return `${dx < -62 ? "◀ " : ""}${pick(UI[quest.text], got, quest.need)}${dx > 62 ? " ▶" : ""}`;
+    }
+    if (quest.goal === "cheer") return pick(UI.cheer, Math.min(100, Math.round(cheer)));
+    if (quest.goal === "protect") return pick(UI.protect, kid ? Math.ceil(Math.max(0, kid.hp) / kid.maxHp * 100) : 100);
+    if (quest.duel) return pick(UI.duel);
     return pick(UI[quest.goal] || UI.beat);
   }
 
@@ -478,55 +406,121 @@ window.STORY = (() => {
         AUDIO.sfx("PowerUp"); api.spark(s.x, s.y, "#FFD978");
       }
     } else if (quest.goal === "survive") {
-      left = Math.max(0, left - dt); spawnT -= dt;
-      if (foes().length < 2 && spawnT <= 0 && left > 3) {
-        spawnT = 2.6; p.hp = Math.min(p.maxHp, p.hp + 18);
-        const list = api.fighters();
-        for (let i = list.length - 1; i >= 0; i--) if (list[i].team === "B" && list[i].downT > 1) list.splice(i, 1);
-        const side = p.x > 0 ? -1 : 1, golem = Math.random() < 0.25;
-        list.push(api.make({ name: nameOf(golem ? "EnemyMelee" : "EnemyRusher"), team: "B", monsterKey: golem ? "EnemyMelee" : "EnemyRusher", maxHp: golem ? 55 : 40, x: side * 480, facing: -side }));
+      left = Math.max(0, left - dt);
+      if (left > 3) reinforce(p, dt);
+    } else if (quest.goal === "light") {
+      for (const s of posts) {
+        if (s.on) continue;
+        const here = Math.abs(p.x - s.x) < 62 && p.y < 30 && p.stun <= 0 && p.hp > 0;
+        s.t = Math.max(0, Math.min(LIGHT_SEC, s.t + (here ? dt : -dt * 0.5)));
+        if (s.t < LIGHT_SEC) continue;
+        s.on = true; got += 1;
+        AUDIO.sfx("PowerUp"); api.spark(s.x, 70, quest.look === "valve" ? "#A8F4FF" : "#FFD978");
       }
-    }
+      if (got < quest.need) reinforce(p, dt);
+    } else if (quest.goal === "cheer") {
+      const c = api.combo();
+      if (c > comboSeen) cheer += (c - comboSeen) * (4 + Math.min(5, c));
+      comboSeen = c;
+      if (p.hp < hpSeen) cheer = Math.max(0, cheer - (hpSeen - p.hp) * 0.35);
+      hpSeen = p.hp;
+      const n = save.stats.parries - parry0;
+      if (n > got) { cheer += (n - got) * 16; got = n; }
+    } else if (kid && kid.hp > 0 && kid.stun <= 0 && Math.abs(kid.x - kid.homeX) > 8) kid.x += Math.sign(kid.homeX - kid.x) * 90 * dt; // 밀려나면 제자리로 돌아온다
+    if (state === "fight") { checkBarks(p); stepBark(dt); }
     renderPanel();
   }
+  const LIGHT_SEC = 3.2, KID_HP = 130;
+
+  // 버티는 임무에서 이어서 몰려오는 적
+  function reinforce(p, dt) {
+    spawnT -= dt;
+    if (foes().length >= (quest.goal === "light" ? 3 : 2) || spawnT > 0) return;
+    spawnT = 2.6; p.hp = Math.min(p.maxHp, p.hp + 18);
+    const list = api.fighters();
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].team === "B" && list[i].downT > 1) list.splice(i, 1);
+    const side = p.x > 0 ? -1 : 1, golem = Math.random() < 0.25;
+    list.push(api.make({ name: nameOf(golem ? "EnemyMelee" : "EnemyRusher"), team: "B", monsterKey: golem ? "EnemyMelee" : "EnemyRusher", maxHp: golem ? 55 : 40, x: side * 480, facing: -side }));
+  }
+
+  // ---- 싸움 중의 한마디와 도움 ------------------------------------------------
+  function checkBarks(p) {
+    if (solo || !quest.barks) return;
+    const b = api.fighters().find(f => f.team === "B" && f.hp > 0);
+    const now = { foe: v => !!b && b.hp <= b.maxHp * v, got: v => got >= v, left: v => left <= v, wave: v => wave >= v, cheer: v => cheer >= v, ward: v => !!kid && kid.hp <= kid.maxHp * v };
+    quest.barks.forEach(([on, v, list, fx], i) => {
+      if (fired.has(i) || !now[on](v)) return;
+      fired.add(i);
+      barkQ.push(...list);
+      if (!fx) return;
+      if (fx.heal) { p.hp = Math.min(p.maxHp, p.hp + fx.heal); AUDIO.sfx("Heal"); api.popup(p.x, p.y + 70, `+${fx.heal}`, "#70A87A"); }
+      if (fx.ult) p.ult = Math.min(100, p.ult + fx.ult);
+      for (const id of fx.join || []) {
+        const x = Math.max(-480, Math.min(480, p.x - p.facing * 130));
+        ally(id, x, p.facing); api.spark(x, 70, "#FFD978"); AUDIO.sfx("WaveClear");
+        api.banner(pick(UI.joinIn, nameOf(id)), "", 1.1);
+      }
+    });
+  }
+  function stepBark(dt) {
+    barkT -= dt;
+    if (barkT > 0) return;
+    const next = barkQ.shift();
+    bark.classList.toggle("open", !!next);
+    if (!next) { barkT = 0; return; }
+    const [who, text] = next, s = pick(text), mon = who === "kid" ? "VillageKid" : who === "elder" ? "VillageElder" : isMon(who) ? who : undefined;
+    bWho.textContent = nameOf(who); bText.textContent = s; bark.classList.toggle("foe", isMon(who));
+    api.portrait(bFace, who === "me" ? HERO : skinOf(who), mon, false);
+    bark.style.top = `${panel.offsetTop + panel.offsetHeight + 8}px`;
+    barkT = 1.9 + s.length * (["ja", "zh"].includes(lang()) ? 0.07 : 0.045);
+  }
+  function hushBarks() { barkQ = []; barkT = 0; bark.classList.remove("open"); }
 
   // 이겼는지 졌는지 (engine.js의 승패 판정 자리에서 부른다)
   function judge() {
     if (state !== "fight") return;
-    if (me().hp <= 0) { lose(); return; }
+    if (me().hp <= 0 || (kid && kid.hp <= 0)) { lose(); return; }
     const none = foes().length === 0;
     const won = quest.goal === "collect" ? got >= quest.need
       : quest.goal === "survive" ? left <= 0
+      : quest.goal === "light" ? got >= quest.need
+      : quest.goal === "cheer" ? none || cheer >= quest.need
       : quest.goal === "parry" ? none || save.stats.parries - parry0 >= quest.need
       : none && wave >= quest.waves.length - 1;
     if (won) { win(); return; }
-    if (none && !quest.goal && wave < quest.waves.length - 1) {
+    if (none && (!quest.goal || quest.goal === "protect") && wave < quest.waves.length - 1) {
       wave += 1;
       const p = me();
       p.hp = Math.min(p.maxHp, p.hp + 30);
+      for (const f of api.fighters()) if (f.team === "A" && !f.isPlayer && f.hp > 0) f.hp = Math.min(f.maxHp, f.hp + 20);
       AUDIO.sfx("WaveClear"); AUDIO.say("WaveClear");
       api.banner(`${wave + 1} / ${quest.waves.length}`, pick(UI.wave), 1.2);
       const list = api.fighters();
       for (let i = list.length - 1; i >= 0; i--) if (list[i].team === "B") list.splice(i, 1);
       spawn(quest.waves[wave]);
+      const words = quest.between && quest.between[wave];
+      if (words) { api.hold(); talk(pick(quest.title), words, live); }
     }
   }
 
   function lose() {
+    hushBarks();
+    const why = pick(me().hp > 0 ? UI.lanternOut : UI.fail);
     api.phase("Over"); AUDIO.sfx("Defeat"); AUDIO.say("KO"); AUDIO.say("YouLose");
-    api.banner("DEFEAT", pick(UI.fail), 2.0);
+    api.banner("DEFEAT", why, 2.0);
     api.pose("B", false);
     api.later(() => {
       const opts = [[pick(UI.retry), again]], lower = { hard: "normal", normal: "easy" }[save.aiDifficulty];
       if (lower) opts.push([pick(UI.easier, levelName(lower)), () => { save.aiDifficulty = lower; store.save(); again(); }]);
       opts.push([pick(UI.back), () => hub()]);
-      choose(pick(UI.fail), opts);
+      choose(why, opts);
     }, 1900);
   }
 
   function win() {
+    hushBarks();
     api.phase("Over"); AUDIO.sfx("Victory"); if (!foes().length) AUDIO.say("KO"); AUDIO.say("YouWin"); api.won();
-    for (const f of foes()) if (quest.goal !== "parry") { f.hp = 0; f.vy = 260; }
+    for (const f of foes()) if (!["parry", "cheer"].includes(quest.goal)) { f.hp = 0; f.vy = 260; }
     const first = !solo && idx === prog().q, final = idx === ONI;
     let coins = first ? quest.coins : 0;
     if (solo && !prog().ends[solo]) { prog().ends[solo] = true; coins = 100; }
@@ -544,12 +538,16 @@ window.STORY = (() => {
       api.later(() => talk(pick(quest.title), solo ? null : quest.last, () => window.ENDINGS.play(skin, () => { hub(solo && solo !== "InkRonin" ? solo : "elder"); if (!prog().back) welcomeBack(); })), 2600);
       return;
     }
-    api.pose("A", true);
     const q = quest, i = idx;
-    api.finish(() => {
-      hub(q.outro[0][0]);
-      if (first) talk(chapterText(i), q.outro, live);
-    }, 4200);
+    if (q.goal === "eclipse") { // 진짜 결말: 마을에 처음 아침이 온다
+      api.pose("A", false);
+      api.later(() => talk(pick(q.title), q.last, () => window.ENDINGS.playDawn(() => { hub("elder"); if (first) talk(pick(UI.village), LATE.MORNING, live); })), 2600);
+      return;
+    }
+    const home = () => { hub(q.outro[0][0]); if (first) talk(chapterText(i), q.outro, live); };
+    if (q.last) { api.pose("A", false); api.later(() => talk(pick(q.title), q.last, home), 2200); return; }
+    api.pose("A", true);
+    api.finish(home, 4200);
   }
 
   // ---- 화면 ----------------------------------------------------------------
@@ -559,6 +557,10 @@ window.STORY = (() => {
   const pTitle = make("div", "st-title", panel), pGoal = make("div", "st-goal", panel), pBtn = make("button", "px-btn", panel);
   pBtn.type = "button";
   pBtn.onclick = () => { pBtn.blur(); if (state === "hub" && api.getPhase() === "Active") openJournal(); };
+
+  const bark = make("div", "", wrap); bark.id = "story-bark"; // 싸움 중에 들리는 목소리
+  const bFace = make("canvas", "", bark), bBody = make("div", "", bark), bWho = make("b", "", bBody), bText = make("span", "", bBody);
+  bFace.width = bFace.height = 96;
 
   function renderPanel() {
     panel.classList.toggle("open", state !== "off");
@@ -584,6 +586,8 @@ window.STORY = (() => {
     const b = document.getElementById("btn-j"), k = b && b.querySelector("kbd"), l = b && b.querySelector(".act-lb");
     return k && k.offsetParent ? k.textContent : (l ? l.textContent : "J");
   };
+  // 사람들 뒤에 서는 석등과 밸브
+  function drawBack(ctx, camX) { if (state === "fight") for (const s of posts) drawPost(ctx, s, s.x - camX); }
   // 이름표, 임무 표시, 등불 조각 (engine.js의 render에서 부른다. 원점은 바닥)
   function draw(ctx, camX) {
     if (state === "off") return;
@@ -605,9 +609,16 @@ window.STORY = (() => {
           ctx.fillStyle = "#120D18"; ctx.fillRect(x - w / 2 - 3, y - 3, w + 6, 30);
           ctx.fillStyle = "#FFC23D"; ctx.fillRect(x - w / 2, y, w, 24);
           ctx.fillStyle = "#3A1705"; ctx.textAlign = "center"; ctx.fillText(s, x, y + 17);
-        } else if (todo) label("!", x, top - 22 + Math.sin(clock * 5) * 5, 34, "#FFC23D");
+        } else if (todo) { const main = f.npc === giver || !giver; label("!", x, top - 22 + Math.sin(clock * 5) * (main ? 5 : 2), main ? 34 : 20, main ? "#FFC23D" : "#C9B79A"); } // 이야기를 이어 갈 사람이 가장 눈에 띄게 한다
       }
       return;
+    }
+    if (kid && kid.hp > 0) { // 아이가 안고 있는 등불
+      const x = kid.x - camX + kid.facing * 20, y = -58 - kid.y, k = 0.35 + 0.65 * kid.hp / kid.maxHp, r = (54 + Math.sin(clock * 9) * 5) * k;
+      const g = ctx.createRadialGradient(x, y, 2, x, y, r); g.addColorStop(0, `rgba(255,200,96,${0.75 * k})`); g.addColorStop(1, "rgba(255,160,60,0)");
+      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      ctx.fillStyle = "#3A1A12"; ctx.fillRect(x - 9, y - 13, 18, 3); ctx.fillRect(x - 9, y + 10, 18, 3);
+      ctx.fillStyle = "#E8503A"; ctx.fillRect(x - 11, y - 10, 22, 20); ctx.fillStyle = "#FFD978"; ctx.fillRect(x - 6, y - 7, 12, 14);
     }
     for (const s of shards) {
       const x = s.x - camX, y = -s.y - Math.sin(clock * 4 + s.x) * 6, r = 13;
@@ -616,6 +627,29 @@ window.STORY = (() => {
         ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y - r * 1.5 * k); ctx.lineTo(x + r * k, y); ctx.lineTo(x, y + r * 1.5 * k); ctx.lineTo(x - r * k, y); ctx.fill();
       }
     }
+  }
+
+  // 불을 밝힐 석등이나 잠글 밸브. 앞에 서 있는 동안 둥근 눈금이 찬다
+  function drawPost(ctx, s, x) {
+    const R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x + a), b, w, h); }, k = s.t / LIGHT_SEC;
+    if (quest.look === "valve") {
+      R(-11, -84, 22, 84, "#4A4148"); R(-11, -84, 6, 84, "#6E626A"); R(-17, -12, 34, 12, "#39313A"); R(-15, -52, 30, 8, "#39313A");
+      ctx.save(); ctx.translate(x, -92); ctx.rotate(k * 6.28);
+      ctx.lineWidth = 7; ctx.strokeStyle = s.on ? "#5FB8C8" : "#D8433F"; ctx.beginPath(); ctx.arc(0, 0, 21, 0, 7); ctx.stroke();
+      ctx.fillStyle = ctx.strokeStyle; ctx.fillRect(-20, -3, 40, 6); ctx.fillRect(-3, -20, 6, 40); ctx.restore();
+      if (!s.on) for (let i = 0; i < 3; i++) { const t = (clock * 0.9 + i / 3) % 1; ctx.fillStyle = `rgba(255,150,70,${0.5 * (1 - t)})`; ctx.fillRect(x + 12 + t * 26, -62 - t * 44 - i * 4, 8 + t * 8, 8 + t * 8); }
+    } else {
+      if (s.on) { const g = ctx.createRadialGradient(x, -76, 4, x, -76, 120); g.addColorStop(0, "rgba(255,206,110,0.6)"); g.addColorStop(1, "rgba(255,170,70,0)"); ctx.fillStyle = g; ctx.fillRect(x - 120, -196, 240, 240); R(-4, -900, 8, 800, "rgba(255,226,150,0.28)"); }
+      R(-22, -10, 44, 10, "#5A5560"); R(-9, -54, 18, 44, "#77717E"); R(-9, -54, 5, 44, "#928B98"); R(-20, -62, 40, 8, "#5A5560");
+      R(-17, -90, 34, 28, "#6A6470"); R(-11, -86, 22, 20, s.on ? "#FFE49A" : "#1E1824"); if (s.on) R(-5, -82 + Math.round(Math.sin(clock * 10)), 10, 14, "#FFFFFF");
+      R(-28, -98, 56, 8, "#4A4550"); R(-19, -105, 38, 7, "#5A5560"); R(-6, -113, 12, 8, "#77717E");
+    }
+    if (s.on) return;
+    const y = -146 + Math.sin(clock * 5) * 3;
+    ctx.lineWidth = 9; ctx.strokeStyle = "#120D18"; ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.stroke();
+    ctx.lineWidth = 5; ctx.strokeStyle = "rgba(236,244,228,0.35)"; ctx.beginPath(); ctx.arc(x, y, 15, 0, 7); ctx.stroke();
+    if (k > 0) { ctx.strokeStyle = "#FFC23D"; ctx.beginPath(); ctx.arc(x, y, 15, -1.57, -1.57 + k * 6.283); ctx.stroke(); }
+    ctx.fillStyle = "#FFC23D"; ctx.beginPath(); ctx.moveTo(x - 6, y - 4); ctx.lineTo(x + 6, y - 4); ctx.lineTo(x, y + 6); ctx.fill();
   }
 
   // 선택 창: 방향키와 Enter, 패드, 터치로 고른다
@@ -682,7 +716,7 @@ window.STORY = (() => {
     const q = prog().q;
     QUESTS.forEach((x, i) => {
       if (i === 0 || chapterOf(i) > chapterOf(i - 1)) make("div", "st-chap", popList, i <= q ? chapterText(i) + ` · ${stageName(CHAPTERS[chapterOf(i)][0])}` : pick(UI.locked));
-      if (i < q) row(pick(x.title), pick(UI.done), () => startQuest(i), "done");
+      if (i < q) row(pick(x.title), pick(UI.done), () => depart(i), "done");
       else make("div", `st-row st-off${i === q ? " now" : ""}`, popList, i === q ? `${pick(x.title)} · ${pick(UI.now)}` : pick(UI.locked));
     });
     row(pick(UI.close), "", live);
@@ -704,8 +738,15 @@ window.STORY = (() => {
     I18N[k] = (...a) => { const r = orig(...a); relabel(); return r; };
   }
 
-  function leave() { state = "off"; quest = null; near = null; shards = []; hide(); renderPanel(); renderLobby(); }
+  function leave() { state = "off"; quest = null; near = null; shards = []; posts = []; kid = null; hushBarks(); hide(); renderPanel(); renderLobby(); }
   const darkHarbor = () => !!quest && !!quest.dark && !(quest.goal === "survive" && left <= 0); // 다 버티면 등대가 켜진다
+  // 이야기에 따라 달라지는 배경 그림. 8장에는 검은 해가 뜨고, 모두 끝내면 아침이 온다
+  function artOf(id) {
+    if (id === "MoonlitHarbor" && darkHarbor()) return "MoonlitHarborDark";
+    if (id !== "MidnightStreet") return id;
+    if (state === "fight") return idx >= 15 ? "MidnightStreetDark" : id;
+    return cleared() ? "MidnightStreetDawn" : prog().q >= 15 ? "MidnightStreetDark" : id;
+  }
   const inHub = () => state === "hub";
   function track() {
     if (inHub()) return "lobby";
@@ -713,8 +754,8 @@ window.STORY = (() => {
   }
   return {
     untouched: () => prog().q === 0, done: cleared, questName: () => (cleared() ? "" : pick(QUESTS[prog().q].title)),
-    init(a) { api = a; }, enter, leave, tick, judge, press, draw, track, inHub, darkHarbor, progressText,
+    init(a) { api = a; }, enter, leave, tick, judge, press, draw, drawBack, track, inHub, artOf, progressText,
     heroSkin: () => solo || HERO, tag: () => (inHub() ? pick(UI.village) : chapterText(idx).split(" · ")[0]),
-    QUESTS, CHAPTERS, UI, NAMES, CHAT, AFTER, LAST
+    QUESTS, CHAPTERS, UI, NAMES, CHAT, AFTER, LAST, MORNING: LATE.MORNING, TALES: LATE.TALES
   };
 })();

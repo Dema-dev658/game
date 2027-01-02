@@ -138,6 +138,20 @@ window.ENDINGS = (() => {
       ]
     }
   };
+  // 스토리 8장까지 끝냈을 때의 진짜 결말. 파이터별 결말 모음에는 세지 않는다
+  const DAWN = {
+    title: T("처음 맞는 아침", "The First Morning", "初めての朝", "第一个清晨"), tag: T("모두의 결말", "EVERYONE'S ENDING", "みんなの結末", "大家的结局"),
+    sub: T("황혼 마을에 아침이 왔다", "Morning has come to Twilight Village", "黄昏の村に朝が来た", "黄昏村迎来了清晨"), no: T("진짜 결말", "TRUE ENDING", "真の結末", "真结局"),
+    beats: [
+      { scene: "dawnSky", text: T("검은 해에 금이 갔다. 그 틈으로, 아무도 본 적 없는 빛이 쏟아졌다.", "A crack ran across the black sun. Through it poured a light no one there had ever seen.", "黒い太陽にひびが入った。その隙間から、誰も見たことのない光があふれ出した。", "黑日裂开了一道缝。从那缝隙中，倾泻出谁也没见过的光。") },
+      { scene: "dawnRise", text: T("노을에 멈춰 있던 마을에, 처음으로 해가 떠올랐다.", "Over a village frozen at dusk, the sun rose for the very first time.", "夕暮れのまま止まっていた村に、初めて日が昇った。", "在时间停在黄昏的村子里，太阳第一次升了起来。") },
+      { scene: "dawnRise", who: "elder", text: T("혁, 보게. 자네가 그토록 기다리던 아침일세.", "Look, Hyuk. This is the morning you waited so long for.", "ヒョク、見てくれ。お前があれほど待っていた朝じゃ。", "赫，你看。这就是你苦苦等待的清晨啊。") },
+      { scene: "dawnFriends", text: T("누구는 고향으로 돌아갔고, 누구는 남았다. 문은 이제 닫히지 않는다.", "Some went home. Some stayed. The gate will never close again.", "故郷へ帰った者もいれば、残った者もいる。門はもう閉じない。", "有人回了故乡，有人留了下来。那扇门再也不会关上。") },
+      { scene: "dawnFriends", who: "me", text: T("또 올게요. 이번에는 떨어지지 않고, 걸어서요!", "I'll come again. And next time I'll walk, not fall!", "また来ます。今度は落ちずに、歩いて!", "我还会再来的。下次不是掉下来，是走着来！") },
+      { scene: "dawnHome", text: T("집으로 가는 길, 아침 하늘에 작은 등불 하나가 떠 있었다.", "On the way home, one small lantern floated in the morning sky.", "帰り道、朝の空に小さな灯籠が一つ浮かんでいた。", "回家的路上，清晨的天空中飘着一盏小小的灯笼。") },
+      { scene: "dawnHome", who: "me", text: T("…우리 집에서도 보이네.", "...You really can see it from my home.", "…ぼくの家からも、見えるんだ。", "……从我家也能看见呢。") }
+    ]
+  };
   const ORDER = FIGHTERS.map(f => f.id).filter(id => LIST[id]);
 
   // ---- DOM -----------------------------------------------------------------
@@ -171,6 +185,7 @@ window.ENDINGS = (() => {
   const ready = i => i && i.complete && i.naturalWidth > 0;
   const sheet = id => image(FIGHTERS.find(f => f.id === id).sheet);
   const ONI = "assets/fighters/sheet_oni.png", ELDER = "assets/story/sheet_elder.png", DAILY = "assets/story/hero_daily.png", KIDS = "assets/story/kids.png";
+  const ECLIPSE = "assets/fighters/sheet_hidden_boss.png", SHADOW = "assets/fighters/sheet_shadowself.png", KID = "assets/story/sheet_kid.png";
   const STAGE_OF = { InkRonin: "MidnightStreet", CyberNinja: "NeonSubway", ShadowBrawler: "RooftopRain", ThunderMonk: "SkyTemple", TideWrestler: "MoonlitHarbor" };
   const stageSrc = id => `assets/stages/${id}.png`;
   function load(id) {
@@ -475,6 +490,36 @@ window.ENDINGS = (() => {
       fadeIn(t);
     },
 
+    // 진짜 결말
+    dawnSky(t) {
+      dojo(t, clamp((t - 1.2) / 2.6, 0, 1));
+      const x = heroGateX(), bx = W / 2 + spread() * 0.7, k = clamp((t - 0.8) / 2.8, 0, 1);
+      if (k < 1) { shadow(bx, 36 * (1 - k)); sprite(image(ECLIPSE), 256, 3, 1, bx, FY - k * 10, { flip: true, scale: 1.25, alpha: 1 - k }); }
+      for (let i = 0; i < 46; i++) { const u = clamp(k * 1.5 - rnd(i) * 0.5, 0, 1); if (u > 0 && u < 1) R(bx - 40 + rnd(i * 3) * 80 + u * 20, FY - 10 - rnd(i * 7) * 110 - u * 70, 3, 3, i % 3 ? "#B67CFF" : "#FFE9B0"); }
+      for (let i = 0; i < 7; i++) { const a = 0.5 + i * 0.34 + Math.sin(t * 0.4) * 0.05, sx = W * 0.6; g.fillStyle = `rgba(255,236,176,${0.11 * k})`; g.beginPath(); g.moveTo(sx, 26); g.lineTo(sx + Math.cos(a) * 420, 26 + Math.sin(a) * 420); g.lineTo(sx + Math.cos(a + 0.13) * 420, 26 + Math.sin(a + 0.13) * 420); g.fill(); }
+      shadow(x, 26); hero(idle(t), 0, x, FY);
+      shadow(x - 34, 24); sprite(image(SHADOW), 256, idle(t + 0.3), 0, x - 34, FY, { alpha: 1 - 0.55 * k });
+      fadeIn(t, 0.7);
+    },
+    dawnRise(t) {
+      stage("MidnightStreetDark");
+      const k = clamp((t - 0.5) / 3.6, 0, 1);
+      g.globalAlpha = k; stage("MidnightStreetDawn"); g.globalAlpha = 1;
+      const s = H / 640, r = g.createRadialGradient(W / 2, 168 * s, 4, W / 2, 168 * s, 150);
+      r.addColorStop(0, `rgba(255,240,190,${0.55 * k})`); r.addColorStop(1, "rgba(255,220,150,0)"); g.fillStyle = r; g.fillRect(0, 0, W, H);
+      crowd(t, false);
+      fadeIn(t, 0.6);
+    },
+    dawnFriends(t) { stage("MidnightStreetDawn"); crowd(t, true); drift(t, 26, ["#FFD3E0", "#FFB7D0", "#FFFFFF"], false); fadeIn(t, 0.5, "255,250,235"); },
+    dawnHome(t) {
+      const cam = 200 + Math.min(t, 5) * 20; city(cam, false); R(0, 0, W, H, "rgba(255,226,170,0.16)");
+      const x = W * 0.38; shadow(x, 11); PUPPET.draw(g, "me", t < 5 ? "walk" : "up", t, x, FY);
+      const lx = W * 0.68 + Math.sin(t * 0.8) * 6, ly = 54 - Math.min(18, t * 2) + Math.sin(t * 1.7) * 3, r = g.createRadialGradient(lx, ly, 1, lx, ly, 34);
+      r.addColorStop(0, "rgba(255,210,110,0.75)"); r.addColorStop(1, "rgba(255,190,90,0)"); g.fillStyle = r; g.fillRect(lx - 34, ly - 34, 68, 68);
+      R(lx - 5, ly - 8, 10, 2, "#3A1A12"); R(lx - 6, ly - 6, 12, 11, "#E8503A"); R(lx - 3, ly - 4, 6, 7, "#FFE49A"); R(lx - 5, ly + 5, 10, 2, "#3A1A12");
+      fadeIn(t, 0.8, "255,250,235");
+    },
+
     // 마지막 화면
     card(t) {
       const c = FIGHTERS.find(f => f.id === fighter).vfx;
@@ -485,6 +530,15 @@ window.ENDINGS = (() => {
       hero(idle(t), 0, x, y, { alpha: a });
     }
   };
+  // 마을 사람들이 한 줄로 서서 아침을 맞는다. cheer: 기뻐하며 뛰는지
+  function crowd(t, cheer) {
+    const ids = ORDER.filter(id => id !== "Default" && id !== "InkRonin"), n = W < 240 ? 4 : W < 330 ? 6 : 8, gap = (W / 2 - 62) / (n / 2);
+    ids.slice(0, n).forEach((id, i) => { const x = i < n / 2 ? 12 + gap * (i + 0.5) : W - 12 - gap * (n - i - 0.5), hop = cheer ? Math.max(0, Math.sin(t * 5 + i * 1.3)) * 5 : 0; shadow(x, 17, FY - 7); sprite(sheet(id), 256, idle(t + i * 0.3, 1.2), 0, x, FY - 8 - hop, { flip: x > W / 2, scale: 0.72 }); });
+    const ex = W / 2 + 36, kx = W / 2 - 46, hop = cheer ? Math.max(0, Math.sin(t * 7)) * 8 : 0;
+    shadow(ex, 24, FY + 15); sprite(image(ELDER), 256, 0, 0, ex, FY + 14, { flip: true });
+    shadow(kx, 15, FY + 15); sprite(image(KID), 256, 0, 0, kx, FY + 14 - hop, { scale: 0.66 });
+    shadow(W / 2 - 4, 26, FY + 19); hero(cheer && t > 1 ? 1 : idle(t), 0, W / 2 - 4, FY + 18);
+  }
   let streetCam = 200;
   function rooftop(t, a) {
     stage("RooftopRain", 60);
@@ -503,8 +557,9 @@ window.ENDINGS = (() => {
     clear: [[0.6, "Parry", 0]], gate: [[0, "SuperFlash", 4]], through: [[0, "Whoosh", 0], [1.05, "SuperFlash", 0]], close: [[0.35, "WhooshHeavy", 0], [1.3, "Parry", 2]],
     dash: [[0.35, "Dash", 0], [0.65, "Crit", 3]], flex: [[0.4, "Ultimate", 4]], spark: [[0.3, "Coin", 0]], fallen: [[0, "WhooshHeavy", 0], [0.55, "Land", 7]],
     platform: [[0, "WhooshHeavy", 0]], train: [[0, "Dash", 2]], vanish: [[2.0, "Whoosh", 0]], freeze: [[0.4, "GuardBreak", 6], [1.1, "Guard", 0]],
-    ruin: [[1.8, "PunchHeavy", 3]], gym: [[0, "Fight", 0]], temple: [[0, "Parry", 0]], cabinet: [[0.4, "Click", 0], [0.9, "Coin", 0]], arena: [[0, "Victory", 0]], card: [[0, "Victory", 0]]
+    ruin: [[1.8, "PunchHeavy", 3]], gym: [[0, "Fight", 0]], temple: [[0, "Parry", 0]], dawnSky: [[0.8, "GuardBreak", 6], [1.4, "SuperFlash", 3]], dawnRise: [[0.5, "Parry", 0]], dawnFriends: [[0, "Victory", 0]], cabinet: [[0.4, "Click", 0], [0.9, "Coin", 0]], arena: [[0, "Victory", 0]], card: [[0, "Victory", 0]]
   };
+  let dawn = false;
   let active = false, fighter = "Default", beats = [], pos = 0, sceneT = 0, beatT = 0, chars = 0, typedT = 0, shake = 0, lastT = 0, cueAt = 0, done = null, padPrev = [];
 
   function startBeat(i) {
@@ -523,6 +578,11 @@ window.ENDINGS = (() => {
   }
   const countText = () => pick(UI.count).replace("{0}", ORDER.filter(id => seen()[id]).length).replace("{1}", ORDER.length);
   function fillCard() {
+    if (dawn) {
+      cNo.textContent = pick(DAWN.no); cTitle.textContent = pick(DAWN.title); cTag.textContent = pick(DAWN.tag); cTag.className = "both";
+      cCount.textContent = pick(DAWN.sub); cClose.textContent = pick(UI.close);
+      return;
+    }
     const e = LIST[fighter];
     cNo.textContent = `ENDING ${ORDER.indexOf(fighter) + 1} · ${LINES.name(fighter)}`;
     cTitle.textContent = pick(e.title);
@@ -587,10 +647,20 @@ window.ENDINGS = (() => {
   }
   function play(id, onDone) {
     if (active) return;
-    fighter = LIST[id] ? id : "Default";
+    dawn = false; fighter = LIST[id] ? id : "Default";
     load(fighter);
     if (!seen()[fighter]) { seen()[fighter] = true; store.save(); }
-    beats = [...PROLOGUE, ...LIST[fighter].beats, { scene: "card" }];
+    open([...PROLOGUE, ...LIST[fighter].beats, { scene: "card" }], onDone);
+  }
+  function playDawn(onDone) {
+    if (active) return;
+    dawn = true; fighter = "Default";
+    load(fighter); ORDER.forEach(sheet);
+    [ECLIPSE, SHADOW, KID, stageSrc("MidnightStreetDark"), stageSrc("MidnightStreetDawn")].forEach(image);
+    open([...DAWN.beats, { scene: "card" }], onDone);
+  }
+  function open(list, onDone) {
+    beats = list;
     active = true; done = onDone; shake = 0; padPrev = []; pos = 0;
     skipBtn.textContent = pick(UI.skip); next.textContent = pick(UI.next);
     root.classList.add("open");
@@ -631,5 +701,5 @@ window.ENDINGS = (() => {
   function syncButton(show) { setBtn.style.display = show ? "" : "none"; setBtn.textContent = pick(UI.gallery); }
 
   const track = () => (["clear", "gate"].includes(beats[pos].scene) ? "boss" : beats[pos].scene === "arena" ? "fight" : "lobby");
-  return { play, openGallery, syncButton, track, isActive: () => active, scene: () => beats[pos] && beats[pos].scene, LIST, PROLOGUE, UI, NAMES, ORDER };
+  return { play, playDawn, DAWN, openGallery, syncButton, track, isActive: () => active, scene: () => beats[pos] && beats[pos].scene, LIST, PROLOGUE, UI, NAMES, ORDER };
 })();

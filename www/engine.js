@@ -1,6 +1,6 @@
 // 2D ARCADE FIGHT — Fixed-60Hz Standalone 16-Bit Fighting Engine (v2.0 High-Quality)
 (() => {
-  const { FIGHTERS, MONSTERS, STAGES, TITLES } = window.GAME_DATA;
+  const { FIGHTERS, MONSTERS, STAGES, TITLES, SHADOW_SELF } = window.GAME_DATA;
   const store = window.SAVE_STORE;
   const save = store.get();
   const AUDIO = window.AUDIO;
@@ -45,6 +45,7 @@
     "assets/story/sheet_elder.png",
     "assets/ui/menu_icon_sheet_alpha.png",
     "assets/ui/arcade_icon_sheet_alpha.png",
+    SHADOW_SELF.sheet, SHADOW_SELF.ext,
     ...FIGHTERS.filter(f => f.ext).map(f => f.ext)
   ];
 
@@ -119,7 +120,7 @@
   }
 
   function getFighterDef(id) {
-    return FIGHTERS.find(f => f.id === id) || FIGHTERS[0];
+    return FIGHTERS.find(f => f.id === id) || (id === SHADOW_SELF.id ? SHADOW_SELF : FIGHTERS[0]);
   }
   function getStage() {
     return STAGES.find(s => s.id === (REPLAY.stage || stageOverride || (net ? net.stage : save.selectedStage))) || STAGES[0];
@@ -2235,10 +2236,11 @@
   const stageArt = {};
   const stageArtUrl = id => `assets/stages/${id}.png`;
   for (const s of STAGES) { stageArt[s.id] = new Image(); stageArt[s.id].src = stageArtUrl(s.id); }
-  stageArt.MoonlitHarborDark = new Image(); stageArt.MoonlitHarborDark.src = stageArtUrl("MoonlitHarborDark"); // 등대가 꺼진 항구 (스토리 7장)
+  // 스토리에서만 쓰는 그림: 등대가 꺼진 항구(7장), 검은 해가 뜬 마을(8장), 아침이 온 마을
+  for (const id of ["MoonlitHarborDark", "MidnightStreetDark", "MidnightStreetDawn"]) { stageArt[id] = new Image(); stageArt[id].src = stageArtUrl(id); }
 
   function drawStageArt(st, viewW, viewH) {
-    const img = stageArt[st.id === "MoonlitHarbor" && mode === "Story" && STORY.darkHarbor() ? "MoonlitHarborDark" : st.id];
+    const img = stageArt[mode === "Story" ? STORY.artOf(st.id) : st.id];
     if (!img || !img.complete || img.naturalWidth === 0) return false;
     const PARALLAX = 0.25;
     const k = Math.max((viewW + STAGE_MAX_X * 2 * PARALLAX + 40) / img.naturalWidth, (viewH + 40) / img.naturalHeight);
@@ -2474,7 +2476,7 @@
     }
 
     // 5) Floor
-    if (!village) { drawFloor(st, half); GIMMICK.drawBack(ctx, camX, half); }
+    if (!village) { drawFloor(st, half); GIMMICK.drawBack(ctx, camX, half); STORY.drawBack(ctx, camX); }
 
     // Super Flash Dramatic Arena Dimming!
     if (superFlash > 0) {
@@ -3496,7 +3498,8 @@
       renderRoundOrbs();
     },
     cutscene: playCutscene, banner: showBanner, coins: awardCoins, won: () => DAILY.win(),
-    pose: startVictory, finish: endMatch, later: scheduleMatch,
+    pose: startVictory, finish: endMatch, later: scheduleMatch, combo: () => comboCount, popup: (x, y, text, color) => addPopup(x, y, text, color, true),
+    portrait: drawActorPortrait, hold() { slowMo = 0; hitstop = 0; },
     spark(x, y, color) { spawnStarburst(x, y, color, 60, 8); spawnParticles(x, y, color, 16, 260); },
     achieve: () => store.checkAchievements(t => { AUDIO.sfx("Achievement"); showBanner("업적 달성!", tx("[{0}] 칭호 해금!", tx(t.name)), 2.4); })
   });

@@ -29,3 +29,20 @@
   #story-panel .px-btn { padding: 4px 9px 7px; }
   .st-list { gap: 6px; padding: 10px; } .st-list .px-btn { min-height: 0; font-size: 14px; }
 }
+
+/* 싸움 중에 들리는 목소리. 누르는 버튼을 가리지 않게 눌리지 않는다 */
+#story-bark { position: absolute; left: 50%; transform: translateX(-50%); z-index: 27; display: none; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; pointer-events: none;
+  max-width: min(560px, calc(88vw / var(--ui))); padding: 7px 16px 7px 8px; background: #f3e6c8; color: #2a1a1c; border: 2px solid #b88a3e; box-shadow: 0 4px 0 #1a0d1288; }
+#story-bark.open { display: grid; animation: st-bark 0.18s ease-out; }
+#story-bark canvas { width: 52px; height: 52px; background: #3a1f28; image-rendering: pixelated; }
+#story-bark.foe { background: #2c141c; color: #f6e3d0; border-color: #d8433f; }
+#story-bark b { display: block; font-size: 14px; color: #8a3a22; } #story-bark.foe b { color: #ff9a7a; }
+#story-bark span { font-size: 15px; font-weight: 700; line-height: 1.4; word-break: keep-all; }
+:root:lang(ja) #story-bark span, :root:lang(zh) #story-bark span { word-break: normal; }
+@keyframes st-bark { from { opacity: 0; transform: translate(-50%, -8px); } }
+@media (max-height: 480px) { #story-bark { grid-template-columns: 34px minmax(0, 1fr); gap: 8px; padding: 3px 10px 3px 4px; } #story-bark canvas { width: 34px; height: 34px; } #story-bark b { display: inline; margin-right: 6px; } #story-bark span { font-size: 14px; } }
+@media (max-width: 480px) {
+  #story-bark { width: calc(100vw / var(--ui) - 24px); max-width: none; box-sizing: border-box; }
+  #story-panel:not(.hub) { display: none; } #story-panel.open:not(.hub) { display: block; text-align: center; }
+  #story-panel:not(.hub) .st-title, #story-panel:not(.hub) .st-goal { white-space: normal; }
+}
